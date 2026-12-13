@@ -3,8 +3,8 @@
 The app needs a Supabase project: Postgres with row-level security, emailed-link sign-in, and the anon and service-role keys.
 Everything it needs is in this repo. You do not need access to the original project.
 
-These steps were tested on a local Postgres with stand-ins for Supabase's built-in roles and `auth` schema, not yet on a real
-Supabase project.
+These steps were tested on a local Postgres with stand-ins for Supabase's built-in roles and `auth` schema, and then on a real
+Supabase project (Postgres 17, December 2026), where every step worked as written.
 
 ## 1. Create the project
 
@@ -28,11 +28,19 @@ it, because the data is in `COPY ... FROM stdin` blocks.
    psql "<connection string>" -v ON_ERROR_STOP=1 -f db/mentorful_seed.sql
    ```
 
-3. Run Nick's script 014, which the admin dashboard needs. It isn't in the seed. You can use the SQL editor or `psql`:
+3. Run every script numbered 014 and up, in number order. The seed doesn't contain them: 014 is the count the admin
+   dashboard needs, and 015 stops a user from changing their own role or school (requirement A7). Skip the `_verify.sql`
+   files; they are tests. This loop runs them all and stops at the first error:
 
    ```bash
-   psql "<connection string>" -v ON_ERROR_STOP=1 -f scripts/014_conversation_log_count.sql
+   for f in scripts/0[0-9][0-9]_*.sql; do
+     case "$f" in *_verify.sql) continue ;; esac
+     [ "$(basename "$f" | cut -c1-3)" -ge 14 ] || continue
+     echo "== $f"; psql "<connection string>" -v ON_ERROR_STOP=1 -f "$f" || break
+   done
    ```
+
+   Every new database change is added as the next numbered script, so this step doesn't change when one is added.
 
 4. Check it worked: `select count(*) from public.profiles;` returns 51, and `select public.conversation_log_count(null);` returns
    the error "admin only" (that error is correct: you are not signed in as a school lead).
@@ -89,7 +97,7 @@ requirement A5 is built.
 
 ## 6. Check the privacy rules
 
-Signed in as the admin, these should hold. They held on the local test copy:
+Signed in as the admin, these should hold. They held on the local test copy and on a real Supabase project:
 
 | As | Check | Expected |
 |---|---|---|
@@ -98,6 +106,4 @@ Signed in as the admin, these should hold. They held on the local test copy:
 | Admin | Read `survey_responses` directly | 0 rows (only the report reads them, with the service key) |
 | Not signed in | Read `survey_items` | 26 rows (the survey is open by design during the pilot; requirement P4) |
 | Not signed in | Read `profiles` | 0 rows |
-
-**A known hole to fix first (requirement A7):** a signed-in teacher can change their own `role` to `admin`. Don't let anyone you
-don't trust sign in until that is fixed.
+| Teacher | Change their own `role`, `school_id` or `email` | Refused. Check it with `psql "<connection string>" -X -f scripts/015_verify.sql` once you have signed in once; it signs in as a sample teacher inside a transaction it rolls back, and prints PASS or FAIL per case |

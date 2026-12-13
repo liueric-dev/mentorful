@@ -21,7 +21,7 @@ in a running app.
 
 > **Build first, in this order.** The live site is for a few visitors, mostly recruiters, so it has to work the first time:
 >
-> 1. **A7**: a signed-in teacher can make themselves an admin. It blocks the demo login, which gives every visitor a real session.
+> 1. ~~**A7**: a signed-in teacher can make themselves an admin.~~ Done (script 015).
 > 2. **A3**: the faculty map checks the admin role.
 > 3. **M1 and M3**: one-click demo login as a school lead or a teacher, with a demo banner.
 > 4. **M2 and M4**: demo data stays clean (a nightly reset).
@@ -37,7 +37,7 @@ in a running app.
 | A4 | The admin can invite teachers and assign roles. | Spec | Not built: the `invites` table exists, with no screen |
 | A5 | A teacher's first sign-in attaches their account to their roster row, matched on email: once, never guessing if the email is on two schools' rosters. | Review | Not built: today an account is linked by hand in SQL (`docs/SETUP.md`) |
 | A6 | After sign-in, `?next=` may only send someone to a page on this site. | Review | Not built: `auth/callback/route.ts` builds `${origin}${next}`, so a value like `@evil.example` leaves the site |
-| A7 | **A teacher cannot change their own role or school.** Today the policy "users can update own profile" allows any column, so a teacher can set `role = 'admin'` on their own row and pass every admin check (confirmed on a restored copy). Fix first: limit what a user may update on their own profile. | Review | Not built |
+| A7 | **A teacher cannot change their own role or school.** Today the policy "users can update own profile" allows any column, so a teacher can set `role = 'admin'` on their own row and pass every admin check (confirmed on a restored copy). Fix first: limit what a user may update on their own profile. | Review | Built (script 015: a user may update only name, department, years teaching, teaching style, inspiration, tags and onboarding on their own row; `scripts/015_verify.sql` tests it as a teacher) |
 
 ## 2. Cycles and pairing
 
