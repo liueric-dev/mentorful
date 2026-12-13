@@ -1,5 +1,9 @@
 # Mentorful web app
 
+> **This copy has its own database.** The notes below were written for the original deployment (its Supabase project, and
+> `app.mentorful.co`) and describe that project's history. Never point `.env.local` or a deployment at the original project.
+> Set up a new one from `apps/web/db/mentorful_seed.sql` (`docs/SETUP.md`). What to build next is in `docs/REQUIREMENTS.md`.
+
 Next.js 16 (App Router, Turbopack) + React 19 + TypeScript. Part of the `mentorful-app` monorepo; this app lives at `apps/web`.
 
 ## ⚠️ Demo/pilot open access — MUST be reverted before real school data goes live

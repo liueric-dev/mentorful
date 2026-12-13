@@ -1,0 +1,129 @@
+# Mentorful requirements
+
+One list for the whole project. It brings together the Phase 1 spec (`PRODUCT_SPEC.md`), its acceptance tests
+(`ACCEPTANCE_TESTS.md`), the client's privacy requirements, the pre-pilot list in `apps/web/CLAUDE.md`, and gaps found by
+reviewing the code.
+
+**Status** is for this repo, from reading the code at the starting commit (`a535ff4`, Sept 17 2026). It has not yet been checked
+in a running app.
+
+- **Built**: in the code now.
+- **Partly**: some of it is there; the note says what is missing.
+- **Not built**
+- **Later**: wanted, but not for the first deployable version.
+
+**Source:**
+
+- **Spec**: `PRODUCT_SPEC.md` and `ACCEPTANCE_TESTS.md`.
+- **Client**: the client's privacy and product requirements (Oct 2026).
+- **Pilot**: the "before real school data" list in `apps/web/CLAUDE.md`.
+- **Review**: gaps found reading the code.
+
+> **Fix first:** A7. A signed-in teacher can make themselves an admin.
+
+## 1. Accounts, schools and roles
+
+| ID | Requirement | Source | Status |
+|---|---|---|---|
+| A1 | Sign in with an emailed link (no passwords). | Spec | Built |
+| A2 | Each school is a separate tenant. A user belongs to one school, and nobody can read another school's data. | Spec | Partly: row-level security scopes most tables to `my_school_id()`; the report and the survey are not school-scoped (P6, P11) |
+| A3 | Two roles: school lead (admin) and teacher. Teachers cannot open any admin page; `/admin/map` sends a teacher back to `/dashboard` with a message. | Spec | Partly: `/admin` checks the role. `/admin/map` checks only sign-in and school, so a teacher can open it and see every colleague on the map |
+| A4 | The admin can invite teachers and assign roles. | Spec | Not built: the `invites` table exists, with no screen |
+| A5 | A teacher's first sign-in attaches their account to their roster row, matched on email: once, never guessing if the email is on two schools' rosters. | Review | Not built: today an account is linked by hand in SQL (`docs/SETUP.md`) |
+| A6 | After sign-in, `?next=` may only send someone to a page on this site. | Review | Not built: `auth/callback/route.ts` builds `${origin}${next}`, so a value like `@evil.example` leaves the site |
+| A7 | **A teacher cannot change their own role or school.** Today the policy "users can update own profile" allows any column, so a teacher can set `role = 'admin'` on their own row and pass every admin check (confirmed on a restored copy). Fix first: limit what a user may update on their own profile. | Review | Not built |
+
+## 2. Cycles and pairing
+
+| ID | Requirement | Source | Status |
+|---|---|---|---|
+| C1 | The admin creates a cycle: name, start and end dates, strategic priority, status (upcoming, active, closed). Quarterly by default, or semester. | Spec | Not built: the `cycles` table exists, with no screen |
+| C2 | The admin dashboard has a cycle filter, and its numbers change with it. | Spec | Partly: the dashboard reads one cycle; there is no picker |
+| C3 | A teacher proposes a pairing (host, visitor, domain, strategic tag). It stays pending until the admin approves it, then both teachers see it. | Spec | Partly: the database lets a teacher insert a request and an admin update it; there is no screen for either |
+| C4 | No duplicate pairing of the same two people in one cycle. | Spec | Built: unique on (cycle, host, visitor), defined twice under two names (drop one) |
+| C5 | Each teacher, each cycle: hosts once, visits once, completes one debrief. Track hosted, visited and debrief complete. | Spec | Not built |
+| C6 | Pairing suggestions: random, across departments, avoiding earlier partners, with a private "don't pair me with" list only the admin sees; exclusions enforced in the database. The admin keeps the final say. | Client | Later (the spec lists algorithmic pairing as out of scope for Phase 1) |
+| C7 | Groups of three instead of pairs. | Client | Later (changes the data model) |
+
+## 3. The visit and debrief record (conversation log)
+
+| ID | Requirement | Source | Status |
+|---|---|---|---|
+| V1 | Three steps: Vision ("What student learning outcome or instructional focus is driving this lesson?"), strengths that supported it, then data and resources (more often, less often, support needed). | Spec | Built (`LogConversationForm.tsx`) |
+| V2 | Domain and strategic tag are required before submitting. The strategic tag defaults to the cycle's priority and can be edited. | Spec | Partly: domain is required; there is no strategic tag on the form |
+| V3 | Optional strength tags: a short preset list plus your own. | Spec | Not built |
+| V4 | A record is a draft (editable) until submitted, then read-only. | Spec | Built (`createLog`, `submitLog`) |
+| V5 | A teacher sees only the records they are part of. The admin sees counts, never the text (see P3). | Spec, Client | Built (script 011; count from script 014) |
+| V6 | Five domains: Classroom, Planning, Communication, Assessment, Celebrations. | Review | Partly: the database enum has five; `src/lib/domains.ts` lists four (no Celebrations) |
+
+## 4. Teacher dashboard
+
+| ID | Requirement | Source | Status |
+|---|---|---|---|
+| T1 | Cycle status: hosted, visited, debrief complete. | Spec | Not built |
+| T2 | The school-wide Culture Scan score with its four dimensions, and themes (strengths, growth) from submitted records. | Spec | Not built: the dashboard shows the scan's status card only |
+| T3 | Never shows the faculty map or another teacher's progress. | Spec | Built |
+| T4 | Co-mentors and the conversation journal. | Spec | Built |
+| T5 | Colleagues see only name, department and strengths of another teacher, never email or personal answers. | Client, Review | Not built: colleagues can read whole `profiles` rows; needs a restricted view |
+| T6 | Later teacher features: a Partnership Pulse Check; file and resource sharing between co-mentors; teachers choosing which profile fields colleagues see; a private record of learning hours (record only, never promising any credit); games and video calls. | Client | Later |
+
+## 5. Admin dashboard
+
+| ID | Requirement | Source | Status |
+|---|---|---|---|
+| D1 | Participation: percent fully complete, hosted, visited, debrief; by department. | Spec | Partly: by-department counts exist; completion percentages need C5 |
+| D2 | The Culture Scan score and its four dimensions. | Spec | Partly: on `/report`, not on the dashboard |
+| D3 | Strategic priority alignment: the percent of records tagged to the priority. | Spec | Partly: the priority is shown; the percent needs V2 |
+| D4 | Roster with each teacher's completion (admin only). | Spec | Not built |
+| D5 | How many conversations happened, never what was said. | Client | Built (`conversation_log_count`, script 014) |
+| D6 | Faculty map at `/admin/map`, admin only (see A3): teachers as dots, approved and submitted pairings as lines, colored by density, domain or strategic tag. A school of 100 loads in under 3 seconds. | Spec | Partly: the map and its modes exist; the 3-second target is unchecked |
+
+## 6. Culture Scan (the survey) and its report
+
+| ID | Requirement | Source | Status |
+|---|---|---|---|
+| S1 | The instrument is fixed: 26 items, four dimensions (structural, relational, cognitive, efficacy), reverse-scored at positions 5, 11, 21, 25. Changing it means a new version, never an edit. | Pilot | Built (frozen, with a hash; script 005) |
+| S2 | Anonymous by default; nothing links an answer to a login. | Spec, Client | Built |
+| S3 | The headline is the efficacy score; the report shows all four dimensions and how they relate (the network). | Pilot, Review | Partly: a six-slide report with PNG and PDF export; check that efficacy, not an average of the four, leads |
+| S4 | The admin launches a survey from a template and can compare baseline and follow-up when there are two. | Spec | Not built: one survey, set by environment variables |
+| S5 | Export results as CSV. | Spec | Not built |
+| S6 | The survey is resolved from a per-school link, not from an environment variable. | Review | Not built |
+| S7 | Reverse scoring happens in the database. Today the browser computes `scored_value` and the server trusts it. | Review | Not built |
+| S8 | The thank-you page shows no made-up progress. It says "32 of 50 finished, closes Friday" for everyone. | Pilot | Not built (remove it; with anonymous codes there is no honest count to show) |
+
+## 7. Privacy (the client's non-negotiables)
+
+| ID | Requirement | Source | Status |
+|---|---|---|---|
+| P1 | Any breakdown leadership sees with fewer than 5 people is hidden (zero counts as under 5). | Client | Not built |
+| P2 | The full report opens at 30 respondents or 60% of the faculty, whichever is higher. The network between dimensions needs at least 25. | Client, Pilot | Not built: `MIN_RESPONDENTS = 1`; needs the faculty headcount |
+| P3 | Leadership can never read a teacher's private records (conversation text, notes, survey answers). This is enforced in the database, not only on screen. | Client | Built for conversation logs and survey answers (checked on a restored copy: an admin reads 0 rows of each) |
+| P4 | One-time survey codes: each teacher answers once, and nothing records who used which code. | Client | Not built: the survey is open to anyone with the link (scripts 003 and 004) |
+| P5 | Results are released only after the survey closes. | Client | Not built |
+| P6 | Reports read their numbers through an admin-only database function that returns only totals, not with the master (service-role) key. Then the key is removed from the app and rotated. | Client | Not built: `src/lib/report/data.ts` reads every answer with the service key |
+| P7 | No database function can be called by a visitor who is not signed in, except what the survey needs. | Client | Not built: Nick's helper functions are callable by `anon` |
+| P8 | `/report` needs a signed-in school lead and shows only their school. | Client, Pilot | Not built: public by design during the pilot |
+| P9 | Demo and real answers are never mixed in one number; synthetic data is off by default. | Client, Pilot | Not built: `INCLUDE_SYNTHETIC = true` |
+| P10 | Language is developmental, never evaluative: no scores of people, rubrics or ratings. Prefer: vision, strengths, alignment, more often, less often, support needed. | Spec | Built (wording); keep checking new screens |
+
+## 8. Demo mode
+
+| ID | Requirement | Source | Status |
+|---|---|---|---|
+| M1 | A demo login exists, on a demo school with simulated data (50 teachers; the spec asks for 3 cycles), labelled as simulated. | Spec | Partly: the seed has 50 demo teachers, 1 cycle and 50 synthetic respondents; there is no demo login |
+| M2 | A non-admin demo user cannot change demo data. | Spec | Not built |
+
+## 9. Running it
+
+| ID | Requirement | Source | Status |
+|---|---|---|---|
+| O1 | Runs on a database this project owns, set up from `apps/web/db/mentorful_seed.sql`. | — | See `docs/SETUP.md` |
+| O2 | A real email sender for sign-in links. Supabase's built-in sender allows about two an hour. | Review | Not built |
+| O3 | The service-role key is server-only, read in one place, and retired once P6 is done. | Client | Partly: server-only and in one place |
+| O4 | The contact links point at this project, not the client (`hello@mentorful.co` on `/login`, `mentorful.co` on `/`). | Review | Not built |
+| O5 | Lint, tests and build pass; there are automated tests for the privacy rules above (P1 to P9). | Review | Not built: no test suite yet |
+
+## Out of scope for Phase 1 (from the spec)
+
+AI summarization, microcredentials and badges, comparing schools, influence analytics beyond simple network lines, and
+generating certificates in the app.
