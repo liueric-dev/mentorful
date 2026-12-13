@@ -39,11 +39,13 @@ scripts applied). Add to it when something happens outside the code. Project ref
   certificate). Supabase Site URL is the deployed address; redirects allow it and localhost. Checked: HTTPS, the public
   pages load, signed-in pages redirect to `/login`, `/report` reads data with the secret key, the key's value is in no
   client bundle, and a magic-link sign-in on the live site landed on `/dashboard`.
-- **One real survey response** (26 rows, `synthetic = false`) arrived 2026-12-13 17:53 UTC through the public `/survey`,
-  so `/report` counts 51 respondents (50 synthetic + 1).
+- **One real survey response** (26 rows, `synthetic = false`, 2026-12-13 17:53 UTC, from the public `/survey` during
+  setup) was **deleted** the same day at the developer's request, through the API with the service key. `survey_responses`
+  is back to the 1300 synthetic rows; `/report` counts 50 respondents.
 
 **Open:** a DMARC record for `etotheric.com` (suggested, not added); the security items next in "Build first" (V8, V9);
-the pre-pilot gate above. `SUPABASE_DB_PASSWORD` is in `.env.local` for setup work and comes out when setup is finished.
+the pre-pilot gate above. **Setup finished 2026-12-13**; `SUPABASE_DB_PASSWORD` has been removed from `.env.local`, so
+database work by `psql` needs it supplied again.
 
 Next.js 16 (App Router, Turbopack) + React 19 + TypeScript. The app is the repo root (it was `apps/web` in the original monorepo layout; paths below are relative to the root).
 
