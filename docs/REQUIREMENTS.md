@@ -19,7 +19,13 @@ in a running app.
 - **Pilot**: the "before real school data" list in `apps/web/CLAUDE.md`.
 - **Review**: gaps found reading the code.
 
-> **Fix first:** A7. A signed-in teacher can make themselves an admin.
+> **Build first, in this order.** The live site is for a few visitors, mostly recruiters, so it has to work the first time:
+>
+> 1. **A7**: a signed-in teacher can make themselves an admin. It blocks the demo login, which gives every visitor a real session.
+> 2. **A3**: the faculty map checks the admin role.
+> 3. **M1 and M3**: one-click demo login as a school lead or a teacher, with a demo banner.
+> 4. **M2 and M4**: demo data stays clean (a nightly reset).
+> 5. **O6**: keep the free Supabase project from pausing.
 
 ## 1. Accounts, schools and roles
 
@@ -110,8 +116,10 @@ in a running app.
 
 | ID | Requirement | Source | Status |
 |---|---|---|---|
-| M1 | A demo login exists, on a demo school with simulated data (50 teachers; the spec asks for 3 cycles), labelled as simulated. | Spec | Partly: the seed has 50 demo teachers, 1 cycle and 50 synthetic respondents; there is no demo login |
-| M2 | A non-admin demo user cannot change demo data. | Spec | Not built |
+| M1 | Demo login: "Try as school lead" and "Try as teacher" on the landing page sign straight into demo accounts on the demo school (simulated data, labelled as such). No email, nothing to type: the server signs in with a password only it knows. The spec asks for 3 cycles of data; the seed has 1. | Spec, Review (this repo) | Partly: the seed has 50 demo teachers and 50 synthetic respondents. The landing page's "Look around without an account" cards reach `/survey` and `/report`, but `/admin/map` shows "Not signed in" and `/dashboard` redirects to sign-in |
+| M2 | A non-admin demo user cannot change demo data. | Spec | Not built (with M4, a reset is enough) |
+| M3 | While signed in to the demo, a banner says so ("Demo school, signed in as Morgan Reyes, school lead") with a button to switch roles and one to leave. | Review (this repo) | Not built |
+| M4 | The demo school goes back to its seed state every night: anything a visitor wrote (logs, profile edits, survey answers) is removed. Survey answers from the public `/survey` count as real responses today, so they are part of the reset. | Review (this repo) | Not built |
 
 ## 9. Running it
 
@@ -122,6 +130,7 @@ in a running app.
 | O3 | The service-role key is server-only, read in one place, and retired once P6 is done. | Client | Partly: server-only and in one place |
 | O4 | The contact links point at this project, not the client (`hello@mentorful.co` on `/login`, `mentorful.co` on `/`). | Review | Not built |
 | O5 | Lint, tests and build pass; there are automated tests for the privacy rules above (P1 to P9). | Review | Not built: no test suite yet |
+| O6 | The free Supabase project pauses after about a week with no activity, and a recruiter may be the first visitor in weeks. A scheduled job (Vercel cron or GitHub Action) touches the database every few days. The same job can run the M4 reset. | Review (this repo) | Not built |
 
 ## Out of scope for Phase 1 (from the spec)
 
@@ -139,6 +148,6 @@ Where each requirement came from. "Team repository" is the Pursuit capstone repo
 | Pilot | `apps/web/CLAUDE.md` in this repo (by Nicholas Kurian): "Demo/pilot open access" and "Pre-pilot gate" | S1, S8, P2, P8, P9 |
 | Client | The client's emails of Oct 12 and Oct 29, 2026, **second-hand**: as quoted in the team repository's `docs/PRIVACY_FALLBACK.md` (commit `988314e`, branch `team-integration`), checked against `docs/HANDOFF.md` and `docs/MUST_HAVE_NOV4_DRAFT.md` there. Check against the original emails where possible. | P1–P7, D5, O3, C6, C7, T6 |
 | Review (team) | Code gaps listed in the team repository's `docs/TRACK_0_PLAN.md` (branch `track-1-pptx-export`) and `docs/TRACK_1_PLAN.md` (branch `track-1-plan`), plus `docs/HANDOFF.md`. Each one was checked against this repo's code at `a535ff4` before being listed. | A5, V6, S3, S6, S7, T5, O2 |
-| Review (this repo) | Found reading this repo's code and testing the seed database on a local Postgres (Dec 2026). Not written down anywhere before. | A3 (the `/admin/map` role check), A6, A7, C4, O4, O5 |
+| Review (this repo) | Found reading this repo's code and testing the seed database on a local Postgres (Dec 2026). Not written down anywhere before. | A3 (the `/admin/map` role check), A6, A7, C4, O4, O5; the demo plan in M1, M3, M4 and O6 (decided Dec 2026: the live site is a resume demo, so it needs a one-click way in) |
 
 Statuses come from reading the code at `a535ff4` and testing the seed database locally, not from a running app.
