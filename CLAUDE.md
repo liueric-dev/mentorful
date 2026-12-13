@@ -43,7 +43,11 @@ scripts applied). Add to it when something happens outside the code. Project ref
   setup) was **deleted** the same day at the developer's request, through the API with the service key. `survey_responses`
   is back to the 1300 synthetic rows; `/report` counts 50 respondents.
 
-**Open:** a DMARC record for `etotheric.com` (suggested, not added); the security items next in "Build first" (V8, V9);
+- **DMARC** added 2026-12-13 through Cloudflare's DMARC Management: TXT `_dmarc.etotheric.com` = `v=DMARC1; p=none;` with
+  reports to Cloudflare (monitor only; blocks nothing). Move to `quarantine`/`reject` only after the reports show every
+  legitimate sender passing (Porkbun forwarding and Cloudflare Email Routing also use this domain).
+
+**Open:** the security items next in "Build first" (V8, V9);
 the pre-pilot gate above. **Setup finished 2026-12-13**; `SUPABASE_DB_PASSWORD` has been removed from `.env.local`, so
 database work by `psql` needs it supplied again.
 
