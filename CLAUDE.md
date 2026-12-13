@@ -17,17 +17,23 @@ scripts applied). Add to it when something happens outside the code. Project ref
 - **Scripts applied:** `014` (conversation log count), `015` (A7), `016` (V7, C8, A8). `015_verify.sql` and
   `016_verify.sql` both pass against this database. Schema cache reloaded after `014` and `016`.
 - **Sign-in:** Site URL `http://localhost:3000`, redirect `http://localhost:3000/auth/callback`. Magic link verified end to
-  end. Still on Supabase's built-in email sender (custom SMTP, requirement O2, not set up).
+  end. Emails go through **Resend** (O2, done 2026-12-13): sender `no-reply@mail.etotheric.com`, SMTP host
+  `smtp.resend.com:465`, user `resend`, password = a Resend API key with sending access (stored only in Supabase's SMTP
+  settings; the app never needs it). Domain `mail.etotheric.com` verified in Resend; its DNS is in **Cloudflare** (the
+  domain is registered at Porkbun, nameservers point to Cloudflare). Email rate limit raised to 100/hour. A sign-in email
+  arrived through Resend.
 - **`.env.local`:** URL, publishable key (in `NEXT_PUBLIC_SUPABASE_ANON_KEY`; the new `sb_publishable_` keys work there) and
   secret key filled in. Supabase's quickstart files (`utils/supabase/*`, a `todos` page, middleware) were not added: the
   app already has `src/lib/supabase/`, and the quickstart's `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` name is read by nothing.
   No `.env` is needed.
-- **Logins:** one login (the developer's) linked to the sample admin Morgan Reyes. No teacher login linked yet.
+- **Logins:** two, both the developer's: one linked to the sample admin Morgan Reyes, one (a `+teacher` address) to the
+  sample teacher Amelia Chen (English; visits Lucas Brown; sees 1 pairing and 1 log, not an admin). A login links to
+  exactly one profile, so the demo login (M1) will need these two profiles freed or two others set aside.
 - **Privacy checks (`docs/SETUP.md` step 6) passed:** as the admin, 0 conversation logs, `conversation_log_count` 32, 0 survey
   responses; signed out, 26 survey items, 0 profiles, and the count function refused.
 
-**Open:** custom SMTP and rate limit (O2) before anyone else signs in; hosting variables and the deployed `/auth/callback`
-redirect when deploying; `SUPABASE_DB_PASSWORD` is in `.env.local` for setup work and comes out when setup is finished.
+**Open:** deployment (a new Vercel project at `mentorful.etotheric.com`, its variables, and the deployed `/auth/callback`
+redirect); a DMARC record for `etotheric.com` (suggested, not added); `SUPABASE_DB_PASSWORD` is in `.env.local` for setup work and comes out when setup is finished.
 
 Next.js 16 (App Router, Turbopack) + React 19 + TypeScript. The app is the repo root (it was `apps/web` in the original monorepo layout; paths below are relative to the root).
 
