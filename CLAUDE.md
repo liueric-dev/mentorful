@@ -16,7 +16,8 @@ scripts applied). Add to it when something happens outside the code. Project ref
   0 real ones. RLS on for all 9 tables.
 - **Scripts applied:** `014` (conversation log count), `015` (A7), `016` (V7, C8, A8). `015_verify.sql` and
   `016_verify.sql` both pass against this database. Schema cache reloaded after `014` and `016`.
-- **Sign-in:** Site URL `http://localhost:3000`, redirect `http://localhost:3000/auth/callback`. Magic link verified end to
+- **Sign-in:** Site URL `https://mentorful.etotheric.com` (was `http://localhost:3000` until deploy); redirects allow
+  `http://localhost:3000/auth/callback` and `https://mentorful.etotheric.com/auth/callback`. Magic link verified end to
   end. Emails go through **Resend** (O2, done 2026-12-13): sender `no-reply@mail.etotheric.com`, SMTP host
   `smtp.resend.com:465`, user `resend`, password = a Resend API key with sending access (stored only in Supabase's SMTP
   settings; the app never needs it). Domain `mail.etotheric.com` verified in Resend; its DNS is in **Cloudflare** (the
@@ -31,9 +32,18 @@ scripts applied). Add to it when something happens outside the code. Project ref
   exactly one profile, so the demo login (M1) will need these two profiles freed or two others set aside.
 - **Privacy checks (`docs/SETUP.md` step 6) passed:** as the admin, 0 conversation logs, `conversation_log_count` 32, 0 survey
   responses; signed out, 26 survey items, 0 profiles, and the count function refused.
+- **Deployed** at **https://mentorful.etotheric.com** (2026-12-13): new Vercel project `mentorful` (Hobby), connected to
+  `liueric-dev/mentorful`, production = `main` (every push to `main` deploys; the first deploy only started on a push).
+  The five app variables are set for Production and Preview; `SUPABASE_DB_PASSWORD` is not. Cloudflare record
+  `mentorful` CNAME `cname.vercel-dns.com`, **DNS only** (proxying it would put Cloudflare in front of Vercel's
+  certificate). Supabase Site URL is the deployed address; redirects allow it and localhost. Checked: HTTPS, the public
+  pages load, signed-in pages redirect to `/login`, `/report` reads data with the secret key, the key's value is in no
+  client bundle, and a magic-link sign-in on the live site landed on `/dashboard`.
+- **One real survey response** (26 rows, `synthetic = false`) arrived 2026-12-13 17:53 UTC through the public `/survey`,
+  so `/report` counts 51 respondents (50 synthetic + 1).
 
-**Open:** deployment (a new Vercel project at `mentorful.etotheric.com`, its variables, and the deployed `/auth/callback`
-redirect); a DMARC record for `etotheric.com` (suggested, not added); `SUPABASE_DB_PASSWORD` is in `.env.local` for setup work and comes out when setup is finished.
+**Open:** a DMARC record for `etotheric.com` (suggested, not added); the security items next in "Build first" (V8, V9);
+the pre-pilot gate above. `SUPABASE_DB_PASSWORD` is in `.env.local` for setup work and comes out when setup is finished.
 
 Next.js 16 (App Router, Turbopack) + React 19 + TypeScript. The app is the repo root (it was `apps/web` in the original monorepo layout; paths below are relative to the root).
 
