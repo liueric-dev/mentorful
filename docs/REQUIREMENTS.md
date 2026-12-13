@@ -24,9 +24,11 @@ in a running app.
 > 1. ~~**A7**: a signed-in teacher can make themselves an admin.~~ Done (script 015). The same review found V7 and C8 (forged
 >    logs and pre-approved pairings), which a demo session would also expose. Done (script 016).
 > 2. **A3**: the faculty map checks the admin role.
-> 3. **M1 and M3**: one-click demo login as a school lead or a teacher, with a demo banner.
-> 4. **M2 and M4**: demo data stays clean (a nightly reset).
-> 5. **O6**: keep the free Supabase project from pausing.
+> 3. **V8 and V9**: a log's people must match its pairing, and editing a draft can't change who is in it. Same reason as A7:
+>    the demo login hands every visitor a teacher session.
+> 4. **M1 and M3**: one-click demo login as a school lead or a teacher, with a demo banner.
+> 5. **M2 and M4**: demo data stays clean (a nightly reset).
+> 6. **O6**: keep the free Supabase project from pausing.
 
 ## 1. Accounts, schools and roles
 
@@ -65,6 +67,8 @@ in a running app.
 | V5 | A teacher sees only the records they are part of. The admin sees counts, never the text (see P3). | Spec, Client | Built (script 011; count from script 014) |
 | V6 | Five domains: Classroom, Planning, Communication, Assessment, Celebrations. | Review | Partly: the database enum has five; `src/lib/domains.ts` lists four (no Celebrations) |
 | V7 | **A record can only be written by someone in it, and starts as a draft.** Before script 016, the old policy "teachers can insert logs" checked only the school, so any teacher could insert a log for any pair, in anyone's name, already submitted (which also inflated the admin's count). | Review | Built (script 016; `scripts/016_verify.sql` tests it, including the app's draft-then-submit path) |
+| V8 | **A record's people match its pairing.** The insert policy "pair writes own logs" checks that you are the host or visitor and the writer, but not that `pairing_id` is a real pairing of those two people, in your school and cycle. So a teacher can save a draft with any colleague as the other person, then submit it: a made-up conversation that colleague can read and the admin's count includes. Found reviewing script 016; read from the policy, not yet tested. | Review | Not built |
+| V9 | **Editing a draft cannot change who is in it.** The update policy "pair updates own drafts" only requires you to still be host or visitor afterwards, so either person can change the other person, the pairing, the school, the cycle or `logged_by` on a draft, or rewrite text the other person wrote. Open question for the fix: may both people edit a draft, or only the one who wrote it (V4 doesn't say)? Found reviewing script 016; read from the policy, not yet tested. | Review | Not built |
 
 ## 4. Teacher dashboard
 
@@ -152,6 +156,6 @@ Where each requirement came from. "Team repository" is the Pursuit capstone repo
 | Pilot | `CLAUDE.md` in this repo (by Nicholas Kurian): "Demo/pilot open access" and "Pre-pilot gate" | S1, S8, P2, P8, P9 |
 | Client | The client's emails of Oct 12 and Oct 29, 2026, **second-hand**: as quoted in the team repository's `docs/PRIVACY_FALLBACK.md` (commit `988314e`, branch `team-integration`), checked against `docs/HANDOFF.md` and `docs/MUST_HAVE_NOV4_DRAFT.md` there. Check against the original emails where possible. | P1–P7, D5, O3, C6, C7, T6 |
 | Review (team) | Code gaps listed in the team repository's `docs/TRACK_0_PLAN.md` (branch `track-1-pptx-export`) and `docs/TRACK_1_PLAN.md` (branch `track-1-plan`), plus `docs/HANDOFF.md`. Each one was checked against this repo's code at `a535ff4` before being listed. | A5, V6, S3, S6, S7, T5, O2 |
-| Review (this repo) | Found reading this repo's code and testing the seed database on a local Postgres (Dec 2026). Not written down anywhere before. | A3 (the `/admin/map` role check), A6, A7, A8, C8, V7, C4, O4, O5; the demo plan in M1, M3, M4 and O6 (decided Dec 2026: the live site is a resume demo, so it needs a one-click way in) |
+| Review (this repo) | Found reading this repo's code and testing the seed database on a local Postgres (Dec 2026). Not written down anywhere before. | A3 (the `/admin/map` role check), A6, A7, A8, C8, V7, V8, V9, C4, O4, O5; the demo plan in M1, M3, M4 and O6 (decided Dec 2026: the live site is a resume demo, so it needs a one-click way in) |
 
 Statuses come from reading the code at `a535ff4` and testing the seed database locally, not from a running app.

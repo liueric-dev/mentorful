@@ -4,6 +4,31 @@
 > `app.mentorful.co`) and describe that project's history. Never point `.env.local` or a deployment at the original project.
 > Set up a new one from `db/mentorful_seed.sql` (`docs/SETUP.md`). What to build next is in `docs/REQUIREMENTS.md`.
 
+## This copy's database: setup record
+
+What has been done to this copy's Supabase project, which git cannot show on its own (dashboard settings, data loaded,
+scripts applied). Add to it when something happens outside the code. Project ref `nctjjzqsqyacgiaexfim`, Postgres 17.12.
+
+**2026-12-13, following `docs/SETUP.md`:**
+
+- **Seed loaded** with `psql` into an empty database (checked first: 0 tables in `public`, 0 auth users). Counts matched:
+  1 school, 51 profiles, 1 cycle, 32 pairings, 32 conversation logs, 0 invites, 1 survey, 26 items, 1300 synthetic responses,
+  0 real ones. RLS on for all 9 tables.
+- **Scripts applied:** `014` (conversation log count), `015` (A7), `016` (V7, C8, A8). `015_verify.sql` and
+  `016_verify.sql` both pass against this database. Schema cache reloaded after `014` and `016`.
+- **Sign-in:** Site URL `http://localhost:3000`, redirect `http://localhost:3000/auth/callback`. Magic link verified end to
+  end. Still on Supabase's built-in email sender (custom SMTP, requirement O2, not set up).
+- **`.env.local`:** URL, publishable key (in `NEXT_PUBLIC_SUPABASE_ANON_KEY`; the new `sb_publishable_` keys work there) and
+  secret key filled in. Supabase's quickstart files (`utils/supabase/*`, a `todos` page, middleware) were not added: the
+  app already has `src/lib/supabase/`, and the quickstart's `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` name is read by nothing.
+  No `.env` is needed.
+- **Logins:** one login (the developer's) linked to the sample admin Morgan Reyes. No teacher login linked yet.
+- **Privacy checks (`docs/SETUP.md` step 6) passed:** as the admin, 0 conversation logs, `conversation_log_count` 32, 0 survey
+  responses; signed out, 26 survey items, 0 profiles, and the count function refused.
+
+**Open:** custom SMTP and rate limit (O2) before anyone else signs in; hosting variables and the deployed `/auth/callback`
+redirect when deploying; `SUPABASE_DB_PASSWORD` is in `.env.local` for setup work and comes out when setup is finished.
+
 Next.js 16 (App Router, Turbopack) + React 19 + TypeScript. The app is the repo root (it was `apps/web` in the original monorepo layout; paths below are relative to the root).
 
 ## ⚠️ Demo/pilot open access — MUST be reverted before real school data goes live
