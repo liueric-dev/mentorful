@@ -29,7 +29,8 @@ it, because the data is in `COPY ... FROM stdin` blocks.
    ```
 
 3. Run every script numbered 014 and up, in number order. The seed doesn't contain them: 014 is the count the admin
-   dashboard needs, and 015 stops a user from changing their own role or school (requirement A7). Skip the `_verify.sql`
+   dashboard needs, 015 stops a user from changing their own role or school (requirement A7), and 016 removes write
+   policies that let a teacher forge logs and pairings (V7, C8). Skip the `_verify.sql`
    files; they are tests. This loop runs them all and stops at the first error:
 
    ```bash
@@ -106,4 +107,5 @@ Signed in as the admin, these should hold. They held on the local test copy and 
 | Admin | Read `survey_responses` directly | 0 rows (only the report reads them, with the service key) |
 | Not signed in | Read `survey_items` | 26 rows (the survey is open by design during the pilot; requirement P4) |
 | Not signed in | Read `profiles` | 0 rows |
+| Teacher | Forge a log or a pre-approved pairing | Refused. Check it with `psql "<connection string>" -X -f scripts/016_verify.sql`, which also checks that saving and submitting a draft still work |
 | Teacher | Change their own `role`, `school_id` or `email` | Refused. Check it with `psql "<connection string>" -X -f scripts/015_verify.sql` once you have signed in once; it signs in as a sample teacher inside a transaction it rolls back, and prints PASS or FAIL per case |

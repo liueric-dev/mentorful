@@ -21,7 +21,8 @@ in a running app.
 
 > **Build first, in this order.** The live site is for a few visitors, mostly recruiters, so it has to work the first time:
 >
-> 1. ~~**A7**: a signed-in teacher can make themselves an admin.~~ Done (script 015).
+> 1. ~~**A7**: a signed-in teacher can make themselves an admin.~~ Done (script 015). The same review found V7 and C8 (forged
+>    logs and pre-approved pairings), which a demo session would also expose. Done (script 016).
 > 2. **A3**: the faculty map checks the admin role.
 > 3. **M1 and M3**: one-click demo login as a school lead or a teacher, with a demo banner.
 > 4. **M2 and M4**: demo data stays clean (a nightly reset).
@@ -38,6 +39,7 @@ in a running app.
 | A5 | A teacher's first sign-in attaches their account to their roster row, matched on email: once, never guessing if the email is on two schools' rosters. | Review | Not built: today an account is linked by hand in SQL (`docs/SETUP.md`) |
 | A6 | After sign-in, `?next=` may only send someone to a page on this site. | Review | Not built: `auth/callback/route.ts` builds `${origin}${next}`, so a value like `@evil.example` leaves the site |
 | A7 | **A teacher cannot change their own role or school.** Today the policy "users can update own profile" allows any column, so a teacher can set `role = 'admin'` on their own row and pass every admin check (confirmed on a restored copy). Fix first: limit what a user may update on their own profile. | Review | Built (script 015: a user may update only name, department, years teaching, teaching style, inspiration, tags and onboarding on their own row; `scripts/015_verify.sql` tests it as a teacher) |
+| A8 | **No permission rests on the old `is_admin()` check.** It matched `profiles.id` to the login id, which stopped being true in script 007, so its two policies ("admins can manage pairings", "admins can manage surveys") were dead, and would have come alive for any profile whose id equals its login id. Admin checks use `is_school_admin()`, which keys on `auth_user_id`. | Review | Built (script 016 drops both policies and the function) |
 
 ## 2. Cycles and pairing
 
@@ -45,11 +47,12 @@ in a running app.
 |---|---|---|---|
 | C1 | The admin creates a cycle: name, start and end dates, strategic priority, status (upcoming, active, closed). Quarterly by default, or semester. | Spec | Not built: the `cycles` table exists, with no screen |
 | C2 | The admin dashboard has a cycle filter, and its numbers change with it. | Spec | Partly: the dashboard reads one cycle; there is no picker |
-| C3 | A teacher proposes a pairing (host, visitor, domain, strategic tag). It stays pending until the admin approves it, then both teachers see it. | Spec | Partly: the database lets a teacher insert a request and an admin update it; there is no screen for either |
+| C3 | A teacher proposes a pairing (host, visitor, domain, strategic tag). It stays pending until the admin approves it, then both teachers see it. | Spec | Partly: the database lets a teacher insert a pending request for themselves (C8) and an admin approve it; there is no screen for either |
 | C4 | No duplicate pairing of the same two people in one cycle. | Spec | Built: unique on (cycle, host, visitor), defined twice under two names (drop one) |
 | C5 | Each teacher, each cycle: hosts once, visits once, completes one debrief. Track hosted, visited and debrief complete. | Spec | Not built |
 | C6 | Pairing suggestions: random, across departments, avoiding earlier partners, with a private "don't pair me with" list only the admin sees; exclusions enforced in the database. The admin keeps the final say. | Client | Later (the spec lists algorithmic pairing as out of scope for Phase 1) |
 | C7 | Groups of three instead of pairs. | Client | Later (changes the data model) |
+| C8 | **A teacher's pairing request is only a request.** A teacher may insert a pairing only for themselves (host or visitor, and `requested_by`), with a colleague in their own school, as `pending` with no approval set. Before script 016, the old policy "teachers can request pairings" checked only the school, so a teacher could insert an already-approved pairing between any two colleagues. | Review | Built (script 016; `scripts/016_verify.sql` tests it) |
 
 ## 3. The visit and debrief record (conversation log)
 
@@ -61,6 +64,7 @@ in a running app.
 | V4 | A record is a draft (editable) until submitted, then read-only. | Spec | Built (`createLog`, `submitLog`) |
 | V5 | A teacher sees only the records they are part of. The admin sees counts, never the text (see P3). | Spec, Client | Built (script 011; count from script 014) |
 | V6 | Five domains: Classroom, Planning, Communication, Assessment, Celebrations. | Review | Partly: the database enum has five; `src/lib/domains.ts` lists four (no Celebrations) |
+| V7 | **A record can only be written by someone in it, and starts as a draft.** Before script 016, the old policy "teachers can insert logs" checked only the school, so any teacher could insert a log for any pair, in anyone's name, already submitted (which also inflated the admin's count). | Review | Built (script 016; `scripts/016_verify.sql` tests it, including the app's draft-then-submit path) |
 
 ## 4. Teacher dashboard
 
@@ -148,6 +152,6 @@ Where each requirement came from. "Team repository" is the Pursuit capstone repo
 | Pilot | `CLAUDE.md` in this repo (by Nicholas Kurian): "Demo/pilot open access" and "Pre-pilot gate" | S1, S8, P2, P8, P9 |
 | Client | The client's emails of Oct 12 and Oct 29, 2026, **second-hand**: as quoted in the team repository's `docs/PRIVACY_FALLBACK.md` (commit `988314e`, branch `team-integration`), checked against `docs/HANDOFF.md` and `docs/MUST_HAVE_NOV4_DRAFT.md` there. Check against the original emails where possible. | P1–P7, D5, O3, C6, C7, T6 |
 | Review (team) | Code gaps listed in the team repository's `docs/TRACK_0_PLAN.md` (branch `track-1-pptx-export`) and `docs/TRACK_1_PLAN.md` (branch `track-1-plan`), plus `docs/HANDOFF.md`. Each one was checked against this repo's code at `a535ff4` before being listed. | A5, V6, S3, S6, S7, T5, O2 |
-| Review (this repo) | Found reading this repo's code and testing the seed database on a local Postgres (Dec 2026). Not written down anywhere before. | A3 (the `/admin/map` role check), A6, A7, C4, O4, O5; the demo plan in M1, M3, M4 and O6 (decided Dec 2026: the live site is a resume demo, so it needs a one-click way in) |
+| Review (this repo) | Found reading this repo's code and testing the seed database on a local Postgres (Dec 2026). Not written down anywhere before. | A3 (the `/admin/map` role check), A6, A7, A8, C8, V7, C4, O4, O5; the demo plan in M1, M3, M4 and O6 (decided Dec 2026: the live site is a resume demo, so it needs a one-click way in) |
 
 Statuses come from reading the code at `a535ff4` and testing the seed database locally, not from a running app.
