@@ -1,7 +1,7 @@
 # Mentorful requirements
 
 One list for the whole project. It brings together the Phase 1 spec (`PRODUCT_SPEC.md`), its acceptance tests
-(`ACCEPTANCE_TESTS.md`), the client's privacy requirements, the pre-pilot list in `apps/web/CLAUDE.md`, and gaps found by
+(`ACCEPTANCE_TESTS.md`), the client's privacy requirements, the pre-pilot list in `CLAUDE.md`, and gaps found by
 reviewing the code.
 
 **Status** is for this repo, from reading the code at the starting commit (`a535ff4`, Sept 17 2026). It has not yet been checked
@@ -16,7 +16,7 @@ in a running app.
 
 - **Spec**: `PRODUCT_SPEC.md` and `ACCEPTANCE_TESTS.md`.
 - **Client**: the client's privacy and product requirements (Oct 2026).
-- **Pilot**: the "before real school data" list in `apps/web/CLAUDE.md`.
+- **Pilot**: the "before real school data" list in `CLAUDE.md`.
 - **Review**: gaps found reading the code.
 
 > **Build first, in this order.** The live site is for a few visitors, mostly recruiters, so it has to work the first time:
@@ -125,7 +125,7 @@ in a running app.
 
 | ID | Requirement | Source | Status |
 |---|---|---|---|
-| O1 | Runs on a database this project owns, set up from `apps/web/db/mentorful_seed.sql`. | — | See `docs/SETUP.md` |
+| O1 | Runs on a database this project owns, set up from `db/mentorful_seed.sql`. | — | See `docs/SETUP.md` |
 | O2 | A real email sender for sign-in links. Supabase's built-in sender allows about two an hour. | Review | Not built |
 | O3 | The service-role key is server-only, read in one place, and retired once P6 is done. | Client | Partly: server-only and in one place |
 | O4 | The contact links point at this project, not the client (`hello@mentorful.co` on `/login`, `mentorful.co` on `/`). | Review | Not built |
@@ -145,7 +145,7 @@ Where each requirement came from. "Team repository" is the Pursuit capstone repo
 | Tag | Source | Requirements |
 |---|---|---|
 | Spec | `docs/PRODUCT_SPEC.md` and `docs/ACCEPTANCE_TESTS.md` in this repo (by Nicholas Kurian) | A1–A4, C1–C5, V1–V5, T1–T4, D1–D4, D6, S2, S4, S5, P10, M1–M2, out of scope |
-| Pilot | `apps/web/CLAUDE.md` in this repo (by Nicholas Kurian): "Demo/pilot open access" and "Pre-pilot gate" | S1, S8, P2, P8, P9 |
+| Pilot | `CLAUDE.md` in this repo (by Nicholas Kurian): "Demo/pilot open access" and "Pre-pilot gate" | S1, S8, P2, P8, P9 |
 | Client | The client's emails of Oct 12 and Oct 29, 2026, **second-hand**: as quoted in the team repository's `docs/PRIVACY_FALLBACK.md` (commit `988314e`, branch `team-integration`), checked against `docs/HANDOFF.md` and `docs/MUST_HAVE_NOV4_DRAFT.md` there. Check against the original emails where possible. | P1–P7, D5, O3, C6, C7, T6 |
 | Review (team) | Code gaps listed in the team repository's `docs/TRACK_0_PLAN.md` (branch `track-1-pptx-export`) and `docs/TRACK_1_PLAN.md` (branch `track-1-plan`), plus `docs/HANDOFF.md`. Each one was checked against this repo's code at `a535ff4` before being listed. | A5, V6, S3, S6, S7, T5, O2 |
 | Review (this repo) | Found reading this repo's code and testing the seed database on a local Postgres (Dec 2026). Not written down anywhere before. | A3 (the `/admin/map` role check), A6, A7, C4, O4, O5; the demo plan in M1, M3, M4 and O6 (decided Dec 2026: the live site is a resume demo, so it needs a one-click way in) |

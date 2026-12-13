@@ -13,7 +13,7 @@ what the seed file was made from.
 
 ## 2. Load the seed database
 
-`apps/web/db/mentorful_seed.sql` holds the schema, the row-level security policies, the database functions and the sample data:
+`db/mentorful_seed.sql` holds the schema, the row-level security policies, the database functions and the sample data:
 the "Mentorful Sandbox" school, 50 demo teachers and 1 admin, 32 pairings and conversation logs, the 26 survey questions and 50
 synthetic survey respondents.
 
@@ -25,13 +25,13 @@ it, because the data is in `COPY ... FROM stdin` blocks.
 2. Load the file and stop at the first error:
 
    ```bash
-   psql "<connection string>" -v ON_ERROR_STOP=1 -f apps/web/db/mentorful_seed.sql
+   psql "<connection string>" -v ON_ERROR_STOP=1 -f db/mentorful_seed.sql
    ```
 
 3. Run Nick's script 014, which the admin dashboard needs. It isn't in the seed. You can use the SQL editor or `psql`:
 
    ```bash
-   psql "<connection string>" -v ON_ERROR_STOP=1 -f apps/web/scripts/014_conversation_log_count.sql
+   psql "<connection string>" -v ON_ERROR_STOP=1 -f scripts/014_conversation_log_count.sql
    ```
 
 4. Check it worked: `select count(*) from public.profiles;` returns 51, and `select public.conversation_log_count(null);` returns
@@ -49,7 +49,7 @@ in the original project and isn't needed until a second version of the survey ex
 
 ## 4. Environment variables
 
-Create `apps/web/.env.local` (git ignores it):
+Fill in `.env.local` at the repo root (git ignores it):
 
 ```bash
 NEXT_PUBLIC_SUPABASE_URL=https://<project ref>.supabase.co
@@ -67,7 +67,7 @@ Set the same variables in your host (for example Vercel) when you deploy. Mark t
 
 Every profile in the seed is unlinked: nobody can sign in as anyone yet. To sign in as the school lead:
 
-1. Run the app (`cd apps/web && npm install && npm run dev`), sign in at `/login` with your own email, and click the link. You land on
+1. Run the app (`npm install && npm run dev` from the repo root), sign in at `/login` with your own email, and click the link. You land on
    `/dashboard`, which says "No teacher profile is linked to <your email>". That is expected, and the sign-in created your login.
 2. In the SQL editor, attach that login to the sample admin, "Morgan Reyes":
 

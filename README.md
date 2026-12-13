@@ -22,7 +22,6 @@ d3-force for the faculty map.
 2. Run the app:
 
    ```bash
-   cd apps/web
    npm install
    npm run dev
    ```
@@ -35,7 +34,7 @@ d3-force for the faculty map.
 | [`docs/SETUP.md`](docs/SETUP.md) | Your own Supabase project, sign-in, environment variables, first account |
 | [`docs/PRODUCT_SPEC.md`](docs/PRODUCT_SPEC.md) | The original Phase 1 product spec |
 | [`docs/ACCEPTANCE_TESTS.md`](docs/ACCEPTANCE_TESTS.md) | The original Phase 1 acceptance tests |
-| [`apps/web/CLAUDE.md`](apps/web/CLAUDE.md) | The original author's build notes: database history, the survey instrument, the report math |
+| [`CLAUDE.md`](CLAUDE.md) | The original author's build notes: database history, the survey instrument, the report math |
 
 ## Credits
 
