@@ -127,3 +127,18 @@ in a running app.
 
 AI summarization, microcredentials and badges, comparing schools, influence analytics beyond simple network lines, and
 generating certificates in the app.
+
+## Sources
+
+Where each requirement came from. "Team repository" is the Pursuit capstone repo this project grew out of,
+`github.com/Tatopapi3/mentorful-app`.
+
+| Tag | Source | Requirements |
+|---|---|---|
+| Spec | `docs/PRODUCT_SPEC.md` and `docs/ACCEPTANCE_TESTS.md` in this repo (by Nicholas Kurian) | A1–A4, C1–C5, V1–V5, T1–T4, D1–D4, D6, S2, S4, S5, P10, M1–M2, out of scope |
+| Pilot | `apps/web/CLAUDE.md` in this repo (by Nicholas Kurian): "Demo/pilot open access" and "Pre-pilot gate" | S1, S8, P2, P8, P9 |
+| Client | The client's emails of Oct 12 and Oct 29, 2026, **second-hand**: as quoted in the team repository's `docs/PRIVACY_FALLBACK.md` (commit `988314e`, branch `team-integration`), checked against `docs/HANDOFF.md` and `docs/MUST_HAVE_NOV4_DRAFT.md` there. Check against the original emails where possible. | P1–P7, D5, O3, C6, C7, T6 |
+| Review (team) | Code gaps listed in the team repository's `docs/TRACK_0_PLAN.md` (branch `track-1-pptx-export`) and `docs/TRACK_1_PLAN.md` (branch `track-1-plan`), plus `docs/HANDOFF.md`. Each one was checked against this repo's code at `a535ff4` before being listed. | A5, V6, S3, S6, S7, T5, O2 |
+| Review (this repo) | Found reading this repo's code and testing the seed database on a local Postgres (Dec 2026). Not written down anywhere before. | A3 (the `/admin/map` role check), A6, A7, C4, O4, O5 |
+
+Statuses come from reading the code at `a535ff4` and testing the seed database locally, not from a running app.
