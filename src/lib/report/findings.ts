@@ -285,6 +285,45 @@ export function networkHeadline(stats: ReportStats): NetworkHeadline {
   };
 }
 
+export type EfficacyHeadline = {
+  /** Efficacy's mean: never an average of the four dimensions. */
+  score: number;
+  /** 1 = the highest-scoring of the four dimensions, 4 = the lowest. */
+  rank: number;
+  /** "Collective efficacy 4.5 of 6": slide 2's title. */
+  headline: string;
+  /** "Collective efficacy 4.5 of 6 (n 50): second of the four dimensions, 0.1 below Relational." */
+  sentence: string;
+};
+
+const ORDINAL = ["", "first", "second", "third", "fourth"];
+
+/**
+ * The report's headline (S3): the collective efficacy score, with one clause placing it among the four
+ * dimensions. Describes the dimension, never the people, and rates nothing (P10).
+ */
+export function efficacyHeadline(stats: ReportStats): EfficacyHeadline {
+  const score = stats.dimensions.efficacy.mean;
+  const ranked = [...DIMENSIONS].sort((a, b) => stats.dimensions[b].mean - stats.dimensions[a].mean);
+  const rank = ranked.indexOf("efficacy") + 1;
+  const top = ranked[0];
+  const headline = `Collective efficacy ${fmtScale(score)} of ${SCALE_MAX}`;
+
+  let clause: string;
+  if (rank === 1) {
+    const next = ranked[1];
+    clause = `the highest of the four dimensions, ${fmtScale(score - stats.dimensions[next].mean)} above ${label(next)}`;
+  } else {
+    const gap = fmtScale(stats.dimensions[top].mean - score);
+    clause =
+      rank === DIMENSIONS.length
+        ? `the lowest of the four dimensions, ${gap} below ${label(top)}`
+        : `${ORDINAL[rank]} of the four dimensions, ${gap} below ${label(top)}`;
+  }
+
+  return { score, rank, headline, sentence: `${headline} (n ${stats.n}): ${clause}.` };
+}
+
 export type Findings = {
   loadBearing: LoadBearing;
   weakest: Weakest;

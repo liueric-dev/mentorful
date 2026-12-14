@@ -150,7 +150,7 @@ export const ACTIONS = {
 
 export const PANEL_COPY = {
   bars: {
-    title: "Average of Each Dimension",
+    // The title is the efficacy headline (efficacyHeadline in findings.ts, S3).
     subtitle:
       "How each part of your school's culture scored, 1 to 6. The lowest bar is where the " +
       "foundation is thinnest.",

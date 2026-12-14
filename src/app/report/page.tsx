@@ -2,7 +2,7 @@ import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { loadReportStats } from "@/lib/report/data";
 import { surveyLabel } from "@/lib/report/load";
-import { buildFindings } from "@/lib/report/findings";
+import { buildFindings, efficacyHeadline } from "@/lib/report/findings";
 import { SLIDE_COUNT } from "@/lib/report/deck";
 import { DeckToolbar, SlideActions } from "./DeckExport";
 import IntroSlide from "./slides/IntroSlide";
@@ -111,6 +111,7 @@ export default async function ReportPage() {
 
   const { stats } = load;
   const findings = buildFindings(stats);
+  const headline = efficacyHeadline(stats);
   const synthetic = load.includesSynthetic;
   const label = surveyLabel(load.survey);
   const footerLeft = `${label} · ${stats.n} respondents`;
@@ -125,6 +126,7 @@ export default async function ReportPage() {
       node: (
         <BarsSlide
           stats={stats}
+          headline={headline}
           finding={findings.loadBearing.finding.sentence}
           synthetic={synthetic}
           footerLeft={footerLeft}
@@ -182,6 +184,9 @@ export default async function ReportPage() {
       <SiteHeader />
       <main style={page}>
         <h1 style={{ marginBottom: 4 }}>{load.survey.name}</h1>
+        <p style={{ margin: "8px 0 6px", fontSize: 20, fontWeight: 600, color: "#0b0b0b" }}>
+          {headline.sentence}
+        </p>
         <p style={{ marginTop: 0, color: "#52514e" }}>
           {stats.n} respondents · {stats.itemTotal} items
           {load.survey.wave !== null ? ` · wave ${load.survey.wave}` : ""} · {SLIDE_COUNT} slides, 16:9

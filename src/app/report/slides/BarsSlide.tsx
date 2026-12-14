@@ -1,31 +1,35 @@
 import SlideShell from "./SlideShell";
 import { PANEL_COPY, SLIDE_COUNT } from "@/lib/report/deck";
 import { DIMENSIONS, DIMENSION_LABEL, SCALE_MAX, SCALE_MIN, type ReportStats } from "@/lib/report/stats";
-import { fmtScale } from "@/lib/report/findings";
+import { fmtScale, type EfficacyHeadline } from "@/lib/report/findings";
 import { T, barPath, makeScale } from "@/lib/report/svg";
 
 /**
- * Slide 2 — dimension means with 95% confidence bands.
+ * Slide 2 — the efficacy headline, over the four dimension means with 95%
+ * confidence bands (S3).
  *
- * One series, so one color for every bar: a per-bar ramp would double-encode
- * length as hue. Every bar is direct-labeled, so no value depends on a tooltip
- * a static slide cannot have.
+ * An emphasis chart: efficacy, the headline, is the one blue bar with a bold
+ * label and a "headline" tag; the other three stay as grey context. Every bar
+ * is direct-labeled, so no value depends on a tooltip a static slide cannot
+ * have.
  */
 export default function BarsSlide({
   stats,
+  headline,
   finding,
   synthetic,
   footerLeft,
 }: {
   stats: ReportStats;
+  headline: EfficacyHeadline;
   finding: string;
   synthetic: boolean;
   footerLeft: string;
 }) {
   return (
     <SlideShell
-      title={PANEL_COPY.bars.title}
-      subtitle={PANEL_COPY.bars.subtitle}
+      title={headline.headline}
+      subtitle={`${headline.sentence} ${PANEL_COPY.bars.subtitle}`}
       finding={finding}
       synthetic={synthetic}
       slideNumber={2}
@@ -61,25 +65,49 @@ export default function BarsSlide({
               const xEnd = x(stat.mean);
               const xLo = x(stat.ciLow);
               const xHi = x(stat.ciHigh);
+              const lead = d === "efficacy";
 
               return (
                 <g key={d}>
                   <text
                     x={labelRight}
-                    y={cy + 8}
+                    y={lead ? cy + 2 : cy + 8}
                     fontSize={23}
-                    fill={T.inkSecondary}
+                    fontWeight={lead ? 700 : 400}
+                    fill={lead ? T.inkPrimary : T.inkSecondary}
                     textAnchor="end"
                   >
                     {DIMENSION_LABEL[d]}
                   </text>
-                  <path d={barPath(x(SCALE_MIN), xEnd, barY, barH, 6)} fill={T.series} />
-                  <g stroke={T.seriesDark} strokeWidth={3} strokeLinecap="butt">
+                  {lead && (
+                    <text
+                      x={labelRight}
+                      y={cy + 24}
+                      fontSize={14}
+                      fontWeight={600}
+                      letterSpacing={1.5}
+                      fill={T.seriesDark}
+                      textAnchor="end"
+                    >
+                      HEADLINE
+                    </text>
+                  )}
+                  <path
+                    d={barPath(x(SCALE_MIN), xEnd, barY, barH, 6)}
+                    fill={lead ? T.series : T.deEmphasis}
+                  />
+                  <g stroke={lead ? T.seriesDark : T.inkSecondary} strokeWidth={3} strokeLinecap="butt">
                     <line x1={xLo} x2={xHi} y1={cy} y2={cy} />
                     <line x1={xLo} x2={xLo} y1={cy - 13} y2={cy + 13} />
                     <line x1={xHi} x2={xHi} y1={cy - 13} y2={cy + 13} />
                   </g>
-                  <text x={Math.max(xEnd, xHi) + 18} y={cy + 9} fontSize={25} fill={T.inkPrimary}>
+                  <text
+                    x={Math.max(xEnd, xHi) + 18}
+                    y={cy + 9}
+                    fontSize={25}
+                    fontWeight={lead ? 700 : 400}
+                    fill={T.inkPrimary}
+                  >
                     {fmtScale(stat.mean)}
                   </text>
                 </g>

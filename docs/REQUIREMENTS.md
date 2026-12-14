@@ -110,7 +110,7 @@ in a running app.
 |---|---|---|---|
 | S1 | The instrument is fixed: 26 items, four dimensions (structural, relational, cognitive, efficacy), reverse-scored at positions 5, 11, 21, 25. Changing it means a new version, never an edit. | Pilot | Built (frozen, with a hash; script 005) |
 | S2 | Anonymous by default; nothing links an answer to a login. | Spec, Client | Built |
-| S3 | The headline is the efficacy score; the report shows all four dimensions and how they relate (the network). | Pilot, Review | Partly: a six-slide report with PNG and PDF export; check that efficacy, not an average of the four, leads |
+| S3 | The headline is the efficacy score; the report shows all four dimensions and how they relate (the network). | Pilot, Review | Built (task 13): the report's header and slide 2 lead with "Collective efficacy 4.5 of 6" and one clause placing it among the four dimensions (`efficacyHeadline` in `src/lib/report/findings.ts`, tested: always efficacy's mean, never an average); the efficacy bar is marked as the headline; all four dimensions and the network stay; six slides, PNG and PDF export |
 | S4 | The admin launches a survey from a template and can compare baseline and follow-up when there are two. | Spec | Not built: one survey, set by environment variables |
 | S5 | Export results as CSV. | Spec | Not built |
 | S6 | The survey is resolved from a per-school link, not from an environment variable. | Review | Not built |
