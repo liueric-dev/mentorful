@@ -36,6 +36,12 @@ test("a draft with a domain and a tag can be submitted", () => {
 test("a draft with no tag or no domain can't be submitted", () => {
   assert.match(submitBlocker({ domain: "CLASSROOM", strategic_tag: null }) ?? "", /has no strategic tag,/);
   assert.match(submitBlocker({ domain: "CLASSROOM", strategic_tag: "  " }) ?? "", /has no strategic tag,/);
-  assert.match(submitBlocker({ domain: null, strategic_tag: "AI Adoption" }) ?? "", /has no domain,.*with it filled in/);
-  assert.match(submitBlocker({ domain: null, strategic_tag: null }) ?? "", /has no domain or strategic tag,.*with them filled in/);
+  assert.match(submitBlocker({ domain: null, strategic_tag: "AI Adoption" }) ?? "", /has no domain,.*Edit the draft and add it,/);
+  assert.match(submitBlocker({ domain: null, strategic_tag: null }) ?? "", /has no domain or strategic tag,.*Edit the draft and add them,/);
+});
+
+test("the blocker says to edit the draft, not to log it again", () => {
+  const msg = submitBlocker({ domain: "CLASSROOM", strategic_tag: "" }) ?? "";
+  assert.match(msg, /Edit the draft/);
+  assert.doesNotMatch(msg, /log the conversation again|new entry/);
 });

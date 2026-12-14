@@ -1,12 +1,10 @@
 "use client";
 
-import { useActionState, useState } from "react";
-import { createLog } from "./actions";
-import { CONCERN_DOMAINS, DOMAIN_LABEL } from "@/lib/domains";
+import { useState, useTransition, type FormEvent } from "react";
+import { createLog, type ActionResult } from "./actions";
+import LogFields from "./LogFields";
 
 type PairOption = { id: string; partnerName: string; domain: string | null; defaultTag: string };
-
-type State = { ok: boolean; error?: string } | null;
 
 /**
  * Log a conversation. Deliberately a disclosure rather than a separate route:
@@ -16,15 +14,22 @@ type State = { ok: boolean; error?: string } | null;
  * Saves as a DRAFT. 011's insert policy requires status = 'draft', so a log
  * becomes a record in two deliberate steps rather than one — which also means
  * a half-written thought is never posted to the pair by accident.
+ *
+ * Submitted with onSubmit rather than `action={...}` (as CycleForm is): React
+ * resets a form after an action, which wiped what the teacher typed whenever
+ * the server refused it (V10). Here the form is cleared only once it is saved.
  */
 export default function LogConversationForm({ pairs }: { pairs: PairOption[] }) {
-  const [state, action, pending] = useActionState<State, FormData>(
-    async (_prev, formData) => createLog(formData),
-    null
-  );
+  const [state, setState] = useState<ActionResult | null>(null);
+  const [pending, startTransition] = useTransition();
+  // Bumped after a save to remount the form empty. (form.reset() would also
+  // reset the controlled domain select behind React's back.)
+  const [formKey, setFormKey] = useState(0);
 
   const [pairingId, setPairingId] = useState(pairs[0]?.id ?? "");
   const pair = pairs.find((p) => p.id === pairingId) ?? pairs[0];
+  // V12: the domain starts at the chosen pairing's and follows the partner.
+  const [domain, setDomain] = useState(pair?.domain ?? "");
 
   if (pairs.length === 0) {
     return (
@@ -34,79 +39,55 @@ export default function LogConversationForm({ pairs }: { pairs: PairOption[] }) 
     );
   }
 
+  function choosePartner(id: string) {
+    setPairingId(id);
+    setDomain(pairs.find((p) => p.id === id)?.domain ?? "");
+  }
+
+  function submit(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    const data = new FormData(e.currentTarget);
+    startTransition(async () => {
+      const result = await createLog(data);
+      setState(result);
+      if (result.ok) {
+        setFormKey((k) => k + 1);
+        setDomain(pair.domain ?? "");
+      }
+    });
+  }
+
   return (
     <details className="tch-log">
       <summary>Log a conversation</summary>
 
-      <form action={action} className="tch-form">
-        <div className="tch-row">
-          <label>
-            <span className="mono">With</span>
-            <select
-              name="pairing_id"
-              className="field"
-              required
-              value={pair.id}
-              onChange={(e) => setPairingId(e.target.value)}
-            >
-              {pairs.map((p) => (
-                <option key={p.id} value={p.id}>
-                  {p.partnerName}
-                </option>
-              ))}
-            </select>
-          </label>
-
-          <label>
-            <span className="mono">Domain</span>
-            <select name="domain" className="field" defaultValue={pairs[0].domain ?? "CLASSROOM"}>
-              {CONCERN_DOMAINS.map((d) => (
-                <option key={d} value={d}>
-                  {DOMAIN_LABEL[d]}
-                </option>
-              ))}
-            </select>
-          </label>
-        </div>
-
-        {/* V2: required, prefilled with the pairing's tag or else the cycle's
-            priority. Keyed on the pairing so choosing another partner restarts
-            it from that pairing's default. */}
-        <label>
-          <span className="mono">Strategic tag</span>
-          <input
-            key={pair.id}
-            name="strategic_tag"
-            className="field"
-            required
-            defaultValue={pair.defaultTag}
-          />
-        </label>
-
-        <label>
-          <span className="mono">What they’re working toward</span>
-          <textarea name="vision" className="field" rows={2} />
-        </label>
-
-        <label>
-          <span className="mono">What you noticed working</span>
-          <textarea name="strength_noted" className="field" rows={2} />
-        </label>
-
-        <label>
-          <span className="mono">More of</span>
-          <textarea name="more_frequently" className="field" rows={2} />
-        </label>
-
-        <label>
-          <span className="mono">Less of</span>
-          <textarea name="less_frequently" className="field" rows={2} />
-        </label>
-
-        <label>
-          <span className="mono">What you’re swapping</span>
-          <textarea name="resources" className="field" rows={2} />
-        </label>
+      <form key={formKey} onSubmit={submit} className="tch-form">
+        <LogFields
+          domain={domain}
+          onDomainChange={setDomain}
+          // Keyed on the pairing so choosing another partner restarts the tag
+          // from that pairing's default (V2).
+          tagKey={pair.id}
+          defaultTag={pair.defaultTag}
+          before={
+            <label>
+              <span className="mono">With</span>
+              <select
+                name="pairing_id"
+                className="field"
+                required
+                value={pair.id}
+                onChange={(e) => choosePartner(e.target.value)}
+              >
+                {pairs.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.partnerName}
+                  </option>
+                ))}
+              </select>
+            </label>
+          }
+        />
 
         <div className="tch-form-foot">
           <button className="btn" type="submit" disabled={pending}>
@@ -117,8 +98,16 @@ export default function LogConversationForm({ pairs }: { pairs: PairOption[] }) 
           </span>
         </div>
 
-        {state && !state.ok ? <p className="tch-error">{state.error}</p> : null}
-        {state && state.ok ? <p className="tch-ok">Draft saved.</p> : null}
+        {state && !state.ok ? (
+          <p className="tch-error" role="alert">
+            {state.error}
+          </p>
+        ) : null}
+        {state && state.ok ? (
+          <p className="tch-ok" role="status">
+            Draft saved.
+          </p>
+        ) : null}
       </form>
     </details>
   );

@@ -30,11 +30,11 @@ export function tagFromForm(value: unknown): { ok: true; tag: string } | { ok: f
 
 /**
  * Why a draft can't be submitted yet, or null if it can. Drafts saved before
- * the tag was required may have none, and a draft's tag can't be edited yet
- * (V4), so the message says what to do instead.
+ * the tag was required may have none; the author fixes them by editing the
+ * draft (V14), so the message says to do that.
  */
 export function submitBlocker(log: { domain?: unknown; strategic_tag?: unknown }): string | null {
   const missing = [!clean(log.domain) && "domain", !clean(log.strategic_tag) && "strategic tag"].filter(Boolean);
   if (missing.length === 0) return null;
-  return `This draft has no ${missing.join(" or ")}, so it can't be submitted. Drafts can't be edited yet: log the conversation again as a new entry with ${missing.length > 1 ? "them" : "it"} filled in.`;
+  return `This draft has no ${missing.join(" or ")}, so it can't be submitted yet. Edit the draft and add ${missing.length > 1 ? "them" : "it"}, then submit.`;
 }

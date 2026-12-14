@@ -1384,6 +1384,36 @@ h3 {
   font-size: 13.5px;
 }
 
+/* Editing a draft (task 17): Edit beside Submit on the author's own draft, the
+   edit form inside the entry, and the partner's read-only note. */
+.tch-draft-actions {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-top: 14px;
+}
+
+.tch-draft-actions > .btn {
+  padding: 8px 16px;
+  font-size: 13.5px;
+}
+
+.tch-draft-actions .tch-submit {
+  margin-top: 0;
+}
+
+.tch-form.tch-edit {
+  padding: 4px 0 0;
+}
+
+.tch-draft-note {
+  margin: 12px 0 0;
+  font-size: 13px;
+  color: var(--muted);
+  font-style: italic;
+}
+
 @media (max-width: 860px) {
   .tch-top,
   .tch-row {

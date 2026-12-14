@@ -248,6 +248,11 @@ select conname, pg_get_constraintdef(oid)
   callback sends the reader to `/dashboard?notice=roster-ambiguous`). A profile linked to another login is never
   touched. Serialised per email by an advisory lock. No table, policy or table grant changes; `015`'s lock on
   `auth_user_id` still holds outside the function. Asserts its end state; safe to re-run. `032_verify.sql` (rolled back).
+- `030_draft_tag_editable.sql` — **WRITTEN, NOT YET APPLIED** (requirements V4, V14; task 17). Adds `strategic_tag` to
+  `017`'s UPDATE column grant on `conversation_logs`, so the author can fix a draft saved without a tag (the app's Edit,
+  `updateDraft`). `017`'s policy still limits updates to the author's own drafts. Asserts the column list is exactly
+  `017`'s eight plus `strategic_tag`. **Do not re-run `017` after `030`**: it revokes UPDATE and re-grants its own eight
+  columns, dropping `strategic_tag`. The app's Edit needs `030` on live first. `030_verify.sql` (rolled back).
 - `privacy_verify.sql` — not a migration (task 10, requirement O5). The privacy checks no numbered verify makes (P1 for
   conversation logs, P3, P7, P9), rolled back, with a map of where each of P1 to P9 is tested. `npm run test:db -- <port>`
   (`scripts/local-db.sh test`) builds a throwaway database, runs every `VERIFY` script and this one, then removes it;
@@ -495,7 +500,7 @@ The hash is SHA-256 over every field that determines what a respondent is asked 
 
 ### Survey-taking flow (built)
 
-- `src/app/dashboard/page.tsx` — the teacher dashboard (rebuilt 2026-09-17). Profile card, co-mentor cards, conversation journal, log-a-conversation flow, and `<CultureScanCard />`. All reads on the session client, so `011` scopes a teacher to their own profile, their own pairings and the logs they are a party to. `actions.ts` holds the two write paths; `LogConversationForm.tsx` is the only client component. **Nothing here reads `survey_responses`** — the Culture Scan is anonymous and a teacher's own answers are deliberately unrecoverable.
+- `src/app/dashboard/page.tsx` — the teacher dashboard (rebuilt 2026-09-17). Profile card, co-mentor cards, conversation journal, log-a-conversation flow, and `<CultureScanCard />`. All reads on the session client, so `011` scopes a teacher to their own profile, their own pairings and the logs they are a party to. `actions.ts` holds the journal's write paths (`createLog`, `updateDraft`, `submitLog`); the client components are `LogConversationForm.tsx` and `EditableDraft.tsx` (both built on `LogFields.tsx`, and both submit with onSubmit so a refusal keeps what was typed), `SubmitLogButton.tsx` and `CultureScanCard.tsx`. `ConversationJournal.tsx` renders the entries: only a draft's author gets Edit and Submit. **Nothing here reads `survey_responses`** — the Culture Scan is anonymous and a teacher's own answers are deliberately unrecoverable.
 - `src/app/dashboard/CultureScanCard.tsx` — client component, reads `localStorage` for status. Uses namespace `mentorful:culture-scan-v2:*`. Also runs a one-time cleanup that removes the deprecated v1 keys.
 - `src/app/survey/page.tsx` — client component. Fetches items, groups into 4 sections by dimension in position order, "Section X of 4" header (no dimension name — biases answers), 6-point forced-choice per item, Back/Next disabled until every item on the screen is answered. On submit, inserts all 26 rows (`raw_value` only) in one `insert()` call; the database sets `scored_value` from the question's `reverse` flag (`025`), ignoring any value a client sends. Progress persisted in `localStorage` for same-device resume; cleared on successful submit and replaced with a `completed` timestamp.
 - Respondent uuid is `crypto.randomUUID()` generated client-side per submission, distinct from `auth.uid()`.

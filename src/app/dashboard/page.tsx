@@ -4,7 +4,7 @@ import SiteHeader from "@/components/SiteHeader";
 import CultureScanCard from "./CultureScanCard";
 import LogConversationForm from "./LogConversationForm";
 import PairingRequests from "./PairingRequests";
-import SubmitLogButton from "./SubmitLogButton";
+import ConversationJournal, { type JournalLog } from "./ConversationJournal";
 import {
   DOMAIN_LABEL,
   ARCHETYPE_LABEL,
@@ -145,12 +145,16 @@ export default async function DashboardPage({
   const { data: logRows } = await supabase
     .from("conversation_logs")
     .select(
-      "id, domain, vision, strength_noted, more_frequently, less_frequently, resources, status, submitted_at, created_at, host_id, visitor_id, logged_by"
+      "id, pairing_id, domain, strategic_tag, vision, strength_noted, more_frequently, less_frequently, resources, status, submitted_at, created_at, host_id, visitor_id, logged_by"
     )
     .order("submitted_at", { ascending: false, nullsFirst: true })
     .order("created_at", { ascending: false });
 
-  const logs = logRows ?? [];
+  const logs = (logRows ?? []) as JournalLog[];
+  // For the journal: co-mentors' names, and each pairing's domain (the edit
+  // form's fallback for a draft saved without one, V11).
+  const names = new Map([...partners].map(([id, p]) => [id, fullName(p)]));
+  const pairDomains = new Map(pairs.map((p) => [p.id as string, p.domain as string | null]));
 
   const pairOptions = pairs.map((p) => ({
     id: p.id,
@@ -295,73 +299,7 @@ export default async function DashboardPage({
 
           <LogConversationForm pairs={pairOptions} />
 
-          {logs.length === 0 ? (
-            <p className="tch-empty">Nothing logged yet.</p>
-          ) : (
-            <ol className="tch-logs">
-              {logs.map((l) => {
-                const otherId = l.host_id === me.id ? l.visitor_id : l.host_id;
-                const other = partners.get(otherId);
-                const iHost = l.host_id === me.id;
-                const when = l.submitted_at ?? l.created_at;
-                return (
-                  <li key={l.id} className="tch-entry">
-                    <div className="tch-entry-head">
-                      <span className="tch-chip">{DOMAIN_LABEL[l.domain] ?? l.domain}</span>
-                      <span className="tch-entry-who">
-                        {iHost ? "They observed you" : "You observed them"}
-                        {other ? ` · ${fullName(other)}` : ""}
-                      </span>
-                      <span className="mono tch-entry-when">
-                        {l.status === "draft"
-                          ? "Draft"
-                          : new Date(when).toLocaleDateString(undefined, {
-                              month: "short",
-                              day: "numeric",
-                              year: "numeric",
-                            })}
-                      </span>
-                    </div>
-
-                    <dl className="tch-fields">
-                      {l.vision ? (
-                        <>
-                          <dt>Working toward</dt>
-                          <dd>{l.vision}</dd>
-                        </>
-                      ) : null}
-                      {l.strength_noted ? (
-                        <>
-                          <dt>Noticed working</dt>
-                          <dd>{l.strength_noted}</dd>
-                        </>
-                      ) : null}
-                      {l.more_frequently ? (
-                        <>
-                          <dt>More of</dt>
-                          <dd>{l.more_frequently}</dd>
-                        </>
-                      ) : null}
-                      {l.less_frequently ? (
-                        <>
-                          <dt>Less of</dt>
-                          <dd>{l.less_frequently}</dd>
-                        </>
-                      ) : null}
-                      {l.resources ? (
-                        <>
-                          <dt>Swapping</dt>
-                          <dd>{l.resources}</dd>
-                        </>
-                      ) : null}
-                    </dl>
-
-                    {l.status === "draft" ? <SubmitLogButton logId={l.id} /> : null}
-                  </li>
-                );
-              })}
-            </ol>
-          )}
+          <ConversationJournal logs={logs} meId={me.id} names={names} pairDomains={pairDomains} />
         </section>
 
         <CultureScanCard />

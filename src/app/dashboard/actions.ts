@@ -2,12 +2,13 @@
 
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
-import { submitBlocker, tagFromForm } from "@/lib/strategic-tag";
+import { submitBlocker } from "@/lib/strategic-tag";
+import { draftRole, logContentFromForm } from "@/lib/log-content";
 
 /**
  * Write paths for the teacher's conversation journal.
  *
- * Both actions run on the caller's SESSION client, so 011's policies are the
+ * Every action runs on the caller's SESSION client, so 011's policies are the
  * enforcement, not these functions. The checks here exist to fail early with a
  * readable message rather than to be the security boundary — an RLS denial
  * returns "no rows", which is a confusing thing to surface as an error.
@@ -57,23 +58,10 @@ export async function createLog(formData: FormData): Promise<ActionResult> {
     return { ok: false, error: "That pairing isn't one of yours." };
   }
 
-  const text = (k: string) => {
-    const v = String(formData.get(k) ?? "").trim();
-    return v.length ? v : null;
-  };
-
-  const vision = text("vision");
-  const strength = text("strength_noted");
-  if (!vision && !strength) {
-    return { ok: false, error: "Add at least what you're working toward or what you noticed." };
-  }
-
-  const domain = String(formData.get("domain") ?? "") || pairing.domain;
-
-  // V2: the tag comes from the form (prefilled with the pairing's tag, else the
-  // cycle's priority), trimmed, and is required.
-  const tag = tagFromForm(formData.get("strategic_tag"));
-  if (!tag.ok) return tag;
+  // V11 and V2: at least the vision or what was noticed, a domain (the form's,
+  // else the pairing's; never empty) and a strategic tag.
+  const content = logContentFromForm(formData, pairing.domain);
+  if (!content.ok) return content;
 
   // status must be 'draft' on insert: 011's insert policy requires it, and the
   // submitted_at CHECK requires submitted_at to be null while it is.
@@ -84,19 +72,64 @@ export async function createLog(formData: FormData): Promise<ActionResult> {
     host_id: pairing.host_id,
     visitor_id: pairing.visitor_id,
     logged_by: profile.id,
-    domain,
-    strategic_tag: tag.tag,
-    vision,
-    strength_noted: strength,
-    more_frequently: text("more_frequently"),
-    less_frequently: text("less_frequently"),
-    resources: text("resources"),
+    ...content.values,
     status: "draft",
     submitted_at: null,
     is_visit_debrief: false,
   });
 
   if (error) return { ok: false, error: `Couldn't save: ${error.message}` };
+
+  revalidatePath("/dashboard");
+  return { ok: true };
+}
+
+/**
+ * Saves changes to a draft (V4, V14). Only its author may, and only while it is
+ * still a draft: 017's update policy enforces both, and 017/030's column grant
+ * limits the update to the columns written here. The checks below give a
+ * readable message instead of a silent "0 rows".
+ *
+ * Returns a result rather than throwing, as submitLog does, so the edit form can
+ * show a refusal while keeping what was typed (V10).
+ */
+export async function updateDraft(formData: FormData): Promise<ActionResult> {
+  const { supabase, profile } = await me();
+  if (!profile) return { ok: false, error: "You need to be signed in." };
+
+  const id = String(formData.get("log_id") ?? "");
+  if (!id) return { ok: false, error: "Missing log." };
+
+  // Read through RLS: only a log the caller is a party to resolves.
+  const { data: log } = await supabase
+    .from("conversation_logs")
+    .select("id, status, logged_by, pairing_id")
+    .eq("id", id)
+    .maybeSingle();
+  if (!log) return { ok: false, error: "That entry isn't one of yours." };
+  const role = draftRole(log, profile.id);
+  if (role === "submitted") return { ok: false, error: "That entry is already submitted, so it can't be changed." };
+  if (role !== "editable") return { ok: false, error: "Only the person who wrote this draft can edit it." };
+
+  // The pairing's domain is the fallback when the form sends none (V11).
+  const { data: pairing } = log.pairing_id
+    ? await supabase.from("pairings").select("domain").eq("id", log.pairing_id).maybeSingle()
+    : { data: null };
+
+  const content = logContentFromForm(formData, pairing?.domain ?? null);
+  if (!content.ok) return content;
+
+  const { data: updated, error } = await supabase
+    .from("conversation_logs")
+    .update(content.values)
+    .eq("id", id)
+    .eq("status", "draft")
+    .select("id");
+
+  if (error) return { ok: false, error: `Couldn't save: ${error.message}` };
+  if (!updated || updated.length === 0) {
+    return { ok: false, error: "That draft couldn't be changed. It may have just been submitted." };
+  }
 
   revalidatePath("/dashboard");
   return { ok: true };
@@ -119,23 +152,32 @@ export async function submitLog(_prev: ActionResult | null, formData: FormData):
   // only a log the caller is a party to resolves.
   const { data: draft } = await supabase
     .from("conversation_logs")
-    .select("id, status, domain, strategic_tag")
+    .select("id, status, logged_by, domain, strategic_tag")
     .eq("id", id)
     .maybeSingle();
   if (!draft) return { ok: false, error: "That entry isn't one of yours." };
-  if (draft.status !== "draft") return { ok: false, error: "That entry is already submitted." };
+  // V13: only the author submits. 017 would turn the partner's update into a
+  // silent "0 rows"; say why instead.
+  const role = draftRole(draft, profile.id);
+  if (role === "submitted") return { ok: false, error: "That entry is already submitted." };
+  if (role !== "editable") return { ok: false, error: "Only the person who wrote this draft can submit it." };
   const blocker = submitBlocker(draft);
   if (blocker) return { ok: false, error: blocker };
 
   // 017's update policy only matches the author's drafts, so this can run
   // exactly once per log. submitted_at has to be set in the same statement or
   // conversation_logs_submitted_at_check rejects it.
-  const { error } = await supabase
+  const { data: submitted, error } = await supabase
     .from("conversation_logs")
     .update({ status: "submitted", submitted_at: new Date().toISOString() })
-    .eq("id", id);
+    .eq("id", id)
+    .eq("status", "draft")
+    .select("id");
 
   if (error) return { ok: false, error: `Couldn't submit: ${error.message}` };
+  if (!submitted || submitted.length === 0) {
+    return { ok: false, error: "That draft couldn't be submitted. It may have been submitted already." };
+  }
 
   revalidatePath("/dashboard");
   return { ok: true };
