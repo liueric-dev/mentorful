@@ -128,7 +128,7 @@ wave 1 closed with the synthetic answers, wave 2 open for visitors. The checklis
 Deployed to Vercel at `app.mentorful.co` for principal demos and friction-free pilot use. During this phase, access is **intentionally loosened**:
 
 - **`/report` is PUBLIC** — the auth gate was removed so a principal can open the link and it just works. It currently renders **synthetic demo data** behind an amber banner.
-- **`/survey` is PUBLIC and anonymously submittable** — pilot teachers take the scan with no login. RLS was opened so the `anon` role can read `survey_items` and insert `survey_responses` (guarded: must reference a valid, not-closed survey + an active item; anonymity preserved; one-submission-per-browser is a client-side `localStorage` guard only — bypassable).
+- **`/survey` is PUBLIC and anonymously submittable** — pilot teachers take the scan with no login. RLS was opened so the `anon` role can read `survey_items` and insert `survey_responses` (guarded: must reference a valid, not-closed survey + an active item; anonymity preserved; one-submission-per-browser is a client-side `localStorage` guard only — bypassable). **In this copy, retired by `027` (task 20, written, not yet applied):** the survey still needs no sign-in, but takes a one-time code (P4); `003`/`004`'s anon insert policy and `019`'s signed-in one are dropped and INSERT on `survey_responses` is revoked from `anon` and `authenticated`; answers go in only through `submit_survey()`.
 - `/dashboard` and `/admin` remain gated.
 
 **Before any real school's data goes live, ALL of the following are required:**
@@ -136,7 +136,8 @@ Deployed to Vercel at `app.mentorful.co` for principal demos and friction-free p
 2. **Wipe the synthetic rows** — `npm run synthetic:clean`, and flip `INCLUDE_SYNTHETIC = false` in `src/lib/report/data.ts`.
 3. **Tighten submission** — revoke or restrict the `anon` INSERT policy on `survey_responses` (back to authenticated, or add real rate-limiting/CAPTCHA; RLS cannot rate-limit, and the `localStorage` guard is trivially bypassed).
 
-The open-access RLS changes are in `scripts/003_demo_open_access.sql`. Reverting them is part of the checklist above.
+The open-access RLS changes are in `scripts/003_demo_open_access.sql`. Reverting them is part of the checklist above. In
+this copy, item 3 is done by `027` (one-time codes replace the open insert); `anon` keeps SELECT on `survey_items`.
 
 ## Pre-pilot gate
 
@@ -325,6 +326,37 @@ select conname, pg_get_constraintdef(oid)
   `profiles_deleted` too. `auth_user_id` and `updated_at` are not restored. Apply after `033` and `034`, the same day,
   right after calling `reset_demo()` and removing any test roster rows. **Re-running it retakes the snapshot**; only
   right after a reset. `035_verify.sql` (a bad night through the app's rules; rolled back), then `021_verify.sql`.
+  **Redefined by `027`**: after re-running `035`, re-run `027`.
+- `027_survey_codes.sql` — **WRITTEN, NOT YET APPLIED** (requirements P4, S10; task 20). One-time survey codes, and the
+  open insert retired. Apply it right before the task 20 code goes live: from then on the old survey page's direct insert
+  is refused. Preflight: `pgcrypto` in schema `extensions` (asserted, never created), `023`, `025`/`026`'s triggers and
+  `035`'s `reset_demo()` present, `survey_responses` owned by the script's role without FORCE RLS.
+  * Schema `survey_private` (no API role has USAGE; not exposed): `keys`, one row of two random 32-byte keys (`k_nonce`,
+    `k_mac`) made once and never changed by a re-run; `send_key`, zero or one row, the SHA-256 hex of the server's
+    `SURVEY_SEND_KEY` (task 21's setup fills it; every `issue_*`/`withdraw_*` call is refused while it is empty);
+    private helpers `token_nonce`, `code_for_nonce`, `code_is_valid` (nobody may call them).
+  * `public.survey_invitations` (id, survey, profile, `token_hash` unique, `created_at`; one per survey and profile) and
+    `public.survey_codes_used` (survey, `code_hash`; **no timestamp column**). RLS on, no policies; `anon` and
+    `authenticated` hold nothing; `service_role` holds exactly SELECT (survey_id) and DELETE (for `reset_demo()`).
+  * The code for a token t of survey s: `nonce = hex(hmac(t, k_nonce))`, `code = nonce || hex(hmac(s || ':' || nonce,
+    k_mac))`, 128 hex characters. The database stores only the token's hash, so it cannot recompute anyone's code.
+  * Functions, all `SECURITY DEFINER`: `survey_link_for(token)` (anon, authenticated; VOLATILE so the API takes it by
+    POST only; writes nothing, never reads the caller) returns (survey_id, code) or nothing for an unknown token or a
+    closed survey. `submit_survey(survey, code, answers)` (anon, authenticated): open survey (else `P0001`), valid code
+    (`22023`), answers exactly the active questions with 1-6 (`22023`), the code's hash recorded once (`23505`, re-raised
+    without the hash), 26 rows with a respondent uuid made there and `synthetic = false` (`026`/`025` set school and
+    score). `issue_survey_invitation(survey, profile, send_key)` (authenticated): `42501` unless a lead of the survey's
+    school with the right send key; `22023` for a closed survey or a person not on the roster with an email; `23505` if
+    already invited; returns the token once. `withdraw_survey_invitation(...)` (same `42501` checks) deletes one.
+    `survey_invitations_sent(survey)` (authenticated, leads of that school) returns profile ids only.
+    `demo_survey_code(survey)` (service_role only) mints a code from a random nonce and stores nothing.
+  * Drops every INSERT/ALL policy on `survey_responses` (enumerated) and revokes INSERT from `anon` and `authenticated`.
+    `anon` ends with exactly SELECT on `survey_items` and EXECUTE on `survey_is_open`, `survey_link_for` and
+    `submit_survey` (asserted). **Do not re-run `018`, `019` or `023` after `027`**: their end-state checks expect the
+    old open insert, so they fail (and change nothing).
+  * Rule 9: `reset_demo()` is `035`'s exactly (asserted) plus deleting the demo school's surveys' invitations and used
+    codes, returning `survey_invitations_deleted` and `survey_codes_used_deleted`; the snapshot is untouched (asserted).
+  Safe to re-run (keys kept). Ends with a schema cache reload. `027_verify.sql` (rolled back). Known and accepted: P15.
 - `028_strategic_alignment.sql` — **WRITTEN, NOT YET APPLIED** (requirements D3, D7; task 22). Adds
   `public.strategic_alignment(p_cycle)` (`SECURITY DEFINER`, `stable`, `authenticated` only, `42501` unless
   `is_school_admin()` and the cycle is in `my_school_id()`): jsonb `{submitted, aligned, priority}` for the cycle's
@@ -561,7 +593,7 @@ Seeded in Supabase (v2, social-capital instrument). Items are data, not hardcode
 
 - `survey_items` — 26 items across 4 dimensions: `structural` (6), `relational` (9), `cognitive` (6), `efficacy` (5). The split is uneven — do not assume equal counts; always compute per-dimension scores as a mean, never a sum. Section order in the UI is the order dimensions first appear by position (structural → relational → cognitive → efficacy). Reverse-scored items: positions **5, 11, 21, 25** — apply `scored_value = 7 - raw_value` before any analysis. Column `instrument_version = 2` marks the v2 seed; the CHECK constraint on `dimension` was updated accordingly.
 - `surveys` — has a `wave int` column so the same instrument can be re-run for baseline vs delta measurements without collision.
-- `survey_responses` — **long format**, one row per (respondent, item). `respondent` is a random per-submission uuid, never `auth.uid()`. RLS is **insert-only for authenticated**, with `WITH CHECK (respondent <> auth.uid())` enforcing anonymity at the database. **No SELECT policy** — only the `service_role` key can read responses, so any leadership dashboard must run in a server route using the service key and return dimension-level aggregates only.
+- `survey_responses` — **long format**, one row per (respondent, item). `respondent` is a random per-submission uuid, never `auth.uid()`. **No API role inserts directly since `027`** (written, not yet applied): answers go in only through `submit_survey()`, which takes a one-time code and makes the respondent uuid itself (before `027`, RLS allowed inserts from `anon` and `authenticated` with `respondent <> auth.uid()`). **No SELECT policy**: the report reads totals through `culture_scan_aggregate()` (`022`/`023`), never rows.
 - Report gating: participation floor is >= 30 respondents OR 60% of faculty, whichever is higher.
 
 ### The instrument is frozen — canonical definition and hash
@@ -593,11 +625,11 @@ The hash is SHA-256 over every field that determines what a respondent is asked 
 ### Survey-taking flow (built)
 
 - `src/app/dashboard/page.tsx` — the teacher dashboard (rebuilt 2026-09-17). Profile card, co-mentor cards, conversation journal, log-a-conversation flow, and `<CultureScanCard />`. All reads on the session client, so `011` scopes a teacher to their own profile, their own pairings and the logs they are a party to. `actions.ts` holds the journal's write paths (`createLog`, `updateDraft`, `submitLog`); the client components are `LogConversationForm.tsx` and `EditableDraft.tsx` (both built on `LogFields.tsx`, and both submit with onSubmit so a refusal keeps what was typed), `SubmitLogButton.tsx` and `CultureScanCard.tsx`. `ConversationJournal.tsx` renders the entries: only a draft's author gets Edit and Submit. **Nothing here reads `survey_responses`** — the Culture Scan is anonymous and a teacher's own answers are deliberately unrecoverable.
-- **The survey is reached by a per-school link, `/survey/<surveyId>` (requirement S6, task 15).** No environment variable chooses the survey or the school. The dashboard page reads the school's surveys (`"school members can read surveys"`) and passes the newest open one by `wave` (`pickOpenSurvey` in `src/lib/survey-link.ts`, using `isSurveyClosed` from `src/lib/survey-status.ts`, the app's copy of `023`'s definition of closed) to the card. The landing page's Culture Scan card links to the demo's wave 2 (`DEMO_SURVEY_WAVE2_ID` in `src/lib/demo.ts`). Bare `/survey` says to use your school's link and has no form.
-- `src/app/dashboard/CultureScanCard.tsx` — client component; takes `surveyId` (or null: "Your school has no open Culture Scan right now") and links to `/survey/<surveyId>`. Reads `localStorage` for that survey's status: keys `mentorful:culture-scan-v2:<surveyId>:progress` and `:completed`, so finishing one wave doesn't mark the next as done. Clears the old keys (v1, and v2 without a survey id) on load.
+- **The survey is reached by a per-school link, `/survey/<surveyId>` (requirement S6, task 15), and takes a one-time code after `#` (P4, task 20, script `027`).** No environment variable chooses the survey or the school. A teacher's emailed link is `/survey/start#t=<token>` (task 21 sends it); `src/app/survey/start/page.tsx` (client) calls `survey_link_for()` and replaces itself with `/survey/<id>#code=<code>`, or says "This link isn't working…". Neither the token nor the code is ever in a query string or a log. The dashboard page reads the school's surveys (`"school members can read surveys"`) and passes the newest open one by `wave` (`pickOpenSurvey` in `src/lib/survey-link.ts`, using `isSurveyClosed` from `src/lib/survey-status.ts`, the app's copy of `023`'s definition of closed) to the card. The landing page's Culture Scan card is a form posting to `startDemoSurvey` (`src/app/demo/actions.ts`), which mints a sample code for the demo's wave 2 with `demo_survey_code()` and the service key and redirects to `/survey/<wave 2>#code=…`. Bare `/survey` says to use your school's link and has no form. Helpers (reading the hash, the answers object, the refusal messages) are in `src/lib/survey-code.ts`.
+- `src/app/dashboard/CultureScanCard.tsx` — client component; takes `surveyId` (or null: "Your school has no open Culture Scan right now"). No link (the survey needs a code): it says the school lead emails a link that works once and doesn't sign you in; for the demo's wave 2 it also offers "Open a sample link" (`startDemoSurvey`). Reads `localStorage` for that survey's status: keys `mentorful:culture-scan-v2:<surveyId>:progress` and `:completed`, so finishing one wave doesn't mark the next as done. Clears the old keys (v1, and v2 without a survey id) on load.
 - `src/app/survey/[surveyId]/page.tsx` — server page. An id that isn't a uuid shows "Survey not found"; otherwise it calls `survey_is_open(id)` (anon may) and shows "This survey is closed" when false (the function can't tell closed from missing, so both get that message), or renders `SurveyTaker`. A server page so a one-time code (P4) can be read from the link here later.
-- `src/app/survey/[surveyId]/SurveyTaker.tsx` — client component. Fetches items, groups into 4 sections by dimension in position order, "Section X of 4" header (no dimension name — biases answers), 6-point forced-choice per item, Back/Next disabled until every item on the screen is answered. On submit, inserts all 26 rows (`survey_id` from the link, `raw_value`; no `school_id`, no `scored_value`) in one `insert()` call; the database sets `school_id` from the survey (`026`) and `scored_value` from the question's `reverse` flag (`025`), ignoring any value a client sends. Progress persisted in `localStorage` (per survey) for same-device resume; cleared on successful submit and replaced with a `completed` timestamp. `/survey/complete` is unchanged.
-- Respondent uuid is `crypto.randomUUID()` generated client-side per submission, distinct from `auth.uid()`.
+- `src/app/survey/[surveyId]/SurveyTaker.tsx` — client component. Fetches items, groups into 4 sections by dimension in position order, "Section X of 4" header (no dimension name — biases answers), 6-point forced-choice per item, Back/Next disabled until every item on the screen is answered. Reads the code from `#code=` (in an effect: arriving by the demo's server-action redirect, the URL is only in place after render) and keeps it in the per-survey progress, so a reload resumes; with no code it shows "To take this survey, open the link from your email." and no questions. Selects no `reverse` (S10). On submit, calls `submit_survey(survey, code, {item_id: raw_value})`; the database checks the code once, makes the respondent uuid, and sets `school_id` (`026`) and `scored_value` (`025`). A used code says "This link has already been used to answer the survey"; a closed survey says closed. Progress persisted in `localStorage` (per survey) for same-device resume; cleared on successful submit and replaced with a `completed` timestamp. `/survey/complete` is unchanged.
+- The respondent uuid is made by `submit_survey()` per submission (`gen_random_uuid()`), never sent by the browser and never `auth.uid()`.
 
 ## Report engine
 

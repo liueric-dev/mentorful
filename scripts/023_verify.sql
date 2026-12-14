@@ -12,7 +12,7 @@
 --   * closed by status alone, 31 roster rows added (headcount 84, floor 51): below-floor, counts only (P2)
 --   * a closed survey with 4 respondents:    counts only (P1)
 --   * survey_is_open() as anon on open and closed surveys (both closes_at and status), and anon's answer to the
---     closed wave 1 refused while wave 2 takes it
+--     closed wave 1 refused while wave 2 takes it (through submit_survey() with a code, since 027)
 --   * the teacher is refused (42501)
 --
 -- Run as postgres:
@@ -37,6 +37,7 @@ declare
   lead_sub  uuid := (select auth_user_id from public.profiles where id = 'd3300000-0000-4000-8000-000000000001');
   teach_sub uuid := (select auth_user_id from public.profiles where id = 'd3300000-0000-4000-8000-000000000002');
   item      uuid := (select id from public.survey_items where active order by position limit 1);
+  answers   jsonb := (select jsonb_object_agg(id::text, 4) from public.survey_items where active);
   agg jsonb;  got text;  expected text;  n int;
   failures int := 0;  c record;
 begin
@@ -136,11 +137,11 @@ begin
       (5, 'survey_is_open(a survey that does not exist)',
           format('select 1 where public.survey_is_open(%L)', gen_random_uuid()), '0 rows'),
       (6, 'answer the closed wave 1',
-          format($f$insert into public.survey_responses (survey_id, school_id, item_id, respondent, raw_value)
-                   values (%L, %L, %L, gen_random_uuid(), 4)$f$, wave1, demo, item), 'refused'),
+          format('select public.submit_survey(%L, %L, %L)', wave1, public.demo_survey_code(wave1), answers),
+          'error P0001: This survey is closed.'),
       (7, 'answer the open wave 2',
-          format($f$insert into public.survey_responses (survey_id, school_id, item_id, respondent, raw_value)
-                   values (%L, %L, %L, gen_random_uuid(), 4)$f$, wave2, demo, item), '1 row')
+          format('select public.submit_survey(%L, %L, %L)', wave2, public.demo_survey_code(wave2), answers),
+          '1 row')
     ) v(ord, label, stmt, want)
     order by ord
   loop

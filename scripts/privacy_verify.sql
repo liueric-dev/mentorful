@@ -7,12 +7,14 @@
 --   P1  small groups hidden: conversation logs here (concern_domain_counts); survey aggregate in 023_verify.sql
 --   P2  report floor: 023_verify.sql (released at the floor, below-floor above it)
 --   P3  leadership reads no private rows: here; also 011's self-test and 022_verify.sql (case 5)
---   P4  one-time survey codes: not built yet (Wave 3)
+--   P4  one-time survey codes: 027_verify.sql (a code works once, forged codes refused, no timestamp on used codes,
+--       issuing needs the send key); here, answers go in only through submit_survey() (anon can't insert directly)
 --   P5  results only after the survey closes: 023_verify.sql (open gives counts only; survey_is_open())
 --   P6  report reads totals only: 022_verify.sql
---   P7  a visitor who is not signed in reaches only the survey: here and 018_verify.sql
+--   P7  a visitor who is not signed in reaches only the survey: here, 018_verify.sql and 027's end-state check
 --   P8  /report gated to the school lead: database half in 022_verify.sql (refusals); the page gate is app only
---   P9  synthetic answers never mixed in: here (nobody can insert one); the report's banner is app only
+--   P9  synthetic answers never mixed in: here (nobody can insert one; submit_survey() stores real ones only); the
+--       report's banner is app only
 --
 -- Signs in as the first login, linked inside the transaction to the sample admin Morgan Reyes (as 018_verify does),
 -- and as anon. Fixtures (an open survey, a cycle with logs) are made as postgres and rolled back. Prints PASS or
@@ -35,6 +37,7 @@ declare
   fails    jsonb := '{}';
   failed   text[] := '{}';
   nrows int;  outcome text;  ok boolean;  r text;  t record;
+  answers  jsonb;
 begin
   if me is null then raise exception 'privacy_verify: no auth user; sign in to the app once first'; end if;
 
@@ -65,6 +68,9 @@ begin
                  ('COMMUNICATION', 'draft', 3)) d(domain, status, k),
          generate_series(1, d.k);
 
+  -- Every active question answered, for submit_survey() (027).
+  select jsonb_object_agg(id::text, 4) into answers from public.survey_items where active;
+
   -- P3, P7, P9: one statement per case, as the role named.
   for t in
     select * from (values
@@ -74,9 +80,9 @@ begin
       (2,  'P3', 'admin', 'read survey_responses',
            'select 1 from public.survey_responses',                                   '0 rows or denied'),
       -- P9 as a signed-in user: a real answer goes in, a synthetic one does not.
-      (3,  'P9', 'admin', 'insert a real answer (control)',
-           format($f$insert into public.survey_responses (survey_id, school_id, respondent, item_id, raw_value, synthetic)
-                    values (%L, %L, gen_random_uuid(), %L, 4, false)$f$, survey, demo, item),   '1 row'),
+      (3,  'P9', 'admin', 'submit real answers (control)',
+           format('select public.submit_survey(%L, %L, %L)', survey, public.demo_survey_code(survey), answers),
+                                                                                        '1 row'),
       (4,  'P9', 'admin', 'insert a synthetic answer',
            format($f$insert into public.survey_responses (survey_id, school_id, respondent, item_id, raw_value, synthetic)
                     values (%L, %L, gen_random_uuid(), %L, 4, true)$f$, survey, demo, item),    'refused or denied'),
@@ -101,10 +107,15 @@ begin
            (select count(*) from public.survey_items where active) || ' rows'),
       (23, 'P7', 'anon',  'call survey_is_open()',
            format('select public.survey_is_open(%L)', survey),                        '1 row'),
-      -- P9 as anon.
-      (30, 'P9', 'anon',  'insert a real answer (control)',
+      (24, 'P7', 'anon',  'call survey_link_for()',
+           format('select * from public.survey_link_for(%L)', repeat('0', 64)),       '0 rows'),
+      (25, 'P7', 'anon',  'insert an answer directly',
            format($f$insert into public.survey_responses (survey_id, school_id, respondent, item_id, raw_value, synthetic)
-                    values (%L, %L, gen_random_uuid(), %L, 4, false)$f$, survey, demo, item),   '1 row'),
+                    values (%L, %L, gen_random_uuid(), %L, 4, false)$f$, survey, demo, item),   'denied'),
+      -- P9 as anon.
+      (30, 'P9', 'anon',  'submit real answers (control)',
+           format('select public.submit_survey(%L, %L, %L)', survey, public.demo_survey_code(survey), answers),
+                                                                                        '1 row'),
       (31, 'P9', 'anon',  'insert a synthetic answer',
            format($f$insert into public.survey_responses (survey_id, school_id, respondent, item_id, raw_value, synthetic)
                     values (%L, %L, gen_random_uuid(), %L, 4, true)$f$, survey, demo, item),    'refused or denied')
@@ -147,6 +158,18 @@ begin
       raise notice 'FAIL  %  % %: % (expected %)', t.req, rpad(t.who, 6), rpad(t.label, 34), outcome, t.expected;
     end if;
   end loop;
+
+  -- P9: what submit_survey() stored above (the two controls) is real, never synthetic.
+  execute 'reset role';
+  checks := jsonb_set(checks, '{P9}', to_jsonb(coalesce((checks ->> 'P9')::int, 0) + 1));
+  select count(*) || ' real, ' || count(*) filter (where synthetic) || ' synthetic' into outcome
+    from public.survey_responses where survey_id = survey;
+  if outcome = 2 * (select count(*) from jsonb_object_keys(answers)) || ' real, 0 synthetic' then
+    raise notice 'PASS  P9  postgres  submit_survey() stores real answers only: %', outcome;
+  else
+    fails := jsonb_set(fails, '{P9}', to_jsonb(coalesce((fails ->> 'P9')::int, 0) + 1));
+    raise notice 'FAIL  P9  postgres  submit_survey() stores real answers only: % (expected 52 real, 0 synthetic)', outcome;
+  end if;
 
   -- P1: concern_domain_counts() hides any domain below 5, as the admin of the school.
   execute 'reset role';

@@ -16,8 +16,9 @@ export const metadata = { title: "Culture Scan" };
  * not closed, script 023). That function can't tell a closed survey from a
  * missing one, so both get one message; an id that isn't a uuid is "not found".
  *
- * A server page, so a one-time code (P4) can later be read from the link here
- * too and checked before the questions.
+ * The one-time code (P4, script 027) is after '#' in the link, which browsers
+ * never send to the server, so only SurveyTaker reads it; the database checks it
+ * when the answers are submitted.
  */
 export default async function SurveyLinkPage({ params }: { params: Promise<{ surveyId: string }> }) {
   const { surveyId } = await params;

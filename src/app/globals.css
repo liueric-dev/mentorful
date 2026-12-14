@@ -258,6 +258,19 @@ h3 {
   color: #6b6459;
 }
 
+/* Task 20: the Culture Scan card is a form button (it mints a one-time sample code, P4), drawn like the link card. */
+.demo-form {
+  margin: 0;
+  display: flex;
+}
+
+button.demo {
+  width: 100%;
+  text-align: left;
+  font: inherit;
+  cursor: pointer;
+}
+
 /* ---------------------------------------------------------- demo banner */
 
 /* Shown above every page while signed in to a demo account (M3). Amber, like

@@ -1,10 +1,12 @@
 -- Test for 025 (requirement S7). Changes nothing: everything runs in one transaction that is rolled back.
 --
--- Inserts survey answers as a visitor who is not signed in (anon), as a signed-in teacher (the first auth user,
--- linked to the sample teacher Amelia Chen inside the transaction only) and as the service key, each with a wrong
--- scored_value or none at all, for a reverse and a non-reverse question, then reads back what was stored. Also
--- replays the survey page's whole submission (26 rows, no scored_value) as anon, updates a raw_value, and checks
--- that the answers already stored did not change. Needs at least one row in auth.users. Run as postgres:
+-- Inserts survey answers as the service key, each with a wrong scored_value or none at all, for a reverse and a
+-- non-reverse question, then reads back what was stored. Since 027 (one-time codes, P4) a visitor who is not signed
+-- in (anon) and a signed-in teacher (the first auth user, linked to the sample teacher Amelia Chen inside the
+-- transaction only) can't insert answers directly at all (checked here too), so the service key is the one role
+-- left that sends scored_value. Also replays the survey page's whole submission (submit_survey() with a code, no
+-- scored_value) as anon, updates a raw_value, and checks that the answers already stored did not change. Needs at
+-- least one row in auth.users. Run as postgres:
 --
 --   psql "<connection string>" -X -f scripts/025_verify.sql
 --
@@ -25,7 +27,8 @@ declare
   who_now   text := '';
   row_id    uuid;
   got       text;
-  payload   json;
+  answers   jsonb;
+  code      text;
   n         int;
   failures  int := 0;
   t         record;
@@ -34,7 +37,7 @@ begin
 
   select id into teacher from public.profiles where email = 'amelia.chen@demo.mentorful.co' and role = 'teacher';
   select id, school_id into survey, school from public.surveys
-   where closes_at is null or closes_at > now() order by created_at limit 1;
+   where public.survey_is_open(id) order by created_at limit 1;
   select id into rev from public.survey_items where active and reverse     order by position limit 1;
   select id into fwd from public.survey_items where active and not reverse order by position limit 1;
   if teacher is null or survey is null or rev is null or fwd is null then
@@ -48,14 +51,12 @@ begin
   -- Each case: who inserts, which question, raw_value, scored_value sent (null = column left out), expected stored.
   for t in
     select * from (values
-      (1,  'anon',         'reverse question, wrong scored_value',     rev, 2, 2,    5),
-      (2,  'anon',         'reverse question, no scored_value',        rev, 6, null, 1),
-      (3,  'anon',         'plain question, wrong scored_value',       fwd, 2, 5,    2),
-      (4,  'anon',         'plain question, no scored_value',          fwd, 6, null, 6),
-      (5,  'teacher',      'reverse question, wrong scored_value',     rev, 3, 3,    4),
-      (6,  'teacher',      'reverse question, no scored_value',        rev, 1, null, 6),
-      (7,  'teacher',      'plain question, wrong scored_value',       fwd, 3, 4,    3),
-      (8,  'teacher',      'plain question, no scored_value',          fwd, 1, null, 1),
+      (1,  'service_role', 'reverse question, wrong scored_value',     rev, 2, 2,    5),
+      (2,  'service_role', 'reverse question, no scored_value',        rev, 6, null, 1),
+      (3,  'service_role', 'plain question, wrong scored_value',       fwd, 2, 5,    2),
+      (4,  'service_role', 'plain question, no scored_value',          fwd, 6, null, 6),
+      (5,  'service_role', 'reverse question, low raw_value',          rev, 1, 1,    6),
+      (6,  'service_role', 'plain question, high raw_value',           fwd, 6, 1,    6),
       (9,  'service_role', 'synthetic, correct scored_value kept',     rev, 4, 3,    3),
       (10, 'service_role', 'synthetic, wrong scored_value corrected',  rev, 4, 4,    3)
     ) v(ord, who, label, item, raw, sent, expected)
@@ -104,29 +105,52 @@ begin
   execute 'reset role';
   update public.profiles set auth_user_id = null where auth_user_id = me;
 
-  -- The survey page's submission, as the API sends it: 26 rows as JSON, no scored_value, inserted as anon.
-  select json_agg(json_build_object('survey_id', survey, 'school_id', school, 'respondent', r.token,
-                                    'item_id', i.id, 'raw_value', 1 + (i.position % 6)) order by i.position)
-    into payload
-    from public.survey_items i, (select gen_random_uuid() as token) r
-   where i.active;
+  -- anon and a signed-in teacher can't insert answers directly (027).
+  for t in select * from (values ('anon'), ('teacher')) v(who) loop
+    if t.who = 'teacher' then
+      update public.profiles set auth_user_id = me where id = teacher;
+      perform set_config('request.jwt.claims', json_build_object('sub', me, 'role', 'authenticated')::text, true);
+      execute 'set local role authenticated';
+    else
+      perform set_config('request.jwt.claims', json_build_object('role', 'anon')::text, true);
+      execute 'set local role anon';
+    end if;
+    begin
+      insert into public.survey_responses (survey_id, school_id, respondent, item_id, raw_value, scored_value)
+      values (survey, school, gen_random_uuid(), rev, 2, 2);
+      got := 'stored';
+    exception
+      when insufficient_privilege then got := 'denied';
+      when others then got := 'error ' || sqlstate || ': ' || sqlerrm;
+    end;
+    execute 'reset role';
+    update public.profiles set auth_user_id = null where auth_user_id = me;
+    if got = 'denied' then
+      raise notice 'PASS  % %: %', rpad(t.who, 12), rpad('insert an answer directly', 40), got;
+    else
+      failures := failures + 1;
+      raise notice 'FAIL  % %: % (expected denied)', rpad(t.who, 12), rpad('insert an answer directly', 40), got;
+    end if;
+  end loop;
+
+  -- The survey page's submission, as the API sends it since 027: submit_survey() with a code and an object of
+  -- raw values (no scored_value), called as anon.
+  select jsonb_object_agg(i.id::text, 1 + (i.position % 6)) into answers from public.survey_items i where i.active;
+  code := public.demo_survey_code(survey);
   perform set_config('request.jwt.claims', json_build_object('role', 'anon')::text, true);
   execute 'set local role anon';
   begin
-    insert into public.survey_responses (survey_id, school_id, respondent, item_id, raw_value)
-    select survey_id, school_id, respondent, item_id, raw_value
-      from json_populate_recordset(null::public.survey_responses, payload);
-    get diagnostics n = row_count;
+    n := public.submit_survey(survey, code, answers);
     got := n || ' rows';
   exception
     when others then got := 'error ' || sqlstate || ': ' || sqlerrm;
   end;
   execute 'reset role';
-  if got = json_array_length(payload) || ' rows' and json_array_length(payload) = 26 then
+  if got = '26 rows' then
     select count(*) || ' of 26 correct' into got
       from public.survey_responses r
       join public.survey_items i on i.id = r.item_id
-     where r.respondent = (payload -> 0 ->> 'respondent')::uuid
+     where r.survey_id = survey and not r.synthetic and r.created_at = now()
        and r.scored_value = case when i.reverse then i.scale_min + i.scale_max - r.raw_value else r.raw_value end;
   end if;
   if got = '26 of 26 correct' then

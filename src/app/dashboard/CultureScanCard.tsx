@@ -1,7 +1,8 @@
 "use client";
 
-import Link from "next/link";
 import { useEffect, useSyncExternalStore } from "react";
+import { startDemoSurvey } from "@/app/demo/actions";
+import { DEMO_SURVEY_WAVE2_ID } from "@/lib/demo";
 import { completedKey, LEGACY_SURVEY_KEYS, progressKey } from "@/lib/survey-link";
 
 type Status = "not-started" | "in-progress" | "completed";
@@ -16,6 +17,11 @@ function subscribe() {
  * picks the newest open one), or null when there is none. Status comes from this
  * device's localStorage for that survey, so finishing one wave doesn't mark the
  * next as done (requirement S6).
+ *
+ * There is no link to the survey (P4, script 027): it takes a one-time code,
+ * which reaches a teacher in a personal link the school lead emails. The demo's
+ * wave 2 (only the demo school has it) also offers a sample link, minted per
+ * visitor by the same server action as the landing page's card.
  */
 export default function CultureScanCard({ surveyId }: { surveyId: string | null }) {
   // localStorage exists only in the browser. The server render, and the first
@@ -46,9 +52,6 @@ export default function CultureScanCard({ surveyId }: { surveyId: string | null 
       ? "Not started"
       : "…";
 
-  const cta =
-    status === "in-progress" ? "Continue" : status === "not-started" ? "Start" : null;
-
   return (
     <section
       style={{
@@ -65,7 +68,17 @@ export default function CultureScanCard({ surveyId }: { surveyId: string | null 
       {surveyId ? (
         <>
           <p style={{ margin: 0 }}>Status: {label}</p>
-          {cta && <Link href={`/survey/${surveyId}`}>{cta}</Link>}
+          <p style={{ margin: 0 }}>
+            Your school lead emails you a link to the Culture Scan. It works once and doesn’t sign
+            you in.
+          </p>
+          {surveyId === DEMO_SURVEY_WAVE2_ID ? (
+            <form action={startDemoSurvey} style={{ margin: 0 }}>
+              <button type="submit" className="btn btn-ghost">
+                Open a sample link
+              </button>
+            </form>
+          ) : null}
         </>
       ) : (
         <p style={{ margin: 0 }}>Your school has no open Culture Scan right now.</p>

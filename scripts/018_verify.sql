@@ -10,6 +10,8 @@
 -- privilege; "N rows" is what the statement returned or wrote. Before 018, cases 1-5 and 8-11 fail (anon
 -- gets an answer or an empty result instead of a refusal) and case 15 succeeds; after 018 every case
 -- passes, including the public survey (6, 7) and the signed-in reads that go through the helper functions.
+-- Since 027 (one-time codes, P4) the public survey submits through submit_survey() with a code (7) and a
+-- direct insert into survey_responses is denied (7a); an unknown emailed token gives nothing (7b).
 
 begin;
 
@@ -17,6 +19,7 @@ do $$
 declare
   me        uuid := (select id from auth.users order by created_at limit 1);
   teacher   uuid;  admin uuid;  school uuid;  cycle uuid;  survey uuid;  item uuid;
+  code      text;  answers jsonb;
   who_now   text := '';
   n int;  outcome text;  failures int := 0;  t record;
 begin
@@ -26,11 +29,14 @@ begin
   select id into admin from public.profiles where email = 'admin@demo.mentorful.co';
   select id into cycle from public.cycles where school_id = school order by ends_at desc nulls last limit 1;
   select id into survey from public.surveys
-   where school_id = school and (closes_at is null or closes_at > now()) order by created_at limit 1;
+   where school_id = school and public.survey_is_open(id) order by created_at limit 1;
   select id into item from public.survey_items where active order by position limit 1;
   if teacher is null or admin is null or cycle is null or survey is null or item is null then
     raise exception '018_verify: sample data not found (is the seed loaded?)';
   end if;
+  -- A one-time code for the open survey (027), as the demo's landing page mints one; every active question answered.
+  code := public.demo_survey_code(survey);
+  select jsonb_object_agg(id::text, 4) into answers from public.survey_items where active;
 
   for t in
     select * from (values
@@ -43,9 +49,13 @@ begin
       (6,  'anon',    'public survey: read the questions',
            'select 1 from public.survey_items',
            (select count(*) from public.survey_items where active) || ' rows'),
-      (7,  'anon',    'public survey: submit an answer',
+      (7,  'anon',    'public survey: submit with a code',
+           format('select public.submit_survey(%L, %L, %L)', survey, code, answers),                  '1 row'),
+      (7.1, 'anon',   'insert an answer directly',
            format($f$insert into public.survey_responses (survey_id, school_id, item_id, respondent, raw_value, scored_value)
-                    values (%L, %L, %L, gen_random_uuid(), 4, 4)$f$, survey, school, item),          '1 row'),
+                    values (%L, %L, %L, gen_random_uuid(), 4, 4)$f$, survey, school, item),          'denied'),
+      (7.2, 'anon',   'public survey: an unknown emailed token',
+           format('select * from public.survey_link_for(%L)', repeat('0', 64)),                       '0 rows'),
       (8,  'anon',    'read surveys',                   'select 1 from public.surveys',              'denied'),
       (9,  'anon',    'read schools',                   'select 1 from public.schools',              'denied'),
       (10, 'anon',    'read profiles',                  'select 1 from public.profiles',             'denied'),

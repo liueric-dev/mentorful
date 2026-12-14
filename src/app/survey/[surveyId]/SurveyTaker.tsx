@@ -1,10 +1,18 @@
 "use client";
 
-import { Fragment, useEffect, useMemo, useState, useSyncExternalStore } from "react";
+import { Fragment, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import SiteHeader from "@/components/SiteHeader";
 import { completedKey, LEGACY_SURVEY_KEYS, progressKey } from "@/lib/survey-link";
+import {
+  buildAnswers,
+  isSurveyCode,
+  NO_CODE_MESSAGE,
+  readHashParam,
+  submitErrorMessage,
+  submitOutcome,
+} from "@/lib/survey-code";
 
 const SCALE = [
   { value: 1, label: "Strongly disagree" },
@@ -19,12 +27,12 @@ type Item = {
   id: string;
   position: number;
   dimension: string;
-  reverse: boolean;
   text: string;
 };
 
 type Progress = {
-  respondent: string;
+  /** The one-time survey code (P4, script 027), so a reload resumes. Gone once it is used. */
+  code: string | null;
   currentSection: number;
   answers: Record<string, number>;
   /** Presentation only: whether the intro screen has been dismissed. Persisted
@@ -49,37 +57,42 @@ function twoLine(label: string) {
 }
 
 /**
- * Progress saved on this device for this survey, or a fresh start with a new
- * respondent token. Browser only: localStorage does not exist on the server.
+ * The code from the link (after '#', P4) and the progress saved on this device
+ * for this survey. A code in the link wins; saved answers are kept only if they
+ * were made with that same code, so a second person opening their own link on a
+ * shared device starts fresh. Browser only: localStorage and the hash do not
+ * exist on the server.
  */
 function readSavedProgress(surveyId: string): Progress {
-  const raw = localStorage.getItem(progressKey(surveyId));
-  if (raw) {
-    try {
-      const p = JSON.parse(raw) as Progress;
-      return {
-        respondent: p.respondent,
-        currentSection: p.currentSection ?? 0,
-        answers: p.answers ?? {},
-        started: p.started ?? false,
-      };
-    } catch {
-      // Unreadable: start over, as below.
-    }
-  }
-  return { respondent: crypto.randomUUID(), currentSection: 0, answers: {}, started: false };
-}
+  const fromLink = readHashParam(window.location.hash, "code");
+  const linkCode = isSurveyCode(fromLink) ? fromLink : null;
+  const fresh: Progress = { code: linkCode, currentSection: 0, answers: {}, started: false };
 
-/** For useSyncExternalStore: whether we are past hydration never changes again. */
-function subscribeNever() {
-  return () => {};
+  const raw = localStorage.getItem(progressKey(surveyId));
+  if (!raw) return fresh;
+  try {
+    const p = JSON.parse(raw) as Partial<Progress>;
+    const savedCode = isSurveyCode(p.code) ? p.code : null;
+    if (linkCode && savedCode !== linkCode) return fresh;
+    return {
+      code: linkCode ?? savedCode,
+      currentSection: p.currentSection ?? 0,
+      answers: p.answers ?? {},
+      started: p.started ?? false,
+    };
+  } catch {
+    return fresh;
+  }
 }
 
 /**
  * The Culture Scan for one survey (requirement S6). The page around it
  * (./page.tsx) has already checked that the survey in the link is open, and
- * passes its id. Answers go to that survey; the database files them under the
- * survey's school (script 026) and scores them (025), so neither is sent.
+ * passes its id. The one-time code (P4) comes after '#' in the link, put there
+ * by /survey/start (a teacher's emailed link) or the demo's sample link; without
+ * one there are no questions. Answers go in through submit_survey() (script
+ * 027) with that code, which makes the anonymous respondent id itself; the
+ * database files them under the survey's school (026) and scores them (025).
  */
 export default function SurveyTaker({ surveyId }: { surveyId: string }) {
   const router = useRouter();
@@ -88,18 +101,28 @@ export default function SurveyTaker({ surveyId }: { surveyId: string }) {
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
-  // False on the server and while hydrating, true after. The server has no
-  // localStorage, so until then the page shows "Loading…" (as the server's HTML
-  // does) and the saved progress below is not used or overwritten.
-  const hydrated = useSyncExternalStore(subscribeNever, () => true, () => false);
-  // Saved progress, read once when the page first renders in the browser.
-  const [saved] = useState<Progress | null>(() =>
-    typeof window === "undefined" ? null : readSavedProgress(surveyId)
-  );
-  const [respondent] = useState<string>(saved?.respondent ?? "");
-  const [currentSection, setCurrentSection] = useState(saved?.currentSection ?? 0);
-  const [answers, setAnswers] = useState<Record<string, number>>(saved?.answers ?? {});
-  const [started, setStarted] = useState(saved?.started ?? false);
+  // The code and saved progress, read once in the browser (false until then: the
+  // server has neither the hash nor localStorage, so the page shows "Loading…" and
+  // nothing is saved over the progress).
+  const [loaded, setLoaded] = useState(false);
+  const [code, setCode] = useState<string | null>(null);
+  const [currentSection, setCurrentSection] = useState(0);
+  const [answers, setAnswers] = useState<Record<string, number>>({});
+  const [started, setStarted] = useState(false);
+
+  // Read in an effect, not while rendering: arriving by a client-side navigation
+  // (the demo's sample link is a server action's redirect), the page renders
+  // before the router has put the new URL, and its '#code=', in place.
+  useEffect(() => {
+    const p = readSavedProgress(surveyId);
+    /* eslint-disable react-hooks/set-state-in-effect -- the hash and localStorage exist only in the browser */
+    setCode(p.code);
+    setCurrentSection(p.currentSection);
+    setAnswers(p.answers);
+    setStarted(p.started ?? false);
+    setLoaded(true);
+    /* eslint-enable react-hooks/set-state-in-effect */
+  }, [surveyId]);
 
   useEffect(() => {
     const supabase = createClient();
@@ -117,7 +140,7 @@ export default function SurveyTaker({ surveyId }: { surveyId: string }) {
 
     supabase
       .from("survey_items")
-      .select("id, position, dimension, reverse, text")
+      .select("id, position, dimension, text")
       .eq("active", true)
       .order("position")
       .then(({ data, error }) => {
@@ -136,10 +159,10 @@ export default function SurveyTaker({ surveyId }: { surveyId: string }) {
   }, []);
 
   useEffect(() => {
-    if (!hydrated || !respondent) return;
-    const p: Progress = { respondent, currentSection, answers, started };
+    if (!loaded || !code) return;
+    const p: Progress = { code, currentSection, answers, started };
     localStorage.setItem(progressKey(surveyId), JSON.stringify(p));
-  }, [hydrated, surveyId, respondent, currentSection, answers, started]);
+  }, [loaded, surveyId, code, currentSection, answers, started]);
 
   // The keys used before S6 (v1, and v2 without a survey id) are cleared once.
   useEffect(() => {
@@ -155,6 +178,22 @@ export default function SurveyTaker({ surveyId }: { surveyId: string }) {
     return seen;
   }, [items]);
 
+  // No code, from the link or this device's progress: nothing to answer with.
+  if (loaded && !code) {
+    return (
+      <>
+        <SiteHeader />
+        <main style={{ maxWidth: 600, margin: "80px auto", padding: 24 }}>
+          <h1 style={{ fontSize: 20 }}>School Culture Scan</h1>
+          <p style={{ marginTop: 8 }}>{NO_CODE_MESSAGE}</p>
+          <p style={{ marginTop: 8 }}>
+            Each link works once and doesn’t sign you in, so nobody can connect your answers to you.
+          </p>
+        </main>
+      </>
+    );
+  }
+
   if (loadError) {
     return (
       <>
@@ -169,8 +208,8 @@ export default function SurveyTaker({ surveyId }: { surveyId: string }) {
     );
   }
 
-  // Still fetching (items null) or hydrating localStorage — a genuine loading state.
-  if (items === null || !hydrated) {
+  // Still fetching (items null) or reading this device's progress — a genuine loading state.
+  if (items === null || !loaded) {
     return (
       <>
         <SiteHeader />
@@ -266,31 +305,28 @@ export default function SurveyTaker({ surveyId }: { surveyId: string }) {
       : `${remaining} question${remaining > 1 ? "s" : ""} left in this section`;
 
   async function handleSubmit() {
-    if (!items) return;
+    if (!items || !code) return;
+    const payload = buildAnswers(items, answers);
+    if (!payload) {
+      setSubmitError("Answer every question before submitting.");
+      return;
+    }
     setSubmitting(true);
     setSubmitError(null);
 
-    // survey_id comes from the link. school_id and scored_value are left out: the
-    // database sets the school from the survey (script 026, requirement S6) and the
-    // score from the question's direction (script 025, requirement S7), ignoring
-    // any value sent.
-    const rows = items.map((item) => ({
-      survey_id: surveyId,
-      respondent,
-      item_id: item.id,
-      raw_value: answers[item.id],
-    }));
-
+    // One call: the survey from the link, the code, and { question id: answer }.
+    // The database checks the code and the answers, records the code as used,
+    // makes the respondent id, and sets the school (026) and the scores (025).
     const supabase = createClient();
-    const { error } = await supabase.from("survey_responses").insert(rows);
+    const { error } = await supabase.rpc("submit_survey", {
+      p_survey: surveyId,
+      p_code: code,
+      p_answers: payload,
+    });
     if (error) {
-      // 42501: the insert rules refused it, which for a valid submission means the
-      // survey closed while it was being answered.
-      setSubmitError(
-        error.code === "42501"
-          ? "This survey isn’t taking answers any more, so yours weren’t saved."
-          : error.message
-      );
+      // A used code is spent: forget it here, so the page doesn't offer it again.
+      if (submitOutcome(error) === "used") localStorage.removeItem(progressKey(surveyId));
+      setSubmitError(submitErrorMessage(error));
       setSubmitting(false);
       return;
     }

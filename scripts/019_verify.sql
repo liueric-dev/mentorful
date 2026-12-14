@@ -9,6 +9,8 @@
 --
 -- Prints PASS or FAIL per case and ends with an error if any case failed. Before 019, cases 1, 3, 4, 7, 8,
 -- 9 and 10 fail; after 019 every case passes, including the normal request, approval and survey answer.
+-- Since 027 (one-time codes, P4) a signed-in user answers through submit_survey() with a code, which checks
+-- the open survey and the active questions itself (cases 9-11, S9), and a direct insert is denied (12).
 
 begin;
 
@@ -22,6 +24,7 @@ declare
   cycle_new uuid := gen_random_uuid();   -- a new, empty cycle in the sample school
   closed    uuid := gen_random_uuid();   -- a closed survey in the sample school
   req       uuid := gen_random_uuid();
+  all_items jsonb;  live_items jsonb;
   ap        uuid := gen_random_uuid();
   who_now   text := '';
   n int;  outcome text;  failures int := 0;  t record;
@@ -33,7 +36,7 @@ begin
   select id into t2 from public.profiles where school_id = school and role = 'teacher' and id <> teacher order by email limit 1;
   select id into t3 from public.profiles where school_id = school and role = 'teacher' and id not in (teacher, t2) order by email limit 1;
   select id into survey from public.surveys
-   where school_id = school and (closes_at is null or closes_at > now()) order by created_at limit 1;
+   where school_id = school and public.survey_is_open(id) order by created_at limit 1;
   select id into item      from public.survey_items where active order by position limit 1;
   select id into dead_item from public.survey_items where active order by position desc limit 1;
   if teacher is null or admin is null or t2 is null or t3 is null or survey is null or item is null then
@@ -46,7 +49,10 @@ begin
   insert into public.profiles (id, school_id, email, first_name, role) values (person_x, school_x, 'x@019.verify', 'X', 'teacher');
   insert into public.cycles   (id, school_id, name, status) values (cycle_new, school, '019_verify new cycle', 'upcoming');
   insert into public.surveys  (id, school_id, name, closes_at) values (closed, school, '019_verify closed', now() - interval '1 day');
+  -- Every question answered, before and after one is retired (027's submit_survey() takes exactly the active ones).
+  select jsonb_object_agg(id::text, 4) into all_items from public.survey_items where active;
   update public.survey_items set active = false where id = dead_item;
+  select jsonb_object_agg(id::text, 4) into live_items from public.survey_items where active;
 
   for t in
     select * from (values
@@ -80,17 +86,18 @@ begin
           format($f$update public.pairings set cycle_id = %L where id = %L$f$, cycle_x, ap),
           'refused'),
       (9, 'teacher', 'answer a closed survey',
-          format($f$insert into public.survey_responses (survey_id, school_id, item_id, respondent, raw_value, scored_value)
-                   values (%L, %L, %L, gen_random_uuid(), 4, 4)$f$, closed, school, item),
-          'refused'),
+          format('select public.submit_survey(%L, %L, %L)', closed, public.demo_survey_code(closed), live_items),
+          'error P0001: This survey is closed.'),
       (10, 'teacher', 'answer a retired question',
-          format($f$insert into public.survey_responses (survey_id, school_id, item_id, respondent, raw_value, scored_value)
-                   values (%L, %L, %L, gen_random_uuid(), 4, 4)$f$, survey, school, dead_item),
-          'refused'),
+          format('select public.submit_survey(%L, %L, %L)', survey, public.demo_survey_code(survey), all_items),
+          'error 22023: Answer every question once, from 1 to 6.'),
       (11, 'teacher', 'answer the open survey',
+          format('select public.submit_survey(%L, %L, %L)', survey, public.demo_survey_code(survey), live_items),
+          '1 row'),
+      (12, 'teacher', 'insert an answer directly',
           format($f$insert into public.survey_responses (survey_id, school_id, item_id, respondent, raw_value, scored_value)
                    values (%L, %L, %L, gen_random_uuid(), 4, 4)$f$, survey, school, item),
-          '1 row')
+          'denied')
     ) v(ord, who, label, stmt, expected)
     order by ord
   loop

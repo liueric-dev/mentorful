@@ -1,7 +1,7 @@
 import Link from "next/link";
 import SiteHeader from "@/components/SiteHeader";
 import DemoTryButtons from "@/components/DemoTryButtons";
-import { DEMO_SURVEY_WAVE2_ID } from "@/lib/demo";
+import { startDemoSurvey } from "@/app/demo/actions";
 
 /**
  * Landing screen, ported from the app-screens prototype.
@@ -12,15 +12,11 @@ import { DEMO_SURVEY_WAVE2_ID } from "@/lib/demo";
  * The demo section leads with the two "Try as" buttons (M1), which sign the
  * visitor in to a demo account with nothing to type. The Faculty map and
  * Dashboard cards they replace only led to a sign-in wall. Of the two cards that
- * remain, the Culture Scan works without an account; the Scan report is for a
- * school lead (P8), so a signed-out visitor lands on /login, whose "Try as school
- * lead" button brings them back to it.
+ * remain, the Culture Scan works without an account: it is a form, since the
+ * survey takes a one-time code (P4), and startDemoSurvey mints a fresh sample code
+ * for each visitor. The Scan report is for a school lead (P8), so a signed-out
+ * visitor lands on /login, whose "Try as school lead" button brings them back to it.
  */
-
-const DEMOS = [
-  { href: `/survey/${DEMO_SURVEY_WAVE2_ID}`, title: "Culture Scan", blurb: "Take the survey a teacher takes." },
-  { href: "/report", title: "Scan report", blurb: "The six slides a school gets back." },
-];
 
 /** Messages the demo actions can send a visitor back here with, as ?demo=<key>. */
 const DEMO_NOTICES: Record<string, string> = {
@@ -77,12 +73,16 @@ export default async function Home({
         ) : null}
         <DemoTryButtons />
         <div className="demo-row">
-          {DEMOS.map((d) => (
-            <Link key={d.href} className="demo" href={d.href}>
-              <b>{d.title}</b>
-              <span>{d.blurb}</span>
-            </Link>
-          ))}
+          <form action={startDemoSurvey} className="demo-form">
+            <button type="submit" className="demo">
+              <b>Culture Scan</b>
+              <span>Take the survey a teacher takes.</span>
+            </button>
+          </form>
+          <Link className="demo" href="/report">
+            <b>Scan report</b>
+            <span>The six slides a school gets back.</span>
+          </Link>
         </div>
       </main>
     </>

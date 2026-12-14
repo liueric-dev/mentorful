@@ -13,7 +13,8 @@
 #
 # What "up" builds, in order:
 #   1. Supabase stand-ins: roles anon, authenticated, service_role (bypasses RLS), authenticator; schema auth with
-#      auth.users and auth.uid() (reads the sub claim the way Supabase does); Supabase's default grants on public.
+#      auth.users and auth.uid() (reads the sub claim the way Supabase does); schema extensions with pgcrypto;
+#      Supabase's default grants on public.
 #   2. db/mentorful_seed.sql (a PG17 dump: its transaction_timeout line is dropped so it loads on PG16).
 #   3. The scripts in APPLIED below, in order, with the demo rows added just before 021, as on live. DEMO_SURVEYS
 #      in that list runs demo_surveys() below, as `npm run demo:setup` does on live after 023.
@@ -27,9 +28,9 @@ set -euo pipefail
 
 # Scripts applied to the live project, in order. When the coordinator applies a new one to live, add it here in
 # the same commit as the CLAUDE.md setup record, so local databases keep matching live.
-APPLIED=(014 015 016 017 018 019 020 DEMO 021 025 031 022 032 030 023 DEMO_SURVEYS 033 034 035 026)
+APPLIED=(014 015 016 017 018 019 020 DEMO 021 025 031 022 032 030 023 DEMO_SURVEYS 033 034 035 026 027)
 # Verify scripts run as the smoke test after "up" (each is rolled back).
-VERIFY=(015 016 017 018 019 021 025 031 022 032 030 023 033 034 035 026)
+VERIFY=(015 016 017 018 019 021 025 031 022 032 030 023 033 034 035 026 027)
 
 REPO="$(cd "$(dirname "$0")/.." && pwd)"
 cmd="${1:-}"
@@ -173,6 +174,12 @@ create function auth.jwt() returns jsonb language sql stable as $$
 $$;
 grant usage on schema auth to anon, authenticated, service_role;
 grant execute on all functions in schema auth to anon, authenticated, service_role;
+
+-- As on Supabase: extensions live in schema extensions (pgcrypto among them), usable by the API roles. 027 needs
+-- pgcrypto there and asserts it rather than creating it.
+create schema extensions;
+create extension pgcrypto with schema extensions;
+grant usage on schema extensions to anon, authenticated, service_role;
 
 -- Supabase's defaults on public: every API role gets everything, and policies and later scripts narrow it.
 grant usage on schema public to anon, authenticated, service_role;
