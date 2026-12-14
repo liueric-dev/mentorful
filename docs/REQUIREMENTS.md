@@ -138,7 +138,7 @@ in a running app.
 | O1 | Runs on a database this project owns, set up from `db/mentorful_seed.sql`. | — | See `docs/SETUP.md` |
 | O2 | A real email sender for sign-in links. Supabase's built-in sender allows about two an hour. | Review | Built: Resend, from `no-reply@mail.etotheric.com`, 100 emails an hour (2026-12-13; `CLAUDE.md` setup record) |
 | O3 | The service-role key is server-only, read in one place, and retired once P6 is done. | Client | Partly: server-only and in one place |
-| O4 | The contact links point at this project, not the client (`hello@mentorful.co` on `/login`, `mentorful.co` on `/`). | Review | Not built |
+| O4 | The contact links point at this project, not the client (`hello@mentorful.co` on `/login`, `mentorful.co` on `/`). | Review | Built: `/login` no longer offers an email address (a joke line about busy email operators instead), and the landing page's button is "View on GitHub", linking to `github.com/liueric-dev/mentorful` (the repo must be public for it to work) |
 | O5 | Lint, tests and build pass; there are automated tests for the privacy rules above (P1 to P9). | Review | Partly: `npm test` runs Node's built-in test runner (one test file so far); the database rules are tested by `scripts/0*_verify.sql`, run by hand. Lint has 14 errors in files that predate this repo's changes (`FacultyMapClient.tsx` and three others) |
 | O6 | The free Supabase project pauses after about a week with no activity, and a recruiter may be the first visitor in weeks. A scheduled job (Vercel cron or GitHub Action) touches the database every few days. The same job can run the M4 reset. | Review (this repo) | Not built |
 

@@ -36,10 +36,10 @@ export default function Home() {
             </Link>
             <a
               className="btn btn-ghost"
-              href="https://mentorful.co"
+              href="https://github.com/liueric-dev/mentorful"
               style={{ textDecoration: "none", padding: "11.5px 24px" }}
             >
-              About Mentorful
+              View on GitHub
             </a>
           </div>
         </div>

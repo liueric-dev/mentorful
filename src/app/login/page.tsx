@@ -117,8 +117,8 @@ export default function LoginPage() {
             <h2>{"Still can't get in?"}</h2>
             <p>
               Some school districts block outside links entirely. If nothing arrives after two
-              attempts, email <a href="mailto:hello@mentorful.co">hello@mentorful.co</a>{" "}
-              {"and we'll sort it out with your administrator. You won't be the only one."}
+              attempts, please know that all of our email operators are currently assisting other
+              teachers. Your call is important to us. Please try again later.
             </p>
           </div>
         </div>
@@ -160,7 +160,7 @@ export default function LoginPage() {
             </form>
             <p className="help">
               {"Your school set up your account, so there's nothing to create. Can't get in? "}
-              <a href="mailto:hello@mentorful.co">hello@mentorful.co</a>
+              {"All of our email operators are unavailable right now. Please try again later."}
             </p>
           </div>
         </div>
