@@ -111,6 +111,38 @@ scripts applied). Add to it when something happens outside the code. Project ref
   service key. `NEXT_PUBLIC_CULTURE_SCAN_SURVEY_ID` and `NEXT_PUBLIC_CULTURE_SCAN_SCHOOL_ID` were removed from
   `.env.local`; nothing reads them. The developer removed both from Vercel the same day.
 
+- **Wave 3 scripts applied** 2026-12-14 with `psql` (direct connection, password from `.env.local`), in this order:
+  `028`, `029`, `036`, `027`. Before each, a read-only check of the state (1 / 34 / 33 / 53, 0 real answers); `036`'s
+  preflight found no cycle ending on or before its start. After each, the verify scripts for everything applied so
+  far (finally `015`-`036` and `privacy_verify`, P12 included) passed against live, rolled back, with the state
+  unchanged. `027` went on right before task 20's push, so the old survey page's direct insert was refused only for
+  the deploy's length. Live settings checked for `027`: `pgcrypto` in `extensions`, `log_statement = ddl`,
+  `log_parameter_max_length_on_error = 0` and `pgaudit.log = none` (a token or code sent to a function is not
+  logged, even when the call fails). Over the API, `anon` gets `42501` on `strategic_alignment`, `completion_totals`
+  and a direct insert into `survey_responses`; the service key inserting a cycle that ends before it starts gets
+  `23514`. Browser checks against live: the demo lead's `/admin` shows the cycle's priority, 30% aligned (10 of 33),
+  Visits 33 and Participation 63 / 65 / 63 / 27%; the demo teacher still can't open `/admin`; signed out, the landing
+  card opened wave 2 with a code, 26 answers were stored (one respondent, the demo school, scored), the same link
+  again said "already been used" and the bare link said to use the email. `reset_demo()` then cleared the 26 answers
+  and the used code (`survey_codes_used_deleted` 1). `anon` also holds EXECUTE on `graphql_public.graphql()`
+  (Supabase's default; `pg_graphql` is not installed); `privacy_verify`'s P12 expects it.
+- **Survey links set up (task 21)** 2026-12-14: the developer created a Resend API key (sending access,
+  `mail.etotheric.com`) and a random `SURVEY_SEND_KEY`, set as `RESEND_API_KEY` and `SURVEY_SEND_KEY` in Vercel
+  (Production and Preview) and `.env.local`. The send key's SHA-256, computed locally, is stored in
+  `survey_private.send_key` on live (one row); the key itself is not in the database or the repo. `reset_demo()` leaves
+  it in place. Browser checks on the live site as the demo lead: `/admin/survey` made 53 links shown on the page (no
+  email; this also proved Vercel's key matches the stored hash), one link opened wave 2 signed out and stored 26
+  answers, the same link again said "already been used", an unknown link said "This link isn't working"; the demo
+  teacher is sent back from `/admin/survey`. `reset_demo()` then cleared 53 invitations, 1 used code and 26 answers.
+- **Real-email test (task 21)** 2026-12-14, with the developer's OK: a temporary non-demo school (`e7000000-…-0001`) with
+  one open survey, a temporary lead login on a `demo.etotheric.com` address (signed in with an admin-API link, no
+  email) and one roster row with an address of the developer's. On the live site the lead's "Email links to the 1 not
+  yet sent" said "Sent 1"; the email arrived. Then the survey, both invitations, both roster rows, the school and the
+  login were deleted (no answers had been given): back to 1 school, 53 profiles (4 linked), 0 invitations, 0 used
+  codes, 0 real answers. The emailed link was opened only after that deletion, so it said "This link isn't working"
+  (expected for a deleted invitation); the developer accepted the test without a re-run. Opening a link from a real
+  inbox is therefore not checked end to end; the same link format was (the demo links above, on the live site).
+
 **Open:** "Build first" is done (M4 and O6 by the nightly reset); the pre-pilot gate above. **Setup finished 2026-12-13**.
 `SUPABASE_DB_PASSWORD` is in `.env.local` again (put back by the developer for the Wave 1 scripts, 2026-12-13).
 
@@ -329,7 +361,7 @@ select conname, pg_get_constraintdef(oid)
   right after calling `reset_demo()` and removing any test roster rows. **Re-running it retakes the snapshot**; only
   right after a reset. `035_verify.sql` (a bad night through the app's rules; rolled back), then `021_verify.sql`.
   **Redefined by `027`**: after re-running `035`, re-run `027`.
-- `027_survey_codes.sql` — **WRITTEN, NOT YET APPLIED** (requirements P4, S10; task 20). One-time survey codes, and the
+- `027_survey_codes.sql` — **applied 2026-12-14 to this copy's project** (requirements P4, S10; task 20). One-time survey codes, and the
   open insert retired. Apply it right before the task 20 code goes live: from then on the old survey page's direct insert
   is refused. Preflight: `pgcrypto` in schema `extensions` (asserted, never created), `023`, `025`/`026`'s triggers and
   `035`'s `reset_demo()` present, `survey_responses` owned by the script's role without FORCE RLS.
@@ -359,7 +391,7 @@ select conname, pg_get_constraintdef(oid)
   * Rule 9: `reset_demo()` is `035`'s exactly (asserted) plus deleting the demo school's surveys' invitations and used
     codes, returning `survey_invitations_deleted` and `survey_codes_used_deleted`; the snapshot is untouched (asserted).
   Safe to re-run (keys kept). Ends with a schema cache reload. `027_verify.sql` (rolled back). Known and accepted: P15.
-- `028_strategic_alignment.sql` — **WRITTEN, NOT YET APPLIED** (requirements D3, D7; task 22). Adds
+- `028_strategic_alignment.sql` — **applied 2026-12-14 to this copy's project** (requirements D3, D7; task 22). Adds
   `public.strategic_alignment(p_cycle)` (`SECURITY DEFINER`, `stable`, `authenticated` only, `42501` unless
   `is_school_admin()` and the cycle is in `my_school_id()`): jsonb `{submitted, aligned, priority}` for the cycle's
   submitted records, aligned = tag equal to the cycle's `strategic_priority` after `normalise_tag()` (lower case,
@@ -367,7 +399,7 @@ select conname, pg_get_constraintdef(oid)
   when the cycle has no priority. Also adds `public.normalise_tag(text)` (immutable; nobody but its owner may execute
   it). `/admin` needs it for "Aligned to priority" (it shows "n/a" without it). Adds functions only; safe to re-run;
   ends with a schema cache reload. `028_verify.sql` (rolled back; calls `reset_demo()` first).
-- `029_completion_totals.sql` — **WRITTEN, NOT YET APPLIED** (requirements C5, D1; task 23). Adds
+- `029_completion_totals.sql` — **applied 2026-12-14 to this copy's project** (requirements C5, D1; task 23). Adds
   `public.completion_totals(p_cycle)` (`SECURITY DEFINER`, `stable`, `authenticated` only, `42501` unless
   `is_school_admin()` and the cycle is in `my_school_id()`): jsonb `{teachers, hosted, visited, debrief, complete,
   visits, departments: [...]}` from submitted records. Teachers = the school's profiles with `role = 'teacher'`;
@@ -376,7 +408,7 @@ select conname, pg_get_constraintdef(oid)
   and `visits` is null under 5 (P1). `/admin` needs it for Participation and Visits ("n/a" without it). Adds a
   function only; safe to re-run; ends with a schema cache reload. `029_verify.sql` (rolled back; calls `reset_demo()`
   first).
-- `036_cycle_dates_check.sql` — **WRITTEN, NOT YET APPLIED** (requirement C10; task 24). Adds `cycles_dates_check
+- `036_cycle_dates_check.sql` — **applied 2026-12-14 to this copy's project** (requirement C10; task 24). Adds `cycles_dates_check
   CHECK (starts_at is null or ends_at is null or ends_at > starts_at)` to `cycles`. Preflight: refuses, naming them,
   if any cycle already ends on or before its start (changes no rows; on live, apply right after `reset_demo()`, which
   removes any cycle a visitor added). Guarded by definition, not name: a CHECK with this definition under any name

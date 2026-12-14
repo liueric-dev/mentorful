@@ -72,6 +72,25 @@ The two IDs are the survey and the school in the seed. The service-role key goes
 
 Set the same variables in your host (for example Vercel) when you deploy. Mark the service-role key as sensitive.
 
+**Survey links (task 21, after script `027`).** The school lead's "Email links" on `/admin/survey` needs two more
+server-only variables, in `.env.local` and the host (Production and Preview), never with a `NEXT_PUBLIC_` prefix:
+
+```bash
+RESEND_API_KEY=<a Resend API key with sending access, for your verified sending domain>
+SURVEY_SEND_KEY=<a random secret: openssl rand -hex 32>
+```
+
+Then store the send key's SHA-256 in the database (only the hash; the database refuses every issue or withdraw call
+until it is there, and one whose key doesn't match):
+
+```sql
+insert into survey_private.send_key (key_hash) values (encode(extensions.digest('<SURVEY_SEND_KEY>', 'sha256'), 'hex'));
+```
+
+or compute the hash locally (`printf %s "$SURVEY_SEND_KEY" | shasum -a 256`) and insert that, so the key itself never
+reaches the database. To change the key later, `update survey_private.send_key set key_hash = '<new hash>'` and change
+it in the host at the same time.
+
 ## 5. Link your account to a profile
 
 Every profile in the seed is unlinked: nobody can sign in as anyone yet. The seed's sample profiles have made-up emails

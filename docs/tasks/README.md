@@ -80,6 +80,9 @@ then 28; `scripts/018_verify.sql`, `019_verify.sql`, `025_verify.sql`, `026_veri
 `src/app/page.tsx`, `src/app/demo/actions.ts` and `src/app/dashboard/CultureScanCard.tsx` from 20; `src/app/layout.tsx`
 from 27; `globals.css` from 23 and 26 (own blocks).
 
+**Done** (2026-12-14). Live order was `028`, `029`, `036`, `027` (right before task 20's push); task 21's send key
+stored after `027`; its real-email test sent one email, which arrived (setup record in CLAUDE.md).
+
 ## How a wave runs
 
 One coordinator session runs a wave; the user does not manage a terminal per lane.
@@ -105,7 +108,7 @@ change what the next one needs.
 | Wave | Tasks | Waits on |
 |---|---|---|
 | 2 | Specs written: see the Wave 2 table above | Decided Dec 2026: invites send no email |
-| 3 | Specs written: see the Wave 3 table above | Decided Dec 2026: codes reach teachers by an emailed personal link (P4); the lead sees completion totals only (C5) |
+| 3 | Done 2026-12-14: see the Wave 3 table above | Decided Dec 2026: codes reach teachers by an emailed personal link (P4); the lead sees completion totals only (C5) |
 | 4 | T1, C2 (a teacher's own completion, the cycle filter) · D2, T2 (Culture Scan score on the dashboards) · S4 (survey templates, baseline vs follow-up) · D4 only if the client wants per-teacher completion | S4: two closed surveys to compare in the demo. D4, P13, P14: the client's answers |
 | 5 | Retake the demo snapshot if waves 3-4 changed the demo's tables (task 19's `035` covers Wave 2; retake by re-running `035`, never `021`, then `027`) · M1 (three cycles of demo data) · D6 (map loads a 100-teacher school in under 3 seconds) | M1: decide whether the demo needs three cycles |
 | When a real school signs on | O8: the second Supabase project and deployment, a setting that turns demo features off, a structure-only seed, and a check that both databases are on the same migrations | a real school |
