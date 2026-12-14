@@ -71,6 +71,20 @@ export type CycleInput = {
 
 export type CycleValidation = { ok: true; value: CycleInput } | { ok: false; error: string };
 
+/** The form's message for a range that doesn't run forward; the database's refusal reads the same. */
+export const END_NOT_AFTER_START = "The end date has to be after the start date.";
+
+/**
+ * The form's message for a database refusal it has words for, or null. Since
+ * script 036 the database refuses a cycle that ends on or before its start
+ * (requirement C10): a 23514 check violation naming `cycles_dates_check`.
+ * Another 23514 (say, the status check) is left to the generic message.
+ */
+export function cycleInsertMessage(error: { code?: string; message?: string } | null | undefined): string | null {
+  if (error?.code === "23514" && /cycles_dates_check/.test(error.message ?? "")) return END_NOT_AFTER_START;
+  return null;
+}
+
 /**
  * Checks the create-cycle form. The messages are shown to the school lead as
  * they are. The database's policy is still the check on who may create one.
@@ -96,7 +110,7 @@ export function validateCycle(fields: {
   if (!isDate(end)) return { ok: false, error: "The end date isn't a real date." };
 
   // Both are YYYY-MM-DD, so comparing the strings compares the dates.
-  if (end <= start) return { ok: false, error: "The end date has to be after the start date." };
+  if (end <= start) return { ok: false, error: END_NOT_AFTER_START };
 
   const rawStatus = str(fields.status) || DEFAULT_CYCLE_STATUS;
   if (!(CYCLE_STATUSES as readonly string[]).includes(rawStatus)) {

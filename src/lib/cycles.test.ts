@@ -1,7 +1,7 @@
 // Run with `npm test` (Node's built-in test runner; no packages needed).
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { endDateForLength, isDate, validateCycle } from "./cycles.ts";
+import { END_NOT_AFTER_START, cycleInsertMessage, endDateForLength, isDate, validateCycle } from "./cycles.ts";
 
 test("a quarter is 9 weeks including the start day: start + 62 days", () => {
   // Monday 2026-01-05 to Sunday 2026-03-08.
@@ -96,4 +96,28 @@ test("dates that aren't real days are refused", () => {
 test("only the schema's status words are accepted", () => {
   assert.match(refused({ ...good, status: "closed" }), /upcoming, active or complete/);
   assert.equal(validateCycle({ ...good, status: "complete" }).ok, true);
+});
+
+test("the database's date refusal (036) reads as the form's own message", () => {
+  const refused = {
+    code: "23514",
+    message: 'new row for relation "cycles" violates check constraint "cycles_dates_check"',
+  };
+  assert.equal(cycleInsertMessage(refused), END_NOT_AFTER_START);
+  const form = validateCycle({ name: "Spring", starts_at: "2027-01-04", ends_at: "2027-01-04" });
+  assert.deepEqual(form, { ok: false, error: END_NOT_AFTER_START });
+});
+
+test("other database errors are left to the generic message", () => {
+  assert.equal(
+    cycleInsertMessage({
+      code: "23514",
+      message: 'new row for relation "cycles" violates check constraint "cycles_status_check"',
+    }),
+    null,
+  );
+  assert.equal(cycleInsertMessage({ code: "42501", message: "new row violates row-level security policy" }), null);
+  assert.equal(cycleInsertMessage({ code: "23505", message: "cycles_dates_check" }), null);
+  assert.equal(cycleInsertMessage(null), null);
+  assert.equal(cycleInsertMessage(undefined), null);
 });

@@ -342,6 +342,13 @@ select conname, pg_get_constraintdef(oid)
   and `visits` is null under 5 (P1). `/admin` needs it for Participation and Visits ("n/a" without it). Adds a
   function only; safe to re-run; ends with a schema cache reload. `029_verify.sql` (rolled back; calls `reset_demo()`
   first).
+- `036_cycle_dates_check.sql` — **WRITTEN, NOT YET APPLIED** (requirement C10; task 24). Adds `cycles_dates_check
+  CHECK (starts_at is null or ends_at is null or ends_at > starts_at)` to `cycles`. Preflight: refuses, naming them,
+  if any cycle already ends on or before its start (changes no rows; on live, apply right after `reset_demo()`, which
+  removes any cycle a visitor added). Guarded by definition, not name: a CHECK with this definition under any name
+  means nothing to do; `cycles_dates_check` with another definition stops it. Asserts exactly one such validated
+  CHECK. `reset_demo()` is unaffected (the demo cycle runs 2025-09-01 to 2025-12-20). `/admin/cycles` maps the
+  `23514` to the form's own message, and works before or after the script. `036_verify.sql` (rolled back).
 - `scripts/migrate-neon-to-supabase.ts` — **run 2026-09-07, deleted 2026-09-12** (Step 5; it imported `pg`). Step 3 data migration. Recoverable from git history at `2810363~1` if ever needed.
 - `scripts/step0_catalog.sql` is not in this repo — it was the read-only reconciliation used to establish what was actually live before 007. **Its lesson stands: this list is documentation, not truth.** 002 sat here marked applied for weeks while the database said otherwise. Verify against `pg_policies` / `pg_constraint` / `pg_trigger` before trusting any entry.
 

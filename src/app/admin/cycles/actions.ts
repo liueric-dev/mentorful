@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
-import { validateCycle } from "@/lib/cycles";
+import { cycleInsertMessage, validateCycle } from "@/lib/cycles";
 
 export type CreateCycleState = { ok: true; name: string } | { ok: false; error: string } | null;
 
@@ -51,6 +51,9 @@ export async function createCycle(_prev: CreateCycleState, formData: FormData): 
     if (error.code === "42501" || /row-level security/i.test(error.message)) {
       return { ok: false, error: "Only your school's lead can set up cycles, so this one wasn't saved." };
     }
+    // 23514 from cycles_dates_check (036): the same words as the form's own check.
+    const known = cycleInsertMessage(error);
+    if (known) return { ok: false, error: known };
     return { ok: false, error: `Couldn't save the cycle: ${error.message}` };
   }
 
