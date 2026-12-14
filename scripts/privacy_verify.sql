@@ -5,7 +5,8 @@
 --   psql "<connection string>" -X -f scripts/privacy_verify.sql
 --
 -- Where each rule is tested (one line per requirement):
---   P1  small groups hidden: conversation logs here (concern_domain_counts); survey aggregate in 023_verify.sql
+--   P1  small groups hidden: conversation logs here (concern_domain_counts); survey aggregate in 023_verify.sql;
+--       strategic alignment and every domain's count, zero included, in 044_verify.sql
 --   P2  report floor: 023_verify.sql (released at the floor, below-floor above it)
 --   P3  leadership reads no private rows: here; also 011's self-test and 022_verify.sql (case 5)
 --   P4  one-time survey codes: 027_verify.sql (a code works once, forged codes refused, no timestamp on used codes,
@@ -22,6 +23,8 @@
 --       public and graphql_public, directly or through PUBLIC; no USAGE on survey_private or demo_baseline)
 --   P14 completion totals don't give one person away by complement or subtraction: 037_verify.sql (counts with
 --       fewer than 5 left out hidden, secondary suppression per measure); 029_verify.sql for the counting rules
+--   P17 alignment hides 1-4 aligned and fewer than 5 not aligned; domain counts return every domain, null under 5:
+--       044_verify.sql (028_verify.sql for the counting rules)
 --
 -- Signs in as the first login, linked inside the transaction to the sample admin Morgan Reyes (as 018_verify does),
 -- and as anon. Fixtures (an open survey, a cycle with logs) are made as postgres and rolled back. Prints PASS or
@@ -226,10 +229,10 @@ begin
 
   for t in
     select * from (values
-      ('a domain with 5 is shown, 4 and 1 are hidden, drafts-only and none are absent',
-       (select string_agg(domain || '=' || coalesce(n::text, 'null'), ', ' order by domain::text)
+      ('a domain with 5 is shown; 4, 1, drafts-only and none are null (044)',
+       (select string_agg(domain || '=' || coalesce(n::text, 'null'), ', ' order by domain::text collate "C")
           from public.concern_domain_counts(p1_cycle)),
-       'ASSESSMENT=null, CLASSROOM=5, PLANNING=null'),
+       'ASSESSMENT=null, CELEBRATIONS=null, CLASSROOM=5, COMMUNICATION=null, PLANNING=null'),
       ('no count below 5 in the seed cycle',
        (select count(*)::text from public.concern_domain_counts(seed_cycle) where n < 5),
        '0')

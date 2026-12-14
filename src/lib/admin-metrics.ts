@@ -18,9 +18,11 @@ function count(value: unknown): number | null {
 
 /**
  * The "Aligned to priority" metric (requirements D3, D7) from
- * `strategic_alignment()` (script 028): `{submitted, aligned, priority}`, with
- * both counts null under 5 submitted records (P1) and `aligned` null when the
- * cycle has no priority.
+ * `strategic_alignment()` (scripts 028, 044): `{submitted, aligned, priority,
+ * hidden}`, with both counts null under 5 submitted records (P1), `aligned`
+ * null when the cycle has no priority, and, since 044 (P17), `aligned` null
+ * when it is under 5 (`hidden.aligned` "few") or fewer than 5 records are not
+ * aligned ("most"). A hidden `aligned` reads as its reason, never "n/a".
  *
  * Pass `failed` when the call errored (for example a cold schema cache, or the
  * script not applied yet): the metric then shows "n/a", never a made-up number.
@@ -39,7 +41,18 @@ export function alignmentMetric(result: unknown, failed: boolean): Metric {
   const submitted = count(r.submitted);
   const aligned = count(r.aligned);
   if (r.submitted === null) return { value: "n/a", note: "fewer than 5 records" };
-  if (submitted === null || submitted === 0 || aligned === null || aligned > submitted) {
+  if (submitted === null || submitted === 0) return { value: "n/a", note: "not available" };
+  if (r.aligned === null) {
+    // Hidden by the database (044). A reason it doesn't name reads "hidden", which is true whatever it was.
+    const hidden = r.hidden;
+    const reason =
+      hidden && typeof hidden === "object" && !Array.isArray(hidden)
+        ? (hidden as Record<string, unknown>).aligned
+        : undefined;
+    const label = reason === "few" || reason === "most" ? HIDDEN_LABEL[reason] : HIDDEN_LABEL.secondary;
+    return { value: label, note: `of ${submitted} records tagged ${priority}` };
+  }
+  if (aligned === null || aligned > submitted) {
     return { value: "n/a", note: "not available" };
   }
   return {

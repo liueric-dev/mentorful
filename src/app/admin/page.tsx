@@ -192,8 +192,11 @@ export default async function AdminDashboardPage({
     typeof logCountRpc === "number" ? logCountRpc : (logs ?? []).length;
 
   // D3, D7: the share of submitted records tagged with the cycle's priority,
-  // from strategic_alignment() (028), which returns totals only and nulls them
-  // under 5 records (P1). An error shows "n/a", never a made-up number.
+  // from strategic_alignment() (028, redefined by 044), which returns totals
+  // only and nulls them under 5 records (P1); since 044 it also nulls an
+  // aligned count under 5 or with fewer than 5 not aligned (P17), which reads
+  // "fewer than 5" or "all but fewer than 5". An error shows "n/a", never a
+  // made-up number.
   const alignmentRpc = cycle
     ? await supabase.rpc("strategic_alignment", { p_cycle: cycle.id })
     : null;

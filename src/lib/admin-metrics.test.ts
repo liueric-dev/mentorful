@@ -17,6 +17,40 @@ test("the demo cycle: 10 of 33 records tagged AI Adoption", () => {
   });
 });
 
+test("a hidden aligned count reads as its reason, never n/a (044, P17)", () => {
+  assert.deepEqual(
+    alignmentMetric({ submitted: 12, aligned: null, priority: "Belonging", hidden: { aligned: "few" } }, false),
+    { value: "fewer than 5", note: "of 12 records tagged Belonging" },
+  );
+  assert.deepEqual(
+    alignmentMetric({ submitted: 12, aligned: null, priority: "Belonging", hidden: { aligned: "most" } }, false),
+    { value: "all but fewer than 5", note: "of 12 records tagged Belonging" },
+  );
+  // A reason the page doesn't know, or none given: "hidden", which is true whatever it was.
+  const hidden = { value: "hidden", note: "of 12 records tagged Belonging" };
+  assert.deepEqual(
+    alignmentMetric({ submitted: 12, aligned: null, priority: "Belonging", hidden: { aligned: "other" } }, false),
+    hidden,
+  );
+  assert.deepEqual(alignmentMetric({ submitted: 12, aligned: null, priority: "Belonging", hidden: {} }, false), hidden);
+  assert.deepEqual(alignmentMetric({ submitted: 12, aligned: null, priority: "Belonging" }, false), hidden);
+});
+
+test("shown counts are unchanged by an empty hidden", () => {
+  assert.deepEqual(alignmentMetric({ submitted: 33, aligned: 10, priority: "AI Adoption", hidden: {} }, false), {
+    value: "30%",
+    note: "10 of 33 records tagged AI Adoption",
+  });
+  assert.deepEqual(
+    alignmentMetric(
+      { submitted: null, aligned: null, priority: "AI Adoption", hidden: { submitted: "few", aligned: "few" } },
+      false,
+    ),
+    { value: "n/a", note: "fewer than 5 records" },
+  );
+});
+
+// 028 before 044 could return this; 044 hides it ("few").
 test("none aligned is 0%, not n/a", () => {
   assert.deepEqual(alignmentMetric({ submitted: 5, aligned: 0, priority: "Belonging" }, false), {
     value: "0%",

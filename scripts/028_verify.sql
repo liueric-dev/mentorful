@@ -7,7 +7,9 @@
 --   * the demo cycle (Fall 2025, priority "AI Adoption"): 33 submitted records, 10 tagged "AI Adoption" (9 of the
 --     seed's 32, plus the demo log by Grace Clark), counted by hand on 2026-12-14;
 --   * tags differing only in case or spacing count; a draft does not, until it is submitted;
---   * a cycle with 4 submitted records gives nulls; at 5 the counts appear; no priority gives a null aligned;
+--   * a cycle with 4 submitted records gives nulls; at 5 the submitted count appears, and aligned too unless it or
+--     the records not aligned are under 5 (044, P17: 4 of 5 stays hidden; 044_verify tests the rule); no priority
+--     gives a null aligned;
 --   * refusals: a teacher, another school's cycle, a missing cycle, another school's admin, and anon; nobody but
 --     the owner may call normalise_tag(); the lead still reads no log.
 -- Run as postgres:
@@ -125,7 +127,7 @@ begin
   update public.conversation_logs set status = 'submitted', submitted_at = now() where id = draft_y;
   insert into _028_checks (who, label, actual, expected) values
     ('lead', '5 submitted records',
-     pg_temp.call_as(lead_sub, format(totals, cycle_y)), '5 / 4 / Peer  Feedback');
+     pg_temp.call_as(lead_sub, format(totals, cycle_y)), '5 / null / Peer  Feedback');
   update public.cycles set strategic_priority = null where id = cycle_y;
   insert into _028_checks (who, label, actual, expected) values
     ('lead', '5 submitted, no priority', pg_temp.call_as(lead_sub, format(totals, cycle_y)), '5 / null / null');

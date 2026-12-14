@@ -4,8 +4,8 @@
 -- Needs 041 applied (on live, or by scripts/local-db.sh) and the demo accounts. First reset_demo(), so the demo
 -- school is in its snapshot state. Then:
 --   1. As the demo lead, for each of the three cycles, what /admin reads: completion_totals() school-wide (037;
---      nothing hidden), strategic_alignment() (028), concern_domain_counts() (no count hidden) and
---      conversation_log_count() (014); and the cycles the lead sees, newest first. Fall 2025 is pinned by id and
+--      nothing hidden), strategic_alignment() (028, 044), concern_domain_counts() (since 044 every domain, a
+--      domain with no records "hidden"; no other count hidden) and conversation_log_count() (014); and the cycles the lead sees, newest first. Fall 2025 is pinned by id and
 --      must read as before 041.
 --   2. As the demo teacher: her four approved pairings and three records (Fall 2025's one, and the two earlier).
 --   3. A bad night: the demo teacher adds a draft on her Spring 2025 pairing (through RLS: the log form no longer
@@ -79,11 +79,11 @@ declare
   lead_sub  uuid := (select auth_user_id from public.profiles where id = 'd3300000-0000-4000-8000-000000000001');
   teach_sub uuid := (select auth_user_id from public.profiles where id = 'd3300000-0000-4000-8000-000000000002');
   v_fall24   constant text := '51 / 18 / 18 / 18 / 8 / 18 hidden {}; 7 of 18 Belonging; '
-                              'CLASSROOM 8, COMMUNICATION 5, PLANNING 5; 18';
+                              'ASSESSMENT hidden, CELEBRATIONS hidden, CLASSROOM 8, COMMUNICATION 5, PLANNING 5; 18';
   v_spring25 constant text := '51 / 26 / 26 / 26 / 12 / 26 hidden {}; 13 of 26 Assessment Literacy; '
-                              'ASSESSMENT 10, CLASSROOM 6, COMMUNICATION 5, PLANNING 5; 26';
+                              'ASSESSMENT 10, CELEBRATIONS hidden, CLASSROOM 6, COMMUNICATION 5, PLANNING 5; 26';
   v_fall25   constant text := '51 / 32 / 33 / 32 / 14 / 33 hidden {}; 10 of 33 AI Adoption; '
-                              'ASSESSMENT 7, CLASSROOM 9, COMMUNICATION 8, PLANNING 9; 33';
+                              'ASSESSMENT 7, CELEBRATIONS hidden, CLASSROOM 9, COMMUNICATION 8, PLANNING 9; 33';
   v_cycles   constant text := 'Fall 2025 active, Spring 2025 complete, Fall 2024 complete';
   cycles_q   constant text := 'select string_agg(name || '' '' || status, '', '' order by ends_at desc) from public.cycles';
   priya_q    constant text := 'select (select count(*) from public.pairings where status = ''approved'') || '' pairings, '' '

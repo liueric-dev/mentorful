@@ -293,7 +293,7 @@ select conname, pg_get_constraintdef(oid)
 - `007_merge_neon_schema.sql` — **applied 2026-09-06.** Step 1 of the Neon → Supabase merge. Schema only; no RLS, no data. ⚠️ Its `cycles_status_check` block was a **no-op** — see "Status vocabularies" below. See "Neon → Supabase merge" for the rest.
 - `007_verify.sql` — read-only verification for 007. Not a migration.
 - `008_dimension_enum.sql` — **applied 2026-09-07.** `survey_items.dimension` text → `culture_dimension` enum. Instrument hash unchanged.
-- `009_rls_merged_tables.sql` — **applied 2026-09-07.** Step 2: RLS + policies on `cycles`/`pairings`/`conversation_logs`/`invites`, the `SECURITY DEFINER` helpers, the `invites` `auth.users` fix, and school/admin assignment for the 4 real profiles.
+- `009_rls_merged_tables.sql` — **applied 2026-09-07.** Step 2: RLS + policies on `cycles`/`pairings`/`conversation_logs`/`invites`, the `SECURITY DEFINER` helpers, the `invites` `auth.users` fix, and school/admin assignment for the 4 real profiles. Its `concern_domain_counts()` is redefined by `044` (every domain, zero included); do not re-run 009's function after `044`.
 - `010_drop_profiles_id_fkey.sql` — **applied 2026-09-07.** Drops the `profiles.id` → `auth.users(id)` FK that 007 left behind, completing the identity decoupling.
 - `011_conversation_logs_pair_private.sql` — **applied 2026-09-08.** Closes an admin read leak on `conversation_logs` and consolidates duplicate read policies on `profiles`/`cycles`/`pairings`. See "The conversation_logs leak" below. Verified: admin-visible logs went **32 → 0**.
 - `015_profiles_self_update_columns.sql` — **applied 2026-12-13 to this copy's project** (requirement A7). Replaces table-wide UPDATE on `profiles` with a column grant: a user may update only name, department, years teaching, teaching style, inspiration, tags, `onboarding_complete` and `updated_at` on their own row. `role`, `school_id`, `email`, `id`, `auth_user_id` and `is_demo` are locked, and so is any column added later until it is granted. Self-asserts its end state. `015_verify.sql` tests it as a teacher, rolled back.
@@ -439,7 +439,8 @@ select conname, pg_get_constraintdef(oid)
   whitespace runs collapsed, trimmed). Both counts null under 5 submitted records (P1); `aligned` and `priority` null
   when the cycle has no priority. Also adds `public.normalise_tag(text)` (immutable; nobody but its owner may execute
   it). `/admin` needs it for "Aligned to priority" (it shows "n/a" without it). Adds functions only; safe to re-run;
-  ends with a schema cache reload. `028_verify.sql` (rolled back; calls `reset_demo()` first).
+  ends with a schema cache reload. `028_verify.sql` (rolled back; calls `reset_demo()` first). **`strategic_alignment()`
+  is redefined by `044`**; do not re-run `028` after `044`.
 - `029_completion_totals.sql` — **applied 2026-12-14 to this copy's project** (requirements C5, D1; task 23). Adds
   `public.completion_totals(p_cycle)` (`SECURITY DEFINER`, `stable`, `authenticated` only, `42501` unless
   `is_school_admin()` and the cycle is in `my_school_id()`): jsonb `{teachers, hosted, visited, debrief, complete,
@@ -551,6 +552,19 @@ select conname, pg_get_constraintdef(oid)
   re-run (`041` still passes after it); ends with a schema cache reload. `035_verify` now expects the snapshot's
   tagged count (not none). `042_verify.sql` (rolled back). `/dashboard`'s "What our school is noticing" card needs it
   (shows nothing without it).
+- `044_alignment_hiding.sql` — **WRITTEN, NOT YET APPLIED** (requirements P17, P1; task 44). Functions only; no
+  reset needed around it (apply after one so the live verifies see the baseline). Redefines `028`'s
+  `strategic_alignment(p_cycle)` (same gate, counting rules, `SECURITY DEFINER`, `stable`, `authenticated` only): as
+  `completion_totals()` does since `037`, `aligned` is null when it is under 5 (`"few"`, zero included) or fewer than
+  5 submitted records are not aligned (`"most"`), and a new `hidden` object names why (`{"submitted": "few",
+  "aligned": "few"}` under 5 submitted records; no `aligned` key with no priority; `{}` when nothing is hidden).
+  `submitted` and `priority` unchanged. Redefines `009`'s `concern_domain_counts(p_cycle)` (same signature, gate and
+  grants): one row per `concern_domain` value in enum order (all five), `n` null under 5, zero included; another
+  school's or a missing cycle gives five nulls. Echoes each function's previous body digest; asserts privileges,
+  `prosecdef`, `stable`, the result types and no overloads; safe to re-run; ends with a schema cache reload. **Do not
+  re-run `028` or `009` after it.** The demo's figures are unchanged (7 of 18, 13 of 26, 10 of 33). `/admin` reads
+  `hidden` ("fewer than 5", "all but fewer than 5"). `044_verify.sql` (rolled back; calls `reset_demo()` first);
+  `028_verify.sql`, `041_verify.sql` and `privacy_verify.sql` expect it.
 - `scripts/migrate-neon-to-supabase.ts` — **run 2026-09-07, deleted 2026-09-12** (Step 5; it imported `pg`). Step 3 data migration. Recoverable from git history at `2810363~1` if ever needed.
 - `scripts/step0_catalog.sql` is not in this repo — it was the read-only reconciliation used to establish what was actually live before 007. **Its lesson stands: this list is documentation, not truth.** 002 sat here marked applied for weeks while the database said otherwise. Verify against `pg_policies` / `pg_constraint` / `pg_trigger` before trusting any entry.
 
