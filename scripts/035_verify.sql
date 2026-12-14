@@ -9,7 +9,8 @@
 --                 postgres can't write auth.users
 -- Then reset_demo() as the service role, and checks: 53 profiles, the added rows gone (the stranger's login
 -- kept), every roster row's role, names, department and email as in the snapshot, cycles, pairings and logs
--- identical to the snapshot (strength_tags included), the cycle active, login links on roster rows untouched.
+-- identical to the snapshot (strength_tags included), Fall 2025 active and 041's two earlier cycles complete
+-- (3 cycles, 78 pairings, 77 logs since 041), login links on roster rows untouched.
 -- A second run is a no-op, and only service_role reaches the function and the roster snapshot. Run as postgres:
 --
 --   psql "<connection string>" -X -f scripts/035_verify.sql
@@ -32,7 +33,7 @@ declare
   failures int := 0;  outcome text;  c record;
 begin
   select id into morgan from public.profiles where email = 'admin@demo.mentorful.co' and school_id = demo;
-  select id into the_cycle from public.cycles where school_id = demo;
+  the_cycle := '16ddcc27-4ccf-5879-8ede-2d13f22376a1';   -- Fall 2025, the current cycle (041 added two earlier)
   select id into t1 from public.profiles
    where school_id = demo and role = 'teacher' and is_demo and id <> priya
      and id not in (select host_id from public.pairings where visitor_id = priya)
@@ -96,7 +97,7 @@ begin
   if (select count(*) from public.profiles where school_id = demo) <> 55
      or (select role from public.profiles where id = priya) <> 'admin'
      or (select count(*) from public.conversation_logs where school_id = demo and strength_tags is not null) <> 1
-     or (select count(*) from public.pairings where school_id = demo) <> 36
+     or (select count(*) from public.pairings where school_id = demo) <> 80
      or claimed not in ('claimed', 'skipped') then
     raise exception '035_verify: the bad night did not happen as planned (claim: %)', claimed;
   end if;
@@ -143,14 +144,16 @@ begin
                                 except select * from public.conversation_logs where school_id = demo) y), 0),
       ('no tagged logs',
        (select count(*) from public.conversation_logs where school_id = demo and strength_tags is not null), 0),
-      ('the cycle is active',
-       (select count(*) from public.cycles where school_id = demo and status is distinct from 'active'), 0),
+      ('Fall 2025 is active, the two earlier cycles (041) complete',
+       (select count(*) from public.cycles where school_id = demo
+         and status is distinct from case when id = the_cycle then 'active' else 'complete' end)
+       + abs((select count(*) from public.cycles where school_id = demo) - 3), 0),
       ('login links on roster rows untouched',
        ((select string_agg(id || '=' || auth_user_id, ',' order by id) from public.profiles
           where auth_user_id is not null) is distinct from links_before)::int, 0),
       ('summary reports what it removed',
        ((result->'profiles_deleted')::int <> 2 or (result->'profiles_restored')::int <> 2
-        or (result#>>'{after,pairings}')::int <> 34 or (result#>>'{after,logs}')::int <> 33)::int, 0)
+        or (result#>>'{after,pairings}')::int <> 78 or (result#>>'{after,logs}')::int <> 77)::int, 0)
     ) t(label, got, expected)
   loop
     if c.got = c.expected then

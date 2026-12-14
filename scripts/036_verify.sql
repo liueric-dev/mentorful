@@ -78,7 +78,7 @@ begin
     end if;
   end loop;
 
-  -- reset_demo() still runs, and the demo school is back to its one cycle.
+  -- reset_demo() still runs, and the demo school is back to its three cycles (041: Fall 2024, Spring 2025, Fall 2025).
   execute 'set local role service_role';
   begin
     result := public.reset_demo();
@@ -90,11 +90,11 @@ begin
     outcome := 'error ' || sqlstate || ': ' || sqlerrm;
   end;
   execute 'reset role';
-  if outcome = 'ran; 1 cycle(s), demo cycle 2025-09-01 to 2025-12-20' then
+  if outcome = 'ran; 3 cycle(s), demo cycle 2025-09-01 to 2025-12-20' then
     raise notice 'PASS  service  %: %', rpad('reset_demo()', 46), outcome;
   else
     failures := failures + 1;
-    raise notice 'FAIL  service  %: got %, expected ran; 1 cycle(s), demo cycle 2025-09-01 to 2025-12-20',
+    raise notice 'FAIL  service  %: got %, expected ran; 3 cycle(s), demo cycle 2025-09-01 to 2025-12-20',
       rpad('reset_demo()', 46), outcome;
   end if;
 

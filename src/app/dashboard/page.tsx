@@ -202,7 +202,9 @@ export default async function DashboardPage({
   const names = new Map([...partners].map(([id, p]) => [id, fullName(p)]));
   const pairDomains = new Map(pairs.map((p) => [p.id as string, p.domain as string | null]));
 
-  const pairOptions = pairs.map((p) => ({
+  // The log form offers the current cycle's pairings only (task 38): a finished
+  // cycle's records stay as they are. Drafts on older pairings stay editable.
+  const pairOptions = cyclePairs.map((p) => ({
     id: p.id,
     partnerName: fullName(partners.get(p.host_id === me.id ? p.visitor_id : p.host_id) ?? null),
     domain: p.domain,

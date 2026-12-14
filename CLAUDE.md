@@ -386,7 +386,8 @@ select conname, pg_get_constraintdef(oid)
   `profiles_deleted` too. `auth_user_id` and `updated_at` are not restored. Apply after `033` and `034`, the same day,
   right after calling `reset_demo()` and removing any test roster rows. **Re-running it retakes the snapshot**; only
   right after a reset. `035_verify.sql` (a bad night through the app's rules; rolled back), then `021_verify.sql`.
-  **Redefined by `027`**: after re-running `035`, re-run `027`, then `038`.
+  **Redefined by `027`**: after re-running `035`, re-run `027`, then `038`. **After `041`, re-running `035` fails its preflight (it
+  expects one cycle) and changes nothing.**
 - `027_survey_codes.sql` — **applied 2026-12-14 to this copy's project** (requirements P4, S10; task 20). One-time survey codes, and the
   open insert retired. Apply it right before the task 20 code goes live: from then on the old survey page's direct insert
   is refused. Preflight: `pgcrypto` in schema `extensions` (asserted, never created), `023`, `025`/`026`'s triggers and
@@ -504,6 +505,20 @@ select conname, pg_get_constraintdef(oid)
   approved, rejected or changed. **Do not re-run `031` after `040`**: its `create or replace view` can't drop `role`,
   so it fails and changes nothing. `040_verify.sql` (rolled back); `031_verify.sql` passes before and after. The app
   needs it on live first: the map, `/admin`'s faculty cards and the pairing form read `faculty_directory.role`.
+- `041_demo_history.sql` — **WRITTEN, NOT YET APPLIED** (requirement M1; task 38). Apply on live after `040`, right
+  after a `reset_demo()`. Two earlier, finished cycles for the demo school, added to `public` and to `demo_baseline` in
+  one transaction (no change to `reset_demo()`): Fall 2024 (2024-09-03 to 2024-12-20, priority Belonging, 18 pairings)
+  and Spring 2025 (2025-01-21 to 2025-05-30, Assessment Literacy, 26), both `complete`, academic year 2024-25. One
+  submitted record per pairing, by its visitor. Fixed ids `d3300000-0041-…` (cycles `…-000000000001`/`…0002`, pairings
+  `…-00000000C0NN`, records `…-00000001C0NN`). Teachers only (task 37), approved by Morgan Reyes (the demo lead there
+  would stop `demo:remove`). Priya Shah visits Hannah King (Fall 2024) and hosts Ethan Johnson (Spring 2025); Amelia
+  Chen is left out. Totals after: 3 cycles, 78 pairings, 77 logs. Per cycle (51 teachers): Fall 2024 visits 18, hosted
+  / visited / debrief / complete 18 / 18 / 18 / 8, 7 of 18 aligned; Spring 2025 26, 26 / 26 / 26 / 12, 13 of 26; Fall
+  2025 unchanged (33, 32 / 33 / 32 / 14, 10 of 33); no school-wide count hidden. Preflight: 035's seed state (1 / 34 /
+  33 and the snapshot equal), or its rows already in both places and identical (then nothing is written); anything
+  else is refused. Asserts the end state, including those totals. **After `041`, re-running `035` fails its
+  preflight and changes nothing**, so the snapshot can no longer be retaken with `035`, `027`, `038`; a retake needs a
+  new script. `021_verify`, `035_verify` and `036_verify` expect the three cycles. `041_verify.sql` (rolled back).
 - `scripts/migrate-neon-to-supabase.ts` — **run 2026-09-07, deleted 2026-09-12** (Step 5; it imported `pg`). Step 3 data migration. Recoverable from git history at `2810363~1` if ever needed.
 - `scripts/step0_catalog.sql` is not in this repo — it was the read-only reconciliation used to establish what was actually live before 007. **Its lesson stands: this list is documentation, not truth.** 002 sat here marked applied for weeks while the database said otherwise. Verify against `pg_policies` / `pg_constraint` / `pg_trigger` before trusting any entry.
 

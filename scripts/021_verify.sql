@@ -2,7 +2,8 @@
 --
 -- Simulates a bad night in the demo school, as the service role (which, like a visitor's writes, ends up
 -- in the same tables): a draft log, a pending pairing request, a seed pairing rejected, the cycle renamed,
--- the unlogged demo pairing deleted, then the whole cycle deleted (cascading every pairing and log), the
+-- the unlogged demo pairing deleted, then the whole current cycle, Fall 2025, deleted (cascading its pairings
+-- and logs; since 041 the school also has two earlier cycles, so the counts are 3 / 78 / 77), the
 -- demo teacher renamed, an invite and a real survey answer added. Then calls reset_demo() and checks the
 -- school is exactly back: every baseline row identical, nothing extra, synthetic answers untouched, the
 -- developer's own logins untouched. Runs it a second time to check it is a no-op. Finally checks that
@@ -26,8 +27,9 @@ declare
 begin
   execute 'set local role service_role';
 
-  select id into the_cycle from public.cycles where school_id = demo;
-  select id into seed_pair from public.pairings where school_id = demo and neon_id is not null order by id limit 1;
+  the_cycle := '16ddcc27-4ccf-5879-8ede-2d13f22376a1';   -- Fall 2025, the current cycle (041 added two earlier)
+  select id into seed_pair from public.pairings
+   where school_id = demo and cycle_id = the_cycle and neon_id is not null order by id limit 1;
   select id into other from public.profiles
    where school_id = demo and role = 'teacher' and is_demo and id <> priya
      and id not in (select visitor_id from public.pairings where host_id = priya)
@@ -52,7 +54,7 @@ begin
   update public.pairings set status = 'rejected' where id = seed_pair;
   update public.cycles set name = 'Renamed by a visitor' where id = the_cycle;
   delete from public.pairings where id = hosts;
-  delete from public.cycles where id = the_cycle;                    -- cascades every pairing and log
+  delete from public.cycles where id = the_cycle;                    -- cascades its pairings and logs
   update public.profiles set first_name = 'Visitor', inspiration = 'edited' where id = priya;
   insert into public.invites (school_id, email) values (demo, 'someone@example.com');
   insert into public.survey_responses (survey_id, school_id, respondent, item_id, raw_value, scored_value, synthetic)
@@ -78,10 +80,10 @@ begin
                               except select * from demo_baseline.conversation_logs) x)
        + (select count(*) from (select * from demo_baseline.conversation_logs
                                 except select * from public.conversation_logs where school_id = demo) y), 0),
-      ('counts 1 / 34 / 33',
-       ((select count(*) from public.cycles where school_id = demo) <> 1
-        or (select count(*) from public.pairings where school_id = demo) <> 34
-        or (select count(*) from public.conversation_logs where school_id = demo) <> 33)::int, 0),
+      ('counts 3 / 78 / 77 (041: Fall 2024, Spring 2025, Fall 2025)',
+       ((select count(*) from public.cycles where school_id = demo) <> 3
+        or (select count(*) from public.pairings where school_id = demo) <> 78
+        or (select count(*) from public.conversation_logs where school_id = demo) <> 77)::int, 0),
       ('demo profile restored',
        (select count(*) from public.profiles p join demo_baseline.profiles b using (id)
          where (p.first_name, p.last_name, p.department, p.years_teaching, p.teaching_style, p.inspiration,
@@ -100,7 +102,7 @@ begin
           where auth_user_id is not null) is distinct from links_before)::int, 0),
       ('summary reports what it removed',
        ((result->'invites_deleted')::int <> 1 or (result->'real_survey_answers_deleted')::int <> 1
-        or (result->'profiles_restored')::int <> 2 or (result#>>'{after,logs}')::int <> 33)::int, 0),
+        or (result->'profiles_restored')::int <> 2 or (result#>>'{after,logs}')::int <> 77)::int, 0),
       -- Every column of the live tables is restored: a column added later and missing from the
       -- function's lists would show up here.
       ('snapshot columns match live tables',

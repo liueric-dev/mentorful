@@ -42,10 +42,11 @@
  *
  * Names, emails and profile ids come from src/lib/demo.ts, which the app reads too.
  *
- * The nightly reset (scripts/021_demo_reset.sql, redefined by 035, 027 and, once applied, 038) restores the
- * demo school from a snapshot of these rows plus the seed. If you change what this script writes, run the
- * reset, then retake the snapshot by re-running 035 (never 021), then 027, then 038 (and update the counts and
- * surveys their preflights expect), or the reset will undo your change.
+ * The nightly reset (scripts/021_demo_reset.sql, redefined by 035, 027 and 038) restores the demo school from
+ * a snapshot of these rows plus the seed, and, since 041 (task 38), two earlier cycles of sample data. If you
+ * change what this script writes, the reset will undo your change until the snapshot is retaken. Before 041
+ * that meant re-running 035, 027 and 038 right after a reset; since 041, 035's preflight (one cycle) refuses,
+ * so a retake needs a new script.
  */
 
 import { createClient } from "@supabase/supabase-js";
