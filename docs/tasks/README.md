@@ -143,6 +143,12 @@ itself; after it, re-running `035` fails its preflight.
 `src/app/admin/map/FacultyMapClient.tsx` from 39 (one performance mark); `scripts/local-db.sh`, `021_verify.sql` and
 `035_verify.sql` from 38; `031_verify.sql` from 37 if needed; `package.json` from 39 and 40 (same session).
 
+**Done** (2026-12-14). Live order was `040`, then `041`, each right after `reset_demo()`. Decided while running it:
+a lead sees "School leads aren't paired." instead of the request form (task 37); the log form offers only the current
+cycle's pairings, so nobody adds a record to a finished cycle (task 38). Found: P1 is Partly, since
+`strategic_alignment()` can show an aligned count under 5 (new row P17); C12 (a request whose person became a lead
+can't be approved or rejected). D6 met: 771 ms median at 4× CPU for 100 teachers.
+
 ## Wave 6
 
 **Starts after Wave 5 is done** (its `041` must be on live: tasks 41 and 42 both build on the demo's history).
@@ -196,7 +202,7 @@ change what the next one needs.
 | 2 | Specs written: see the Wave 2 table above | Decided Dec 2026: invites send no email |
 | 3 | Done 2026-12-14: see the Wave 3 table above | Decided Dec 2026: codes reach teachers by an emailed personal link (P4); the lead sees completion totals only (C5) |
 | 4 | Done 2026-12-14: see the Wave 4 table above | Decided 2026-12-14: D4 and P13 deferred (cautious defaults), P14 tightened, T2's themes deferred |
-| 5 | Specs written: see the Wave 5 table above. The snapshot retake planned here was not needed: waves 3-4 added no column to the snapshot tables, and `038` retook it | Decided 2026-12-14: faculty = teachers; the demo gets two earlier cycles; D6 on a test page |
+| 5 | Done 2026-12-14: see the Wave 5 table above. The snapshot retake planned here was not needed: waves 3-4 added no column to the snapshot tables, and `038` retook it | Decided 2026-12-14: faculty = teachers; the demo gets two earlier cycles; D6 on a test page |
 | When a real school signs on | O8: the second Supabase project and deployment, a setting that turns demo features off, a structure-only seed, and a check that both databases are on the same migrations | a real school |
 
 **Script numbers after Wave 5:** Wave 3 uses `027` (B), `028`-`029` (C) and `036` (C); Wave 4 uses `037` (C), `038`

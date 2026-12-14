@@ -165,6 +165,18 @@ scripts applied). Add to it when something happens outside the code. Project ref
   URLs, so a local magic link keeps `?next=`. Not yet tested from a local sign-in. Lane ports (3001-3005) are still
   not on the list.
 
+- **Wave 5 scripts `040` and `041` applied** 2026-12-14 with `psql` (direct connection, password from `.env.local`),
+  each right after `reset_demo()`. Before `040`: live's pairing write policies and `faculty_directory` were checked
+  equal to `031`'s, and no pairing had a non-teacher (51 teachers, 2 leads). Before `041`: `npm run demo:setup:dry`
+  against live passed its preflight and wrote nothing. After each, the verify scripts for everything applied so far
+  (finally `015`-`041` and `privacy_verify`) passed against live, rolled back. Browser checks on the live site: after
+  `040`, the demo lead's map, Participation and both faculty cards read 51, and 52 with a roster row added on
+  `/admin/people`; the lead's dashboard says "School leads aren't paired."; the demo teacher's pairing form lists no
+  lead. After `041`, `/admin`'s picker lists Fall 2025, Spring 2025 and Fall 2024 (10 of 33, 13 of 26 and 7 of 18
+  aligned), the demo teacher's journal shows Priya's two earlier records and the log form offers only Fall 2025's two
+  pairings. Task 39 timed the live map once as the demo lead (861 ms, read only). Each check ended with `reset_demo()`;
+  the state is now 3 cycles / 78 pairings / 77 logs / 53 profiles, 2496 synthetic answers, 0 real, 0 invitations.
+
 **Open:** "Build first" is done (M4 and O6 by the nightly reset); the pre-pilot gate above. **Setup finished 2026-12-13**.
 `SUPABASE_DB_PASSWORD` is in `.env.local` again (put back by the developer for the Wave 1 scripts, 2026-12-13).
 
@@ -493,7 +505,7 @@ select conname, pg_get_constraintdef(oid)
   live. **Re-running it retakes the snapshot**; only right after a reset. To retake the whole demo snapshot: `035`
   (never `021`), then `027`, then `038`. Ends with a schema cache reload. `038_verify.sql` (rolled back). The app's
   `/admin/survey` needs it ("isn't set up on this site yet" without it).
-- `040_faculty_teachers.sql` — **WRITTEN, NOT YET APPLIED** (requirements C11, D8; task 37). Faculty = profiles with
+- `040_faculty_teachers.sql` — **applied 2026-12-14 to this copy's project** (requirements C11, D8; task 37). Faculty = profiles with
   `role = 'teacher'`; school leads are never paired and are not on the map or in `/admin`'s faculty cards.
   Preflight: refuses, naming them, if any pairing in any school has a host or visitor who is not a teacher (changes no
   rows; on live, apply right after `reset_demo()`). `faculty_directory` gains `role` as its last column (`create or
@@ -505,7 +517,7 @@ select conname, pg_get_constraintdef(oid)
   approved, rejected or changed. **Do not re-run `031` after `040`**: its `create or replace view` can't drop `role`,
   so it fails and changes nothing. `040_verify.sql` (rolled back); `031_verify.sql` passes before and after. The app
   needs it on live first: the map, `/admin`'s faculty cards and the pairing form read `faculty_directory.role`.
-- `041_demo_history.sql` — **WRITTEN, NOT YET APPLIED** (requirement M1; task 38). Apply on live after `040`, right
+- `041_demo_history.sql` — **applied 2026-12-14 to this copy's project** (requirement M1; task 38). Apply on live after `040`, right
   after a `reset_demo()`. Two earlier, finished cycles for the demo school, added to `public` and to `demo_baseline` in
   one transaction (no change to `reset_demo()`): Fall 2024 (2024-09-03 to 2024-12-20, priority Belonging, 18 pairings)
   and Spring 2025 (2025-01-21 to 2025-05-30, Assessment Literacy, 26), both `complete`, academic year 2024-25. One
