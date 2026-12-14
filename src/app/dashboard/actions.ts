@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { submitBlocker } from "@/lib/strategic-tag";
 import { draftRole, logContentFromForm } from "@/lib/log-content";
+import { activityTimesFromForm, hasTimes, type ActivityTimes } from "@/lib/activity-time";
 
 /**
  * Write paths for the teacher's conversation journal.
@@ -20,7 +21,32 @@ import { draftRole, logContentFromForm } from "@/lib/log-content";
  * happens to catch it, which is a thin place to rely on.
  */
 
-export type ActionResult = { ok: true } | { ok: false; error: string };
+/**
+ * `warning` is set when the draft was saved but its times (H1) were not: the
+ * draft exists, so the form clears rather than invite a second one.
+ */
+export type ActionResult = { ok: true; warning?: string } | { ok: false; error: string };
+
+/**
+ * Saves a draft's times (H1, script 043) after the draft itself: a row in
+ * activity_times keyed by the log. 043's policies let only the draft's author
+ * write it, and only while it is a draft; its CHECKs are the ones
+ * activityTimesFromForm has already applied. Nothing given and no row yet
+ * writes nothing; nothing given with a row clears it (all six null: there is
+ * no delete). Returns the database's message, or null when it is saved.
+ */
+async function saveTimes(
+  supabase: Awaited<ReturnType<typeof createClient>>,
+  logId: string,
+  times: ActivityTimes,
+  hadRow: boolean
+): Promise<string | null> {
+  if (!hasTimes(times) && !hadRow) return null;
+  const { error } = await supabase
+    .from("activity_times")
+    .upsert({ log_id: logId, ...times }, { onConflict: "log_id" });
+  return error ? error.message : null;
+}
 
 async function me() {
   const supabase = await createClient();
@@ -62,10 +88,13 @@ export async function createLog(formData: FormData): Promise<ActionResult> {
   // else the pairing's; never empty) and a strategic tag.
   const content = logContentFromForm(formData, pairing.domain);
   if (!content.ok) return content;
+  // H1: checked before anything is written, so a bad time saves nothing.
+  const times = activityTimesFromForm(formData);
+  if (!times.ok) return times;
 
   // status must be 'draft' on insert: 011's insert policy requires it, and the
   // submitted_at CHECK requires submitted_at to be null while it is.
-  const { error } = await supabase.from("conversation_logs").insert({
+  const { data: inserted, error } = await supabase.from("conversation_logs").insert({
     school_id: pairing.school_id,
     cycle_id: pairing.cycle_id,
     pairing_id: pairing.id,
@@ -76,11 +105,18 @@ export async function createLog(formData: FormData): Promise<ActionResult> {
     status: "draft",
     submitted_at: null,
     is_visit_debrief: false,
-  });
+  }).select("id").single();
 
-  if (error) return { ok: false, error: `Couldn't save: ${error.message}` };
+  if (error || !inserted) return { ok: false, error: `Couldn't save: ${error?.message ?? "no row came back"}` };
+
+  // The draft first, then its times. If the times are refused now, the draft
+  // is already saved: say so, rather than let a retry make a second draft.
+  const timesError = await saveTimes(supabase, inserted.id, times.times, false);
 
   revalidatePath("/dashboard");
+  if (timesError) {
+    return { ok: true, warning: `Draft saved without its times (${timesError}). Add them with Edit.` };
+  }
   return { ok: true };
 }
 
@@ -118,6 +154,9 @@ export async function updateDraft(formData: FormData): Promise<ActionResult> {
 
   const content = logContentFromForm(formData, pairing?.domain ?? null);
   if (!content.ok) return content;
+  // H1: checked before anything is written.
+  const times = activityTimesFromForm(formData);
+  if (!times.ok) return times;
 
   const { data: updated, error } = await supabase
     .from("conversation_logs")
@@ -131,7 +170,15 @@ export async function updateDraft(formData: FormData): Promise<ActionResult> {
     return { ok: false, error: "That draft couldn't be changed. It may have just been submitted." };
   }
 
+  // The draft first, then its times. A refusal keeps the form open with what
+  // was typed; the text above is already saved.
+  const { data: existing } = await supabase.from("activity_times").select("log_id").eq("log_id", id).maybeSingle();
+  const timesError = await saveTimes(supabase, id, times.times, Boolean(existing));
+
   revalidatePath("/dashboard");
+  if (timesError) {
+    return { ok: false, error: `Your changes were saved, but the times weren't: ${timesError}` };
+  }
   return { ok: true };
 }
 

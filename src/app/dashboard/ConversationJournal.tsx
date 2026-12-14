@@ -1,6 +1,9 @@
 import { DOMAIN_LABEL } from "@/lib/domains";
 import { draftRole, tagsOf } from "@/lib/log-content";
 import { journalTag } from "@/lib/strategic-tag";
+import { formatClock, hasTimes, timesOf, type ActivityTimes } from "@/lib/activity-time";
+import { showCycleDate } from "@/lib/cycles";
+import { createClient } from "@/lib/supabase/server";
 import EditableDraft from "./EditableDraft";
 
 export type JournalLog = {
@@ -22,12 +25,22 @@ export type JournalLog = {
   strength_tags: unknown;
 };
 
+/** "Oct 16, 2025, 9:35 AM – 10:15 AM" for one part of a record's times. */
+function timesLine(date: string | null, start: string | null, end: string | null): string | null {
+  if (!date) return null;
+  return `${showCycleDate(date) ?? date}, ${formatClock(start)} – ${formatClock(end)}`;
+}
+
 /**
  * The conversation journal's entries (a server component). Both people in a
  * conversation read it; only the author of a draft gets Edit and Submit (V4,
  * V13). The partner sees who it is waiting on, read-only.
+ *
+ * It reads the entries' visit and debrief times itself (H1, script 043), on
+ * the session client: 043's policy lets the reader see the times of exactly
+ * the records they can read. A failed read shows no times.
  */
-export default function ConversationJournal({
+export default async function ConversationJournal({
   logs,
   meId,
   names,
@@ -42,6 +55,20 @@ export default function ConversationJournal({
 }) {
   if (logs.length === 0) return <p className="tch-empty">Nothing logged yet.</p>;
 
+  const supabase = await createClient();
+  const { data: timeRows } = await supabase
+    .from("activity_times")
+    .select("log_id, visit_date, visit_start, visit_end, debrief_date, debrief_start, debrief_end")
+    .in(
+      "log_id",
+      logs.map((l) => l.id)
+    );
+  const timesByLog = new Map<string, ActivityTimes>();
+  for (const row of timeRows ?? []) {
+    const t = timesOf(row);
+    if (t && hasTimes(t)) timesByLog.set(String((row as { log_id: unknown }).log_id), t);
+  }
+
   return (
     <ol className="tch-logs">
       {logs.map((l) => {
@@ -52,6 +79,9 @@ export default function ConversationJournal({
         const role = draftRole(l, meId);
         const strengthTags = tagsOf(l.strength_tags);
         const strategicTag = journalTag(l.strategic_tag);
+        const times = timesByLog.get(l.id) ?? null;
+        const visitLine = times ? timesLine(times.visit_date, times.visit_start, times.visit_end) : null;
+        const debriefLine = times ? timesLine(times.debrief_date, times.debrief_start, times.debrief_end) : null;
 
         const fields = (
           <dl className="tch-fields">
@@ -83,6 +113,18 @@ export default function ConversationJournal({
               <>
                 <dt>Swapping</dt>
                 <dd>{l.resources}</dd>
+              </>
+            ) : null}
+            {visitLine ? (
+              <>
+                <dt>Visit</dt>
+                <dd>{visitLine}</dd>
+              </>
+            ) : null}
+            {debriefLine ? (
+              <>
+                <dt>Debrief</dt>
+                <dd>{debriefLine}</dd>
               </>
             ) : null}
             {strengthTags.length > 0 ? (
@@ -137,6 +179,7 @@ export default function ConversationJournal({
                   resources: l.resources,
                 }}
                 strengthTags={strengthTags}
+                times={times}
               >
                 {fields}
               </EditableDraft>

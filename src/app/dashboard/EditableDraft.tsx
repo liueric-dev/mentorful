@@ -3,6 +3,7 @@
 import { useState, useTransition, type FormEvent, type ReactNode } from "react";
 import { updateDraft, type ActionResult } from "./actions";
 import LogFields, { type LogText } from "./LogFields";
+import type { ActivityTimes } from "@/lib/activity-time";
 import SubmitLogButton from "./SubmitLogButton";
 
 /**
@@ -21,6 +22,7 @@ export default function EditableDraft({
   strategicTag,
   text,
   strengthTags: initialTags,
+  times,
   children,
 }: {
   logId: string;
@@ -29,6 +31,8 @@ export default function EditableDraft({
   strategicTag: string;
   text: LogText;
   strengthTags: string[];
+  /** The draft's saved times (H1), if any. */
+  times: ActivityTimes | null;
   /** The read-only view of the draft. */
   children: ReactNode;
 }) {
@@ -84,6 +88,7 @@ export default function EditableDraft({
         text={text}
         strengthTags={strengthTags}
         onStrengthTagsChange={setStrengthTags}
+        times={times}
       />
 
       <div className="tch-form-foot">

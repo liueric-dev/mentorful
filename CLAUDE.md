@@ -581,6 +581,40 @@ select conname, pg_get_constraintdef(oid)
   `/admin/people` shows the message through `rosterErrorMessage`. `045_verify.sql` (rolled back; calls
   `reset_demo()` first); `033_verify` (its seed teacher has no pending request), `035_verify` (rejects the demo
   teacher's second request before promoting her) and `040_verify` (C12 case set below the function) pass with it.
+- `043_activity_times.sql` — **WRITTEN, NOT YET APPLIED** (requirements H1, H3, H5; task 42). **Redefines
+  `reset_demo()`.** Apply on live right after a `reset_demo()`, after `041` (and before or after `042`: it passes
+  either way). Preflight: the demo school at its seed state after `041` (3 cycles, 78 pairings, 77 records, all
+  submitted, no pairing not approved, 53 profiles, the two seed admins, the snapshot holding 3 / 78 / 77, public's
+  cycles, pairings and records equal to the snapshot row for row, `strength_tags` whatever they are), and
+  `reset_demo()`'s source, with this script's block taken out, hashing to `038`'s (`md5`
+  `cfdcc862ea7c71606d29542298d5b12e`).
+  * `public.activity_times`: `log_id` (primary key, references `conversation_logs` on delete cascade) and the visit's
+    and the debrief's date, start and end (`date`, `time`; local clock times, no time zone). CHECKs: each part all
+    set or all null; end after start; at most 4 hours; `debrief_date >= visit_date` when both are set (dates only).
+    A row with every field null means "no times" (there is no delete policy). RLS on and FORCE. Policies, for
+    `authenticated`: "pair reads own times" (exists the record, read through `conversation_logs`' own pair-only
+    policy, so a lead reads none), "author writes own draft times" and "author updates own draft times" (the
+    record's `logged_by` is `my_profile_id()` and it is a draft). `authenticated` holds SELECT, INSERT, UPDATE;
+    `service_role` those and DELETE; `anon` nothing. `017`'s column grant on `conversation_logs` is unchanged.
+  * `public.professional_learning_totals(p_cycle)` (`SECURITY DEFINER`, `stable`, `authenticated` only, `42501`
+    unless `is_school_admin()` and the cycle is in `my_school_id()`): jsonb `{records, with_times, hours, teachers}`.
+    `records` = the cycle's submitted records (always shown); `with_times` = those with a visit or a debrief (null
+    under 5); `hours` = teacher-hours by H5 (the visitor the visit and the debrief, the host the debrief), one
+    decimal; `teachers` = people credited more than 0 minutes; `hours` and `teachers` null when `with_times` or
+    `teachers` is under 5 (P1).
+  * Demo: sample times for all 77 submitted demo records, chosen from each record's id (a weekday visit of 40-55
+    minutes between 08:00 and 15:30, a debrief of 25-45 minutes 0-7 days later, inside the cycle and before the
+    day the record was submitted), in `public` and a new `demo_baseline.activity_times` (`service_role` SELECT
+    only). Per cycle (records / with times / teacher-hours / teachers): Fall 2024 18 / 18 / 34.8 / 28, Spring 2025
+    26 / 26 / 49.9 / 40, Fall 2025 33 / 33 / 64.8 / 51. Priya Shah: 1.5 hours in 2024-25, 75 minutes (1.3 hours) in
+    2025-26.
+  * Rule 9: `reset_demo()` is `038`'s exactly (asserted by the hash) plus putting `demo_baseline.activity_times`
+    back after the records are restored (deleting the school's records has already removed every time of the
+    school, by the cascade). Times are on for the demo accounts; a visitor's go with their record.
+  Asserts its end state (the CHECKs by behaviour, policies, privileges, the function, the demo rows and their
+  totals, the reset's hash); safe to re-run (a re-run writes no rows); ends with a schema cache reload. **After
+  `043`, re-running `038` fails its own check and changes nothing**; re-running `041` still passes. The app's log
+  and edit forms and the journal need it on live first. `043_verify.sql` (rolled back).
 - `scripts/migrate-neon-to-supabase.ts` — **run 2026-09-07, deleted 2026-09-12** (Step 5; it imported `pg`). Step 3 data migration. Recoverable from git history at `2810363~1` if ever needed.
 - `scripts/step0_catalog.sql` is not in this repo — it was the read-only reconciliation used to establish what was actually live before 007. **Its lesson stands: this list is documentation, not truth.** 002 sat here marked applied for weeks while the database said otherwise. Verify against `pg_policies` / `pg_constraint` / `pg_trigger` before trusting any entry.
 

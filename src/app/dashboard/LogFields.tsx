@@ -2,6 +2,7 @@
 
 import type { ReactNode } from "react";
 import { CONCERN_DOMAINS, DOMAIN_LABEL } from "@/lib/domains";
+import { clockInputValue, type ActivityTimes } from "@/lib/activity-time";
 import StrengthTagPicker from "./StrengthTagPicker";
 
 export type LogText = {
@@ -22,7 +23,8 @@ export type LogText = {
  * The tag and the text fields are uncontrolled, so a refused save leaves them
  * as typed (V10); `tagKey` restarts the tag from `defaultTag` when it changes.
  * The strength tags (V3) are held by the parent too, and their preset follows
- * the domain select.
+ * the domain select. The visit's and the debrief's date and times (H1, task
+ * 42) are optional and uncontrolled too, prefilled from `times` when editing.
  */
 export default function LogFields({
   domain,
@@ -32,6 +34,7 @@ export default function LogFields({
   text,
   strengthTags,
   onStrengthTagsChange,
+  times,
   before,
 }: {
   domain: string;
@@ -41,6 +44,8 @@ export default function LogFields({
   text?: LogText;
   strengthTags: string[];
   onStrengthTagsChange: (tags: string[]) => void;
+  /** The draft's saved times, when editing. */
+  times?: ActivityTimes | null;
   /** Rendered first in the domain row (the new-log form's partner select). */
   before?: ReactNode;
 }) {
@@ -105,6 +110,55 @@ export default function LogFields({
         <span className="mono">What you’re swapping</span>
         <textarea name="resources" className="field" rows={2} defaultValue={text?.resources ?? ""} />
       </label>
+
+      {/* H1: optional, kept apart from the text (activity_times, script 043). */}
+      <fieldset className="tch-times">
+        <legend className="mono">When was the visit and the debrief?</legend>
+        <p className="tch-fine">
+          Optional. The date and clock times of each, for professional learning hours. Leave a row empty
+          if you don’t have it.
+        </p>
+        <TimesRow part="visit" label="Visit" times={times} />
+        <TimesRow part="debrief" label="Debrief" times={times} />
+      </fieldset>
     </>
+  );
+}
+
+function TimesRow({
+  part,
+  label,
+  times,
+}: {
+  part: "visit" | "debrief";
+  label: string;
+  times?: ActivityTimes | null;
+}) {
+  return (
+    <div className="tch-times-row">
+      <span className="tch-times-part">{label}</span>
+      <label>
+        <span className="mono">Date</span>
+        <input type="date" name={`${part}_date`} className="field" defaultValue={times?.[`${part}_date`] ?? ""} />
+      </label>
+      <label>
+        <span className="mono">From</span>
+        <input
+          type="time"
+          name={`${part}_start`}
+          className="field"
+          defaultValue={clockInputValue(times?.[`${part}_start`])}
+        />
+      </label>
+      <label>
+        <span className="mono">To</span>
+        <input
+          type="time"
+          name={`${part}_end`}
+          className="field"
+          defaultValue={clockInputValue(times?.[`${part}_end`])}
+        />
+      </label>
+    </div>
   );
 }

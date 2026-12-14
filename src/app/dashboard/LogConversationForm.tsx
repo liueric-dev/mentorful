@@ -108,7 +108,12 @@ export default function LogConversationForm({ pairs }: { pairs: PairOption[] }) 
             {state.error}
           </p>
         ) : null}
-        {state && state.ok ? (
+        {state && state.ok && state.warning ? (
+          <p className="tch-error" role="alert">
+            {state.warning}
+          </p>
+        ) : null}
+        {state && state.ok && !state.warning ? (
           <p className="tch-ok" role="status">
             Draft saved.
           </p>

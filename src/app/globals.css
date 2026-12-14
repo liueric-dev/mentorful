@@ -2107,3 +2107,48 @@ button.demo {
   font-size: 13.5px;
   color: var(--muted);
 }
+
+/* ------------------------------------------- visit and debrief times (H1, task 42) */
+
+.tch-times {
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  padding: 10px 14px 14px;
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.tch-times legend {
+  color: var(--muted);
+  padding: 0 4px;
+}
+
+.tch-times .tch-fine {
+  margin: 0;
+  max-width: none;
+}
+
+.tch-times-row {
+  display: grid;
+  grid-template-columns: 70px minmax(140px, 1.3fr) 1fr 1fr;
+  gap: 10px;
+  align-items: end;
+}
+
+.tch-times-part {
+  font-weight: 600;
+  font-size: 14px;
+  padding-bottom: 9px;
+}
+
+@media (max-width: 620px) {
+  .tch-times-row {
+    grid-template-columns: 1fr 1fr;
+  }
+  .tch-times-part {
+    grid-column: 1 / -1;
+    padding-bottom: 0;
+  }
+}
