@@ -271,18 +271,15 @@ export default function SurveyPage() {
       return;
     }
 
-    const rows = items.map((item) => {
-      const raw = answers[item.id];
-      const scored = item.reverse ? 7 - raw : raw;
-      return {
-        survey_id: surveyId,
-        school_id: schoolId,
-        respondent,
-        item_id: item.id,
-        raw_value: raw,
-        scored_value: scored,
-      };
-    });
+    // scored_value is left out: the database sets it from the question's direction
+    // (script 025, requirement S7) and ignores any value sent.
+    const rows = items.map((item) => ({
+      survey_id: surveyId,
+      school_id: schoolId,
+      respondent,
+      item_id: item.id,
+      raw_value: answers[item.id],
+    }));
 
     const supabase = createClient();
     const { error } = await supabase.from("survey_responses").insert(rows);

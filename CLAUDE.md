@@ -199,6 +199,12 @@ select conname, pg_get_constraintdef(oid)
   one transaction. Refuses to snapshot unless the school is in its seed state. **Re-running it retakes the snapshot**, so
   only re-run right after a reset. Called nightly by `/api/cron/reset-demo`. `021_verify.sql` tests it (a bad night,
   including deleting the cycle; rolled back).
+- `025_score_in_database.sql` — **WRITTEN, NOT YET APPLIED** (requirement S7). A `BEFORE INSERT OR UPDATE` trigger on
+  `survey_responses` (`survey_responses_score`, function `score_survey_response()`, `SECURITY DEFINER`, nobody may call
+  it directly) sets `scored_value = scale_min + scale_max - raw_value` for a reverse question and `raw_value` otherwise,
+  overwriting whatever the client sent. It runs before the insert rules and `NOT NULL`, so a client may leave the
+  column out. Refuses to run if any stored answer already breaks the rule (it never rewrites answers). Asserts its end
+  state; safe to re-run. `025_verify.sql` tests it as anon, a teacher and the service key (rolled back).
 - `scripts/migrate-neon-to-supabase.ts` — **run 2026-09-07, deleted 2026-09-12** (Step 5; it imported `pg`). Step 3 data migration. Recoverable from git history at `2810363~1` if ever needed.
 - `scripts/step0_catalog.sql` is not in this repo — it was the read-only reconciliation used to establish what was actually live before 007. **Its lesson stands: this list is documentation, not truth.** 002 sat here marked applied for weeks while the database said otherwise. Verify against `pg_policies` / `pg_constraint` / `pg_trigger` before trusting any entry.
 
@@ -445,7 +451,7 @@ The hash is SHA-256 over every field that determines what a respondent is asked 
 
 - `src/app/dashboard/page.tsx` — the teacher dashboard (rebuilt 2026-09-17). Profile card, co-mentor cards, conversation journal, log-a-conversation flow, and `<CultureScanCard />`. All reads on the session client, so `011` scopes a teacher to their own profile, their own pairings and the logs they are a party to. `actions.ts` holds the two write paths; `LogConversationForm.tsx` is the only client component. **Nothing here reads `survey_responses`** — the Culture Scan is anonymous and a teacher's own answers are deliberately unrecoverable.
 - `src/app/dashboard/CultureScanCard.tsx` — client component, reads `localStorage` for status. Uses namespace `mentorful:culture-scan-v2:*`. Also runs a one-time cleanup that removes the deprecated v1 keys.
-- `src/app/survey/page.tsx` — client component. Fetches items, groups into 4 sections by dimension in position order, "Section X of 4" header (no dimension name — biases answers), 6-point forced-choice per item, Back/Next disabled until every item on the screen is answered. On submit, computes `scored_value = reverse ? 7 - raw : raw` from the DB flag, then inserts all 26 rows in one `insert()` call. Progress persisted in `localStorage` for same-device resume; cleared on successful submit and replaced with a `completed` timestamp.
+- `src/app/survey/page.tsx` — client component. Fetches items, groups into 4 sections by dimension in position order, "Section X of 4" header (no dimension name — biases answers), 6-point forced-choice per item, Back/Next disabled until every item on the screen is answered. On submit, inserts all 26 rows (`raw_value` only) in one `insert()` call; the database sets `scored_value` from the question's `reverse` flag (`025`), ignoring any value a client sends. Progress persisted in `localStorage` for same-device resume; cleared on successful submit and replaced with a `completed` timestamp.
 - Respondent uuid is `crypto.randomUUID()` generated client-side per submission, distinct from `auth.uid()`.
 
 ## Report engine

@@ -103,7 +103,7 @@ in a running app.
 | S4 | The admin launches a survey from a template and can compare baseline and follow-up when there are two. | Spec | Not built: one survey, set by environment variables |
 | S5 | Export results as CSV. | Spec | Not built |
 | S6 | The survey is resolved from a per-school link, not from an environment variable. | Review | Not built |
-| S7 | Reverse scoring happens in the database. Today the browser computes `scored_value` and the server trusts it. | Review | Not built |
+| S7 | Reverse scoring happens in the database. Today the browser computes `scored_value` and the server trusts it. | Review | Built: script `025` (a trigger sets `scored_value` from the question; the survey page no longer sends it) |
 | S8 | The thank-you page shows no made-up progress. It used to say "32 of 50 finished, closes Friday" for everyone. | Pilot | Built: removed (with anonymous answers there is no honest count to show) |
 | S9 | A signed-in user's survey answer needs an open survey and an active question, as the anonymous one does. Before script 019, the signed-in rule checked only the values, so answers could be added to a closed survey or to retired questions. Found in the write-rule audit (Dec 2026). | Review | Built (script 019; `scripts/019_verify.sql` tests it) |
 
