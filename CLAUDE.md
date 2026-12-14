@@ -25,7 +25,8 @@ scripts applied). Add to it when something happens outside the code. Project ref
   arrived through Resend.
 - **`.env.local`:** URL, publishable key (in `NEXT_PUBLIC_SUPABASE_ANON_KEY`; the new `sb_publishable_` keys work there) and
   secret key filled in. Supabase's quickstart files (`utils/supabase/*`, a `todos` page, middleware) were not added: the
-  app already has `src/lib/supabase/`, and the quickstart's `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` name is read by nothing.
+  app already has `src/lib/supabase/`, and the quickstart's `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` name is read by nothing (removed from `.env.local`
+  2026-12-14, with `docs/SETUP.md`'s stale `NEXT_PUBLIC_CULTURE_SCAN_*` lines).
   No `.env` is needed.
 - **Logins:** two, both the developer's: one linked to the sample admin Morgan Reyes, one (a `+teacher` address) to the
   sample teacher Amelia Chen (English; visits Lucas Brown; sees 1 pairing and 1 log, not an admin). A login links to

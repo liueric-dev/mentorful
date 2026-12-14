@@ -63,12 +63,13 @@ Fill in `.env.local` at the repo root (git ignores it):
 ```bash
 NEXT_PUBLIC_SUPABASE_URL=https://<project ref>.supabase.co
 NEXT_PUBLIC_SUPABASE_ANON_KEY=<anon / publishable key>
-SUPABASE_SERVICE_ROLE_KEY=<service-role / secret key>   # server only; read by src/lib/report/data.ts
-NEXT_PUBLIC_CULTURE_SCAN_SURVEY_ID=ec3b0a3a-1e4b-4f47-bc50-de5b2832e60f
-NEXT_PUBLIC_CULTURE_SCAN_SCHOOL_ID=a0000000-0000-0000-0000-000000000001
+SUPABASE_SERVICE_ROLE_KEY=<service-role / secret key>   # server only
 ```
 
-The two IDs are the survey and the school in the seed. The service-role key goes away once requirement P6 is built.
+The service-role key bypasses row-level security. It is read on the server only: by demo sign-in
+(`src/lib/supabase/admin.ts`), the nightly reset (`/api/cron/reset-demo`) and the `npm run` scripts. Never give it a
+`NEXT_PUBLIC_` prefix. The survey and the school come from the link (`/survey/<id>`), so no ID is needed here.
+`CRON_SECRET` (a random value; the nightly reset refuses every call without it) is needed only in the host.
 
 Set the same variables in your host (for example Vercel) when you deploy. Mark the service-role key as sensitive.
 
