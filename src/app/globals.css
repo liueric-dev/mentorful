@@ -1732,3 +1732,33 @@ button.demo {
 .ppl-you {
   color: var(--muted);
 }
+
+/* ------------------------------------------- Culture Scan links (task 21) */
+
+/* /admin/survey: the send button, what the last press did, and the demo's on-screen links. */
+.svs-send {
+  margin: 4px 0 18px;
+}
+
+.svs-send form {
+  margin: 0 0 10px;
+}
+
+.svs-links {
+  list-style: none;
+  padding: 0;
+  margin: 8px 0 0;
+  max-height: 360px;
+  overflow-y: auto;
+  font-size: 13.5px;
+}
+
+.svs-links li {
+  padding: 4px 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.svs-links a {
+  word-break: break-all;
+  font-size: 12px;
+}
