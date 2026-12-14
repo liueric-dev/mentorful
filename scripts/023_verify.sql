@@ -7,10 +7,10 @@
 -- inside the rolled-back transaction it first removes wave 1's non-synthetic answers, so the numbers are the
 -- 50 synthetic respondents behind CLAUDE.md's reference output. Then:
 --
---   * wave 1 closed:                         released, reference means, headcount 53, floor 32
+--   * wave 1 closed:                         released, reference means, headcount 59, floor 36 (53 and 32 until 046)
 --   * wave 1 closed by closes_at alone:      released
 --   * wave 1 reopened:                       open, counts only (P5)
---   * closed by status alone, 31 roster rows added (headcount 84, floor 51): below-floor, counts only (P2)
+--   * closed by status alone, 31 roster rows added (headcount 90, floor 54): below-floor, counts only (P2)
 --   * a closed survey with 4 respondents:    counts only (P1)
 --   * survey_is_open() as anon on open and closed surveys (both closes_at and status), and anon's answer to the
 --     closed wave 1 refused while the open survey takes it (through submit_survey() with a code, since 027)
@@ -69,21 +69,21 @@ begin
   for c in
     select * from (values
       (1, 'wave 1 closed (released)', wave1, null,
-          'released', everything, '50 / 0 / 50 / 53 / 32'),
+          'released', everything, '50 / 0 / 50 / 59 / 36'),
       (2, 'wave 1 closed by closes_at alone', wave1,
           format($s$update public.surveys set status = 'active' where id = %L$s$, wave1),
-          'released', everything, '50 / 0 / 50 / 53 / 32'),
+          'released', everything, '50 / 0 / 50 / 59 / 36'),
       (3, 'wave 1 reopened (P5)', wave1,
           format($s$update public.surveys set status = 'active', closes_at = null where id = %L$s$, wave1),
-          'open', counts, '50 / 0 / 50 / 53 / 32'),
-      (4, 'closed by status, headcount 84 (P2)', wave1,
+          'open', counts, '50 / 0 / 50 / 59 / 36'),
+      (4, 'closed by status, headcount 90 (P2)', wave1,
           format($s$update public.surveys set status = 'closed', closes_at = null where id = %L;
                     insert into public.profiles (id, school_id, email, first_name, last_name, role, is_demo)
                     select gen_random_uuid(), %L, '023verify' || g || '@roster.test', 'Roster', g::text, 'teacher', false
                       from generate_series(1, 31) g$s$, wave1, demo),
-          'below-floor', counts, '50 / 0 / 50 / 84 / 51'),
+          'below-floor', counts, '50 / 0 / 50 / 90 / 54'),
       (5, 'closed survey, 4 respondents (P1)', small, null,
-          'below-floor', counts, '4 / 0 / 4 / 84 / 51')
+          'below-floor', counts, '4 / 0 / 4 / 90 / 54')
     ) v(ord, label, survey, setup, want_status, want_keys, want_counts)
     order by ord
   loop

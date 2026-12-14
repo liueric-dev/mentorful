@@ -6,11 +6,12 @@
 -- rolled-back transaction, it calls reset_demo(), so the demo school is in its seed state. A hidden cell prints its
 -- reason ("few", "most", "secondary") in place of the number.
 --
---   1. The demo cycle (Fall 2025), as the lead: school-wide 51 teachers / 32 hosted / 33 visited / 32 debrief /
---      14 complete, visits 33, nothing hidden (029_verify's hand count). Every department has fewer than 10
---      teachers, so every department cell is hidden: English (5/5/5 of 8), Math (6/5/5 of 8) and Science (5/6/5
---      of 8) hosted, visited and debrief read "most" (029 showed them); every other cell, and every "complete"
---      (3 at most), reads "few". No measure has exactly one hidden department, so no "secondary".
+--   1. The demo cycle (Fall 2025), as the lead: school-wide 57 teachers / 32 hosted / 33 visited / 32 debrief /
+--      14 complete, visits 33, nothing hidden (029_verify's hand count). Since 046 English, Math and Science have
+--      10 teachers (8 before): a count of 5 of 10 shows, so English (5/5/5) shows hosted, visited and debrief,
+--      Math (6/5/5) shows visited and debrief with hosted "most", and Science (5/6/5) shows hosted and debrief
+--      with visited "most". Every other department has fewer than 10 teachers, so its cells, and every
+--      "complete" (3 at most), read "few". No measure has exactly one hidden department, so no "secondary".
 --   2. A made-up school (the lead's profile moved there, rolled back), where each department has a ring of k
 --      teachers (each hosts the next; the visitor writes the submitted record), so all four measures equal k:
 --      a. Alpha 12 (ring 7), Epsilon 12 (6), beta 12 (6), Gamma 10 (3): Gamma is "few", the only hidden cell per
@@ -138,12 +139,12 @@ begin
 
   -- 1. The demo cycle.
   insert into _037_checks (who, label, actual, expected) values
-    ('lead', 'demo: school-wide', pg_temp.call_as(lead_sub, format(school_q, cyc)), '51 / 32 / 33 / 32 / 14 / 33'),
+    ('lead', 'demo: school-wide', pg_temp.call_as(lead_sub, format(school_q, cyc)), '57 / 32 / 33 / 32 / 14 / 33'),
     ('lead', 'demo: school-wide hidden', pg_temp.call_as(lead_sub, format(hidden_q, cyc)), '{}'),
     ('lead', 'demo: by department', pg_temp.call_as(lead_sub, format(dept_q, cyc)),
-     'Arts 5 few/few/few/few; English 8 most/most/most/few; History 5 few/few/few/few; '
-     'Learning Support 5 few/few/few/few; Math 8 most/most/most/few; PE/Health 4 few/few/few/few; '
-     'Science 8 most/most/most/few; Technology 3 few/few/few/few; World Languages 5 few/few/few/few'),
+     'Arts 5 few/few/few/few; English 10 5/5/5/few; History 5 few/few/few/few; '
+     'Learning Support 5 few/few/few/few; Math 10 most/5/5/few; PE/Health 4 few/few/few/few; '
+     'Science 10 5/most/5/few; Technology 3 few/few/few/few; World Languages 5 few/few/few/few'),
     ('lead', 'demo: breaches', pg_temp.call_as(lead_sub, format(breach_q, cyc)), '0');
 
   -- 2. A made-up school, with the lead as its admin (rolled back).

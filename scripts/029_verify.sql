@@ -4,14 +4,16 @@
 -- it needs `npm run demo:setup` (live) or scripts/local-db.sh (local). First, as service_role and inside the
 -- rolled-back transaction, it calls reset_demo(), so the demo school is in its seed state. Then, as the lead, on
 -- the demo cycle (Fall 2025), against a hand count of 2026-12-14:
---   * 51 teachers (the two admins are not teachers); hosted 32, visited 33, debrief 32, complete 14; visits 33
+--   * 57 teachers (the two admins are not teachers; 51 until 046 added six); hosted 32, visited 33, debrief 32, complete 14; visits 33
 --     (34 approved pairings, all but ...0101 with a submitted record). Visited and debrief differ by one because
 --     the demo log (...0201) was written by its host, Grace Clark; every seed log was written by the visitor.
---   * by department, every count is null: counts under 5 (zero included; every department's "complete" is 3 at
---     most, Learning Support and Technology have 0), and since 037 also counts with fewer than 5 left out
---     (English, Math and Science's hosted, visited and debrief, 5 or 6 of 8). 037_verify checks the reasons.
---   * a draft on ...0101 changes nothing; submitted, Priya has hosted (33; Science's 6 of 8 stays hidden) and
---     visits is 34.
+--   * by department, counts under 5 are null (zero included; every department's "complete" is 3 at most,
+--     Learning Support and Technology have 0), and since 037 also counts with fewer than 5 left out. Since 046
+--     English, Math and Science have 10 teachers, so their counts of exactly 5 show: English hosted, visited and
+--     debrief; Math visited and debrief (6 hosted, hidden); Science hosted and debrief (6 visited, hidden).
+--     037_verify checks the reasons.
+--   * a draft on ...0101 changes nothing; submitted, Priya has hosted (33; Science's hosted becomes 6 of 10, now
+--     hidden) and visits is 34.
 --   * a teacher with no department appears under "Unassigned", sorted last.
 --   * refusals: a teacher, another school's cycle, a missing cycle, another school's admin, and anon.
 -- Run as postgres:
@@ -73,8 +75,12 @@ declare
                              'from jsonb_array_elements(public.completion_totals(%L) -> ''departments'') '
                              'with ordinality x(d, o)';
   -- Since 037 every department cell is null (see above); the headcounts stay.
-  depts     constant text := 'Arts 5 -/-/-/-; English 8 -/-/-/-; History 5 -/-/-/-; Learning Support 5 -/-/-/-; '
-                             'Math 8 -/-/-/-; PE/Health 4 -/-/-/-; Science 8 -/-/-/-; Technology 3 -/-/-/-; '
+  depts     constant text := 'Arts 5 -/-/-/-; English 10 5/5/5/-; History 5 -/-/-/-; Learning Support 5 -/-/-/-; '
+                             'Math 10 -/5/5/-; PE/Health 4 -/-/-/-; Science 10 5/-/5/-; Technology 3 -/-/-/-; '
+                             'World Languages 5 -/-/-/-';
+  -- Submitted, Priya has hosted: Science's 6 of 10 hosted is hidden (037, fewer than 5 left out).
+  depts_sub constant text := 'Arts 5 -/-/-/-; English 10 5/5/5/-; History 5 -/-/-/-; Learning Support 5 -/-/-/-; '
+                             'Math 10 -/5/5/-; PE/Health 4 -/-/-/-; Science 10 -/-/5/-; Technology 3 -/-/-/-; '
                              'World Languages 5 -/-/-/-';
 begin
   if lead_sub is null or teach_sub is null
@@ -89,7 +95,7 @@ begin
 
   -- 1. The hand count.
   insert into _029_checks (who, label, actual, expected) values
-    ('lead', 'school-wide', pg_temp.call_as(lead_sub, format(school_q, cyc)), '51 / 32 / 33 / 32 / 14 / 33'),
+    ('lead', 'school-wide', pg_temp.call_as(lead_sub, format(school_q, cyc)), '57 / 32 / 33 / 32 / 14 / 33'),
     ('lead', 'by department', pg_temp.call_as(lead_sub, format(dept_q, cyc)), depts),
     ('lead', 'Arts: 2 complete is hidden',
      pg_temp.call_as(lead_sub, format('select coalesce(d ->> ''complete'', ''null'') from jsonb_array_elements('
@@ -107,14 +113,14 @@ begin
   values (draft, demo, 'd3300000-0000-4000-8000-000000000101', cyc, priya, jack, jack,
           'CLASSROOM', 'AI Adoption', 'draft');
   insert into _029_checks (who, label, actual, expected) values
-    ('lead', 'with a draft: school-wide', pg_temp.call_as(lead_sub, format(school_q, cyc)), '51 / 32 / 33 / 32 / 14 / 33'),
+    ('lead', 'with a draft: school-wide', pg_temp.call_as(lead_sub, format(school_q, cyc)), '57 / 32 / 33 / 32 / 14 / 33'),
     ('lead', 'with a draft: by department', pg_temp.call_as(lead_sub, format(dept_q, cyc)), depts);
   update public.conversation_logs set status = 'submitted', submitted_at = now() where id = draft;
   insert into _029_checks (who, label, actual, expected) values
     ('lead', 'the draft submitted: school-wide',
-     pg_temp.call_as(lead_sub, format(school_q, cyc)), '51 / 33 / 33 / 32 / 14 / 34'),
+     pg_temp.call_as(lead_sub, format(school_q, cyc)), '57 / 33 / 33 / 32 / 14 / 34'),
     ('lead', 'the draft submitted: by department',
-     pg_temp.call_as(lead_sub, format(dept_q, cyc)), depts);   -- Science's 6 of 8 hosted is hidden (037)
+     pg_temp.call_as(lead_sub, format(dept_q, cyc)), depts_sub);
 
   -- 3. A teacher with no department.
   insert into public.profiles (id, school_id, email, first_name, role)
@@ -128,7 +134,7 @@ begin
                                       'coalesce(d ->> ''complete'', ''-'')) '
                                       'from jsonb_array_elements(public.completion_totals(%L) -> ''departments'') '
                                       'with ordinality x(d, o) order by o desc limit 1', cyc)),
-     '52 / 33 / 33 / 32 / 14 / 34 | Unassigned 1 -/-/-/-');
+     '58 / 33 / 33 / 32 / 14 / 34 | Unassigned 1 -/-/-/-');
 
   -- 4. Refusals.
   insert into public.schools (id, name) values (school_x, '029_verify other school');

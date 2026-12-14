@@ -196,6 +196,16 @@ scripts applied). Add to it when something happens outside the code. Project ref
   the picker. Each check that wrote ended with `reset_demo()`; the state is 3 cycles / 78 pairings / 77 logs (77
   tagged, 77 with times) / 53 profiles, 2496 synthetic answers, 0 real, 0 invitations.
 
+- **Script `046` applied** 2026-12-14 with `psql` (direct connection, password from `.env.local`), right after
+  `reset_demo()`. Before: a read-only check (3 / 78 / 77 / 53, 0 real answers, 0 invitations, roster snapshot 53).
+  Six teachers added to the demo school, two each to English, Math and Science (8 -> 10), in `public.profiles` and
+  `demo_baseline.roster`, taking part in no cycle, so `/admin`'s Participation table shows some department cells
+  (a department needs 10 teachers before `037` can show any). After: `015`-`046` and `privacy_verify` pass against
+  live (rolled back); state 3 / 78 / 77 / **59 profiles (57 teachers)**, 0 real answers, 0 invitations. On the live
+  site as the demo lead, Fall 2025 reads 57 teachers (hosted 56%), English 50 / 50 / 50%, Math visited and debrief
+  50%, Science hosted and debrief 50%, the rest hidden. The Culture Scan's headcount is 59, floor 36; waves 1 and 2
+  stay released.
+
 **Open:** "Build first" is done (M4 and O6 by the nightly reset); the pre-pilot gate above. **Setup finished 2026-12-13**.
 `SUPABASE_DB_PASSWORD` is in `.env.local` again (put back by the developer for the Wave 1 scripts, 2026-12-13).
 
@@ -634,6 +644,16 @@ select conname, pg_get_constraintdef(oid)
   totals, the reset's hash); safe to re-run (a re-run writes no rows); ends with a schema cache reload. **After
   `043`, re-running `038` fails its own check and changes nothing**; re-running `041` still passes. The app's log
   and edit forms and the journal need it on live first. `043_verify.sql` (rolled back).
+- `046_demo_more_teachers.sql` — **applied 2026-12-14 to this copy's project** (demo data). Six teachers, two each in
+  English, Math and Science (fixed ids `d3300000-0046-…-0000000000NN`, `is_demo` true, no login, full profiles, in
+  no pairing), added to `public.profiles` and `demo_baseline.roster` (so `reset_demo()`, unchanged, keeps them).
+  Every demo department had fewer than 10 teachers, so `037` hid every department cell; at 10, a count of exactly 5
+  shows. Fall 2025: English hosted, visited, debrief; Math visited, debrief; Science hosted, debrief. Spring 2025:
+  Math hosted, visited, debrief; Science hosted. Fall 2024 and every "complete" stay hidden. Totals after: 59
+  profiles, 57 teachers; Culture Scan headcount 59, floor 36. Preflight: the seed state after `043` with 53 profiles
+  (rows added), or the six already in both places and identical (nothing written). **After `046`, re-running `041`,
+  `042` or `043` fails its preflight** (53 profiles) and changes nothing. `023`, `029`, `035`, `037` and `041`'s
+  verifies now expect the larger roster. `046_verify.sql` (rolled back).
 - `scripts/migrate-neon-to-supabase.ts` — **run 2026-09-07, deleted 2026-09-12** (Step 5; it imported `pg`). Step 3 data migration. Recoverable from git history at `2810363~1` if ever needed.
 - `scripts/step0_catalog.sql` is not in this repo — it was the read-only reconciliation used to establish what was actually live before 007. **Its lesson stands: this list is documentation, not truth.** 002 sat here marked applied for weeks while the database said otherwise. Verify against `pg_policies` / `pg_constraint` / `pg_trigger` before trusting any entry.
 

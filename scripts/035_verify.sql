@@ -7,7 +7,7 @@
 --                 one new row to admin, demotes Morgan Reyes
 --   a stranger    signs in with the second new row's email and claims it (claim_my_profile); skipped where
 --                 postgres can't write auth.users
--- Then reset_demo() as the service role, and checks: 53 profiles, the added rows gone (the stranger's login
+-- Then reset_demo() as the service role, and checks: 59 profiles (53 until 046), the added rows gone (the stranger's login
 -- kept), every roster row's role, names, department and email as in the snapshot, cycles, pairings and logs
 -- identical to the snapshot (strength_tags included; the snapshot's sample records carry preset tags since 042),
 -- Fall 2025 active and 041's two earlier cycles complete (3 cycles, 78 pairings, 77 logs since 041), login links on
@@ -96,7 +96,7 @@ begin
   select count(*) into users_before from auth.users;
 
   -- Check the bad night happened before resetting.
-  if (select count(*) from public.profiles where school_id = demo) <> 55
+  if (select count(*) from public.profiles where school_id = demo) <> 61   -- 59 since 046, plus the two added rows
      or (select role from public.profiles where id = priya) <> 'admin'
      or (select count(*) from public.conversation_logs where school_id = demo and strength_tags is not null)
         <> (select count(*) from demo_baseline.conversation_logs where strength_tags is not null) + 1
@@ -112,8 +112,8 @@ begin
 
   for c in
     select * from (values
-      ('53 profiles in the demo school',
-       (select count(*) from public.profiles where school_id = demo), 53),
+      ('59 profiles in the demo school (53 until 046)',
+       (select count(*) from public.profiles where school_id = demo), 59),
       ('added roster rows deleted',
        (select count(*) from public.profiles where id in (r1, r2)), 0),
       ('no auth user deleted (the stranger''s login kept)',

@@ -78,11 +78,12 @@ declare
   edited    constant uuid := 'd3300000-0041-4000-8000-000000012005';   -- Scarlett Lee's record on Hannah King
   lead_sub  uuid := (select auth_user_id from public.profiles where id = 'd3300000-0000-4000-8000-000000000001');
   teach_sub uuid := (select auth_user_id from public.profiles where id = 'd3300000-0000-4000-8000-000000000002');
-  v_fall24   constant text := '51 / 18 / 18 / 18 / 8 / 18 hidden {}; 7 of 18 Belonging; '
+  -- 57 teachers since 046 (51 before).
+  v_fall24   constant text := '57 / 18 / 18 / 18 / 8 / 18 hidden {}; 7 of 18 Belonging; '
                               'ASSESSMENT hidden, CELEBRATIONS hidden, CLASSROOM 8, COMMUNICATION 5, PLANNING 5; 18';
-  v_spring25 constant text := '51 / 26 / 26 / 26 / 12 / 26 hidden {}; 13 of 26 Assessment Literacy; '
+  v_spring25 constant text := '57 / 26 / 26 / 26 / 12 / 26 hidden {}; 13 of 26 Assessment Literacy; '
                               'ASSESSMENT 10, CELEBRATIONS hidden, CLASSROOM 6, COMMUNICATION 5, PLANNING 5; 26';
-  v_fall25   constant text := '51 / 32 / 33 / 32 / 14 / 33 hidden {}; 10 of 33 AI Adoption; '
+  v_fall25   constant text := '57 / 32 / 33 / 32 / 14 / 33 hidden {}; 10 of 33 AI Adoption; '
                               'ASSESSMENT 7, CELEBRATIONS hidden, CLASSROOM 9, COMMUNICATION 8, PLANNING 9; 33';
   v_cycles   constant text := 'Fall 2025 active, Spring 2025 complete, Fall 2024 complete';
   cycles_q   constant text := 'select string_agg(name || '' '' || status, '', '' order by ends_at desc) from public.cycles';
