@@ -90,6 +90,11 @@ scripts applied). Add to it when something happens outside the code. Project ref
   browser against live: the demo lead's `/report` shows the six slides with the reference numbers (n 50; means 3.1 /
   4.6 / 4.5 / 4.5; structural-efficacy .26 raw, -.04 partial) behind the synthetic banner; the demo teacher is sent to
   `/dashboard` with the report notice; signed out lands on `/login?next=/report`.
+- **Roster claim tested on live (A5, task 07)** 2026-12-13, after the deploy: a temporary roster row (`d3300000-…-f001`,
+  "Roster Test", Sandbox school, teacher, `is_demo = false`, no login) with a never-used address of the developer's. A
+  magic-link sign-in on the live site landed on that profile's dashboard, and the row's `auth_user_id` was the new
+  login, with no manual SQL. Then the row was deleted and the login removed through the admin API: back to 53 profiles,
+  4 linked, and no auth user with that address.
 
 **Open:** "Build first" is done (M4 and O6 by the nightly reset); the pre-pilot gate above. **Setup finished 2026-12-13**.
 `SUPABASE_DB_PASSWORD` is in `.env.local` again (put back by the developer for the Wave 1 scripts, 2026-12-13).
