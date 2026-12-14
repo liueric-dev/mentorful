@@ -79,7 +79,7 @@ in a running app.
 | T2 | The school-wide Culture Scan score with its four dimensions, and themes (strengths, growth) from submitted records. | Spec | Not built: the dashboard shows the scan's status card only |
 | T3 | Never shows the faculty map or another teacher's progress. | Spec | Built |
 | T4 | Co-mentors and the conversation journal. | Spec | Built |
-| T5 | Colleagues see only another teacher's name, department, strengths, teaching style and archetype (each shown only when filled in), never email or personal answers. | Client, Review | Built (script `031`, not yet applied to live: colleagues read the `faculty_directory` view; `profiles` shows only your own row). Decided Dec 2026: teaching style and archetype are included, since the co-mentor cards and the faculty map show them; letting teachers choose which fields colleagues see is T6 (later) |
+| T5 | Colleagues see only another teacher's name, department, strengths, teaching style and archetype (each shown only when filled in), never email or personal answers. | Client, Review | Built (script `031`, applied 2026-12-13: colleagues read the `faculty_directory` view; `profiles` shows only your own row). Decided Dec 2026: teaching style and archetype are included, since the co-mentor cards and the faculty map show them; letting teachers choose which fields colleagues see is T6 (later) |
 | T6 | Later teacher features: a Partnership Pulse Check; file and resource sharing between co-mentors; teachers choosing which profile fields colleagues see; a private record of learning hours (record only, never promising any credit); games and video calls. | Client | Later |
 
 ## 5. Admin dashboard
@@ -103,7 +103,7 @@ in a running app.
 | S4 | The admin launches a survey from a template and can compare baseline and follow-up when there are two. | Spec | Not built: one survey, set by environment variables |
 | S5 | Export results as CSV. | Spec | Not built |
 | S6 | The survey is resolved from a per-school link, not from an environment variable. | Review | Not built |
-| S7 | Reverse scoring happens in the database. Today the browser computes `scored_value` and the server trusts it. | Review | Built: script `025` (a trigger sets `scored_value` from the question; the survey page no longer sends it) |
+| S7 | Reverse scoring happens in the database. Today the browser computes `scored_value` and the server trusts it. | Review | Built: script `025`, applied 2026-12-13 (a trigger sets `scored_value` from the question; the survey page no longer sends it) |
 | S8 | The thank-you page shows no made-up progress. It used to say "32 of 50 finished, closes Friday" for everyone. | Pilot | Built: removed (with anonymous answers there is no honest count to show) |
 | S9 | A signed-in user's survey answer needs an open survey and an active question, as the anonymous one does. Before script 019, the signed-in rule checked only the values, so answers could be added to a closed survey or to retired questions. Found in the write-rule audit (Dec 2026). | Review | Built (script 019; `scripts/019_verify.sql` tests it) |
 

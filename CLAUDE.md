@@ -74,8 +74,16 @@ scripts applied). Add to it when something happens outside the code. Project ref
   teacher was gone after calling `/api/cron/reset-demo` with the secret. **`CRON_SECRET`** (a random 64-hex value) set in
   Vercel for Production by the developer, 2026-12-13; the route refuses every call without it.
 
-**Open:** "Build first" is done (M4 and O6 by the nightly reset); the pre-pilot gate above. **Setup finished 2026-12-13**; `SUPABASE_DB_PASSWORD` has been removed from `.env.local`, so
-database work by `psql` needs it supplied again.
+- **Wave 1 scripts `025` and `031` applied** 2026-12-13 with `psql` (direct connection, password from `.env.local`).
+  First a read-only check: no trigger on `survey_responses`; the only policies reading `profiles` were `019`'s three
+  pairing policies; `profiles` owned by `postgres`, no FORCE RLS; state 1 / 34 / 33 / 53 profiles / 1300 answers, 0
+  real. After each: `015`-`019`, `021`, `025` and `031` verify all pass (rolled back), counts unchanged. Over the API
+  `anon` gets 42501 on `faculty_directory`. Browser checks of tasks 05, 06, 08 and 09 on a local dev server against
+  live wrote one survey submission (26 rows), one cycle and one submitted log as the demo accounts; `reset_demo()` was
+  then called with the service key and the state was back to 1 / 34 / 33, 0 real answers.
+
+**Open:** "Build first" is done (M4 and O6 by the nightly reset); the pre-pilot gate above. **Setup finished 2026-12-13**.
+`SUPABASE_DB_PASSWORD` is in `.env.local` again (put back by the developer for the Wave 1 scripts, 2026-12-13).
 
 Next.js 16 (App Router, Turbopack) + React 19 + TypeScript. The app is the repo root (it was `apps/web` in the original monorepo layout; paths below are relative to the root).
 
@@ -199,13 +207,13 @@ select conname, pg_get_constraintdef(oid)
   one transaction. Refuses to snapshot unless the school is in its seed state. **Re-running it retakes the snapshot**, so
   only re-run right after a reset. Called nightly by `/api/cron/reset-demo`. `021_verify.sql` tests it (a bad night,
   including deleting the cycle; rolled back).
-- `025_score_in_database.sql` — **WRITTEN, NOT YET APPLIED** (requirement S7). A `BEFORE INSERT OR UPDATE` trigger on
+- `025_score_in_database.sql` — **applied 2026-12-13 to this copy's project** (requirement S7). A `BEFORE INSERT OR UPDATE` trigger on
   `survey_responses` (`survey_responses_score`, function `score_survey_response()`, `SECURITY DEFINER`, nobody may call
   it directly) sets `scored_value = scale_min + scale_max - raw_value` for a reverse question and `raw_value` otherwise,
   overwriting whatever the client sent. It runs before the insert rules and `NOT NULL`, so a client may leave the
   column out. Refuses to run if any stored answer already breaks the rule (it never rewrites answers). Asserts its end
   state; safe to re-run. `025_verify.sql` tests it as anon, a teacher and the service key (rolled back).
-- `031_faculty_directory.sql` — **WRITTEN, NOT YET APPLIED** (requirement T5). Colleagues read the view
+- `031_faculty_directory.sql` — **applied 2026-12-13 to this copy's project** (requirement T5). Colleagues read the view
   `public.faculty_directory` (id, school, name, department, strength tags, teaching style, archetype, `is_demo`), never
   the `profiles` table. The view runs with its owner's rights and filters to `my_school_id()` itself (the Supabase
   linter flags it; deliberate); SELECT for `authenticated` only, so it cannot be written through. Drops "same school
