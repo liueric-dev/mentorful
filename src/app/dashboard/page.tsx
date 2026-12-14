@@ -51,6 +51,9 @@ type Profile = {
 const NOTICES: Record<string, string> = {
   "admin-only": "That page is for school leadership, so you were brought back here.",
   "report-admin-only": "The Culture Scan report is for school leadership, so you were brought back here.",
+  // From /auth/callback when claim_my_profile() finds the email on more than one roster (A5).
+  "roster-ambiguous":
+    "Your email is on more than one roster, so your account was not linked to any of them. Ask your school lead to sort it out.",
 };
 
 export default async function DashboardPage({
@@ -87,6 +90,11 @@ export default async function DashboardPage({
             No teacher profile is linked to {user.email}. Ask your school lead to add you to the
             roster.
           </p>
+          {notice ? (
+            <p className="tch-notice" role="status">
+              {notice}
+            </p>
+          ) : null}
         </main>
       </>
     );

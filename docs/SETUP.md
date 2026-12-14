@@ -74,7 +74,13 @@ Set the same variables in your host (for example Vercel) when you deploy. Mark t
 
 ## 5. Link your account to a profile
 
-Every profile in the seed is unlinked: nobody can sign in as anyone yet. To sign in as the school lead:
+Every profile in the seed is unlinked: nobody can sign in as anyone yet. The seed's sample profiles have made-up emails
+(`@demo.mentorful.co`), so they still need the manual link below. A real roster does not: on first sign-in, `/auth/callback`
+calls `claim_my_profile()` (script `032`), which links the login to the one unclaimed, non-demo profile whose email matches
+the signed-in address (any case). If the address is on more than one roster it links nothing and the dashboard says to ask
+the school lead.
+
+To sign in as the school lead:
 
 1. Run the app (`npm install && npm run dev` from the repo root), sign in at `/login` with your own email, and click the link. You land on
    `/dashboard`, which says "No teacher profile is linked to <your email>". That is expected, and the sign-in created your login.
@@ -93,8 +99,8 @@ To try the teacher side too, sign in with a second address you own (for example 
 to a teacher, for example `where email = 'amelia.chen@demo.mentorful.co'`.
 
 Nothing in the seed creates a profile when someone signs up. The original project's `handle_new_user` trigger lived in the
-`auth` schema and isn't part of the seed, and it is out of date. Don't recreate it: linking by hand is the setup until
-requirement A5 is built.
+`auth` schema and isn't part of the seed, and it is out of date. Don't recreate it: a real roster is claimed on
+first sign-in (requirement A5, script `032`), and the seed's sample profiles are linked by hand as above.
 
 ## 6. Check the privacy rules
 

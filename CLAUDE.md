@@ -227,6 +227,13 @@ select conname, pg_get_constraintdef(oid)
   SD and covariance). Anyone else gets `42501`. Totals only; `survey_responses` stays unreadable. `/report` needs it,
   through the session client. Ends with a schema cache reload. `022_verify.sql` checks the reference numbers as the
   demo lead and the refusals (rolled back).
+- `032_claim_profile.sql` — **WRITTEN, NOT YET APPLIED** (requirement A5). Adds `public.claim_my_profile()`
+  (`SECURITY DEFINER`, `authenticated` only, no arguments), which `/auth/callback` calls after every sign-in. It returns
+  `linked` (the login already has a profile), `claimed` (exactly one profile with `lower(email) = my_email()`,
+  `auth_user_id` null and `is_demo` false: now linked), `none`, or `ambiguous` (more than one: nothing linked; the
+  callback sends the reader to `/dashboard?notice=roster-ambiguous`). A profile linked to another login is never
+  touched. Serialised per email by an advisory lock. No table, policy or table grant changes; `015`'s lock on
+  `auth_user_id` still holds outside the function. Asserts its end state; safe to re-run. `032_verify.sql` (rolled back).
 - `scripts/migrate-neon-to-supabase.ts` — **run 2026-09-07, deleted 2026-09-12** (Step 5; it imported `pg`). Step 3 data migration. Recoverable from git history at `2810363~1` if ever needed.
 - `scripts/step0_catalog.sql` is not in this repo — it was the read-only reconciliation used to establish what was actually live before 007. **Its lesson stands: this list is documentation, not truth.** 002 sat here marked applied for weeks while the database said otherwise. Verify against `pg_policies` / `pg_constraint` / `pg_trigger` before trusting any entry.
 
