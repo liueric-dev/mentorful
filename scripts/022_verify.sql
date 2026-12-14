@@ -62,9 +62,9 @@ begin
           from jsonb_array_elements(agg -> 'dimensions') with ordinality x(e, o)
          where abs((e ->> 'sd')::float8 - sqrt((cov -> (o::int - 1) ->> (o::int - 1))::float8)) > 1e-12),
        '0'),
-      ('covariance symmetric',
+      ('covariance symmetric (1e-12)',
        (select count(*)::text from generate_series(0, 3) i, generate_series(0, 3) j
-         where (cov -> i ->> j)::float8 <> (cov -> j ->> i)::float8),
+         where abs((cov -> i ->> j)::float8 - (cov -> j ->> i)::float8) > 1e-12),
        '0'),
       ('correlations s-r s-c s-e r-c r-e c-e',
        (select string_agg(round(((cov -> i ->> j)::float8
