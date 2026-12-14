@@ -5,7 +5,9 @@
 -- rolled-back transaction, it removes the survey's non-synthetic answers (a visitor's, until the nightly reset),
 -- so the lead's numbers are the 50 synthetic respondents behind CLAUDE.md's "Validated math" reference output.
 -- Then it checks the refusals, and that adding a partial and a real respondent moves n, dropped and
--- synthetic_n as the report's listwise drop does. Run as postgres:
+-- synthetic_n as the report's listwise drop does. Since 023 the wave 1 survey must be closed for the numbers to
+-- be released (the demo's two surveys: demo:setup on live, `scripts/local-db.sh demo-surveys <port>` locally).
+-- Run as postgres:
 --
 --   psql "<connection string>" -X -f scripts/022_verify.sql
 --
@@ -44,8 +46,10 @@ begin
 
   for c in
     select * from (values
-      ('top-level keys',
-       (select string_agg(k, ',' order by k) from jsonb_object_keys(agg) k),
+      -- 023 adds status, headcount and floor; these five must still be there.
+      ('top-level keys present',
+       (select string_agg(k, ',' order by k) from jsonb_object_keys(agg) k
+         where k in ('covariance', 'dimensions', 'dropped', 'n', 'synthetic_n')),
        'covariance,dimensions,dropped,n,synthetic_n'),
       ('n / dropped / synthetic_n',
        format('%s / %s / %s', agg ->> 'n', agg ->> 'dropped', agg ->> 'synthetic_n'), '50 / 0 / 50'),

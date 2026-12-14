@@ -7,13 +7,20 @@
  * caller's SESSION client, so the database decides who may see it: a school admin, for a survey of their own
  * school. The service key plays no part in the report (O3).
  *
+ * The database also decides what may be shown (script 023): nothing but counts while the survey is open or
+ * when it closed under the participation floor (30 respondents or 60% of the school's profiles, whichever is
+ * higher), and never more than the count under 5. reportLoadFromAggregate (load.ts) turns that into a page
+ * state; only a released result reaches the math.
+ *
  * All answers to the survey count, synthetic or not (P9: in this copy only the demo sandbox holds synthetic
  * rows). `includesSynthetic` comes from the aggregate's synthetic_n, so the amber banner shows whenever
  * synthetic answers are in the numbers.
  */
 
 import { createClient } from "@/lib/supabase/server";
-import { reportStatsFromAggregate, type CultureScanAggregate, type ReportStats } from "./stats.ts";
+import { reportLoadFromAggregate, type ReportLoad } from "./load.ts";
+
+export type { ReportLoad };
 
 if (typeof window !== "undefined") {
   throw new Error(
@@ -21,19 +28,6 @@ if (typeof window !== "undefined") {
       "used from server components or route handlers."
   );
 }
-
-/**
- * TODO: the real participation floor is >= 30 respondents OR 60% of faculty,
- * whichever is higher. Faculty headcount isn't modelled yet, so for now the
- * report only requires that responses exist.
- */
-export const MIN_RESPONDENTS = 1;
-
-export type ReportLoad =
-  | { status: "ok"; stats: ReportStats; surveyId: string; includesSynthetic: boolean }
-  | { status: "no-data"; surveyId: string }
-  | { status: "below-floor"; surveyId: string; n: number; floor: number }
-  | { status: "misconfigured"; message: string };
 
 /**
  * Loads the aggregate for the Culture Scan survey. Returns ReportStats only —
@@ -71,16 +65,5 @@ export async function loadReportStats(): Promise<ReportLoad> {
   }
   if (error) throw new Error(`culture_scan_aggregate failed: ${error.message}`);
 
-  const agg = data as CultureScanAggregate;
-  if (agg.n === 0 && agg.dropped === 0) return { status: "no-data", surveyId };
-  if (agg.n < MIN_RESPONDENTS) {
-    return { status: "below-floor", surveyId, n: agg.n, floor: MIN_RESPONDENTS };
-  }
-
-  return {
-    status: "ok",
-    stats: reportStatsFromAggregate(agg),
-    surveyId,
-    includesSynthetic: agg.synthetic_n > 0,
-  };
+  return reportLoadFromAggregate(data, surveyId);
 }

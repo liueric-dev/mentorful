@@ -24,6 +24,11 @@
  *    has someone to log with.
  *  - one submitted conversation log on the second pairing, written by the
  *    colleague, so the journal is not empty.
+ *  - the demo school's two Culture Scan surveys (requirement P5): the seed's wave 1
+ *    closed (closes_at = its created_at), holding the 50 synthetic respondents
+ *    the report shows; wave 2 added, open, for visitors. --remove puts wave 1
+ *    back as the seed has it (draft, no close date) and deletes wave 2 with its
+ *    answers. scripts/local-db.sh's demo_surveys() writes the same locally.
  *
  * Names, emails and profile ids come from src/lib/demo.ts, which the app reads too.
  *
@@ -33,7 +38,13 @@
  */
 
 import { createClient } from "@supabase/supabase-js";
-import { DEMO_ACCOUNTS, DEMO_SCHOOL_ID, type DemoRole } from "../src/lib/demo.ts";
+import {
+  DEMO_ACCOUNTS,
+  DEMO_SCHOOL_ID,
+  DEMO_SURVEY_WAVE1_ID,
+  DEMO_SURVEY_WAVE2_ID,
+  type DemoRole,
+} from "../src/lib/demo.ts";
 
 // The seed's only cycle, Fall 2025 (complete). See db/mentorful_seed.sql.
 const CYCLE_ID = "16ddcc27-4ccf-5879-8ede-2d13f22376a1";
@@ -51,6 +62,18 @@ const PAIRING_VISITS = "d3300000-0000-4000-8000-000000000102"; // teacher visits
 const LOG_ID = "d3300000-0000-4000-8000-000000000201";
 
 const SEEDED_AT = "2025-10-14T15:30:00Z";
+
+// Wave 2: open, on a fixed id and creation time so a re-run converges. Same values as local-db.sh's demo_surveys().
+const WAVE2 = {
+  id: DEMO_SURVEY_WAVE2_ID,
+  school_id: DEMO_SCHOOL_ID,
+  name: "School Culture Scan",
+  wave: 2,
+  status: "active",
+  closes_at: null,
+  anonymity: "anonymous",
+  created_at: "2026-12-13T00:00:00Z",
+};
 
 function profileRow(role: DemoRole, authUserId: string | null): Record<string, unknown> {
   const a = DEMO_ACCOUNTS[role];
@@ -202,6 +225,18 @@ async function report(db: Db) {
   const logs = rows("logs read", await db.from("conversation_logs").select("id").eq("id", LOG_ID));
   console.log(`  pairings: ${pairings.length}/2   seeded log: ${logs.length}/1`);
 
+  const surveys = rows(
+    "surveys read",
+    await db
+      .from("surveys")
+      .select("id, wave, status, closes_at")
+      .in("id", [DEMO_SURVEY_WAVE1_ID, DEMO_SURVEY_WAVE2_ID])
+  );
+  for (const [label, id] of [["wave 1", DEMO_SURVEY_WAVE1_ID], ["wave 2", DEMO_SURVEY_WAVE2_ID]] as const) {
+    const s = surveys.find((x) => x.id === id);
+    console.log(`  survey ${label}: ${s ? `status=${s.status} closes_at=${s.closes_at ?? "-"}` : "none"}`);
+  }
+
   const counts: Record<string, number | null> = {};
   for (const t of ["profiles", "pairings", "conversation_logs"]) {
     const { count, error } = await db.from(t).select("*", { count: "exact", head: true });
@@ -221,6 +256,11 @@ async function preflight(db: Db) {
   }
   const cycle = check("cycle read", await db.from("cycles").select("id, school_id").eq("id", CYCLE_ID).maybeSingle());
   if (!cycle || cycle.school_id !== DEMO_SCHOOL_ID) throw new Error("The seed cycle is missing. Aborting.");
+  const wave1 = check(
+    "wave 1 read",
+    await db.from("surveys").select("id, school_id").eq("id", DEMO_SURVEY_WAVE1_ID).maybeSingle()
+  );
+  if (!wave1 || wave1.school_id !== DEMO_SCHOOL_ID) throw new Error("The seed's wave 1 survey is missing. Aborting.");
 
   // A profile may link to only one login (auth_user_id is unique), and the email
   // must not already belong to someone else's profile.
@@ -265,9 +305,37 @@ async function setup(db: Db) {
   console.log("  upserted 2 pairings");
   check("log upsert", await db.from("conversation_logs").upsert(LOG, { onConflict: "id" }));
   console.log("  upserted 1 conversation log");
+
+  // Wave 1 closes when it was created: a fixed past time, so a re-run writes the same value.
+  const wave1 = check(
+    "wave 1 read",
+    await db.from("surveys").select("created_at").eq("id", DEMO_SURVEY_WAVE1_ID).maybeSingle()
+  );
+  if (!wave1?.created_at) throw new Error("The seed's wave 1 survey has no created_at. Aborting.");
+  check(
+    "wave 1 close",
+    await db.from("surveys").update({ status: "closed", closes_at: wave1.created_at }).eq("id", DEMO_SURVEY_WAVE1_ID)
+  );
+  console.log("  closed survey wave 1");
+  check("wave 2 upsert", await db.from("surveys").upsert(WAVE2, { onConflict: "id" }));
+  console.log("  upserted survey wave 2 (open)");
 }
 
 async function remove(db: Db) {
+  // The surveys: wave 1 back as the seed has it, wave 2 and its answers gone.
+  const answers = rows(
+    "wave 2 answers delete",
+    await db.from("survey_responses").delete().eq("survey_id", DEMO_SURVEY_WAVE2_ID).select("id")
+  );
+  console.log(`  deleted ${answers.length} wave 2 survey answer(s)`);
+  const wave2 = rows("wave 2 delete", await db.from("surveys").delete().eq("id", DEMO_SURVEY_WAVE2_ID).select("id"));
+  console.log(`  deleted ${wave2.length} survey(s) (wave 2)`);
+  check(
+    "wave 1 reopen",
+    await db.from("surveys").update({ status: "draft", closes_at: null }).eq("id", DEMO_SURVEY_WAVE1_ID)
+  );
+  console.log("  put survey wave 1 back as seeded (draft, no close date)");
+
   const ids = [LEAD.profileId, TEACHER.profileId];
   const inList = `(${ids.join(",")})`;
 
@@ -333,6 +401,7 @@ async function main() {
     console.log(`  profiles:   ${LEAD.firstName} ${LEAD.lastName} (admin), ${TEACHER.firstName} ${TEACHER.lastName} (teacher, Science)`);
     console.log(`  pairings:   ${TEACHER.firstName} hosts Jack Martin; ${TEACHER.firstName} visits Grace Clark (approved, Fall 2025)`);
     console.log("  log:        1 submitted, by Grace Clark, on the second pairing");
+    console.log("  surveys:    wave 1 closed (closes_at = its created_at); wave 2 open, on a fixed id");
     await preflight(db);
     console.log("\nPreflight passed. Nothing written.");
     return;

@@ -168,6 +168,8 @@ export default async function AdminDashboardPage() {
     report.status === "ok" ? report.stats.dimensions.efficacy.mean : null;
   const cteN = report.status === "ok" ? report.stats.n : null;
   const cteSynthetic = report.status === "ok" ? report.includesSynthetic : false;
+  const cteEmptyNote =
+    report.status === "open" ? "scan open" : report.status === "below-floor" ? "below floor" : "no scan data";
 
   // --- faculty map ---------------------------------------------------------
   const mapUsers = faculty.map((p) => ({
@@ -253,7 +255,7 @@ export default async function AdminDashboardPage() {
             value={cte === null ? "n/a" : cte.toFixed(2)}
             note={
               cte === null
-                ? "no scan data"
+                ? cteEmptyNote
                 : `efficacy · n=${cteN}${cteSynthetic ? " · demo" : ""}`
             }
           />

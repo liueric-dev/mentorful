@@ -263,17 +263,27 @@ export function computeReportStats(rows: ResponseRow[], items: ReportItem[]): Re
   });
 }
 
+/** The aggregate's release state (script 023). Only `released` carries dimension results. */
+export type AggregateStatus = "open" | "below-floor" | "released";
+
 /**
- * What `public.culture_scan_aggregate(survey)` returns (script 022): totals only, never rows.
- * `dimensions` and both axes of `covariance` are in DIMENSIONS order. SD and covariance are sample
- * statistics (n - 1), as `sd` is; they are null below two respondents.
+ * What `public.culture_scan_aggregate(survey)` returns (scripts 022, 023): totals only, never rows.
+ *
+ * `status` is `open` while the survey is not closed and `below-floor` when it closed with fewer than `floor`
+ * complete respondents (floor = max(30, ceil(0.6 x headcount)), headcount = every profile in the school). Both
+ * carry the counts only: no `dimensions`, no `covariance`. `released` carries everything. `dimensions` and both
+ * axes of `covariance` are in DIMENSIONS order; SD and covariance are sample statistics (n - 1), as `sd` is.
+ * `covariance` is null on a released result under 25 respondents (P2; unreachable while the floor is >= 30).
  */
 export type CultureScanAggregate = {
+  status: AggregateStatus;
   n: number;
   dropped: number;
   synthetic_n: number;
-  dimensions: Array<{ dimension: string; items: number; mean: number | null; sd: number | null }>;
-  covariance: Array<Array<number | null>>;
+  headcount: number;
+  floor: number;
+  dimensions?: Array<{ dimension: string; items: number; mean: number | null; sd: number | null }>;
+  covariance?: Array<Array<number | null>> | null;
 };
 
 /** Pearson correlations from a covariance matrix: cov(i,j) / sqrt(var(i) * var(j)), diagonal exactly 1. */
@@ -283,9 +293,17 @@ export function correlationFromCovariance(cov: number[][]): number[][] {
   );
 }
 
-/** From the database's aggregate (the report). Same math as computeReportStats from here on. */
+/**
+ * From the database's aggregate (the report). Same math as computeReportStats from here on. Only a `released`
+ * aggregate has results; anything else is refused, so an open or below-floor survey never reaches the math.
+ */
 export function reportStatsFromAggregate(agg: CultureScanAggregate): ReportStats {
-  const got = agg.dimensions.map((d) => d.dimension);
+  if (agg.status !== "released") {
+    throw new Error(`Only a released aggregate has results; this one is ${agg.status ?? "missing a status"}.`);
+  }
+  if (!agg.dimensions) throw new Error("The aggregate has no dimensions.");
+  const dims = agg.dimensions;
+  const got = dims.map((d) => d.dimension);
   if (got.length !== DIMENSIONS.length || got.some((d, i) => d !== DIMENSIONS[i])) {
     throw new Error(`Unexpected dimensions in the aggregate: ${got.join(", ")}`);
   }
@@ -301,7 +319,7 @@ export function reportStatsFromAggregate(agg: CultureScanAggregate): ReportStats
   const cov = DIMENSIONS.map((_, i) =>
     DIMENSIONS.map((_, j) => num(agg.covariance?.[i]?.[j] ?? null, `covariance[${i}][${j}]`))
   );
-  const entry = (d: Dimension) => agg.dimensions[dimensionIndex(d)];
+  const entry = (d: Dimension) => dims[dimensionIndex(d)];
 
   return assembleStats({
     n: agg.n,

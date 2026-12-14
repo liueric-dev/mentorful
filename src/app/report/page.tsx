@@ -16,8 +16,10 @@ import SiteHeader from "@/components/SiteHeader";
  * Culture Scan report — previews the six 16:9 deck slides stacked.
  *
  * Server component. The numbers come from the database as totals
- * (culture_scan_aggregate, script 022), read with the signed-in lead's session;
- * no response row ever reaches this server, let alone the client.
+ * (culture_scan_aggregate, scripts 022 and 023), read with the signed-in lead's
+ * session; no response row ever reaches this server, let alone the client. The
+ * database releases them only after the survey closes and at or above the
+ * participation floor; before that the page shows the count and why.
  *
  * Only a signed-in school lead sees it, and only for their own school (P8): a
  * signed-out visitor goes to /login (which, on the demo, offers "Try as school
@@ -60,13 +62,16 @@ export default async function ReportPage() {
     );
   }
 
-  if (load.status === "no-data") {
+  if (load.status === "open") {
     return (
       <>
         <SiteHeader />
         <main style={page}>
           <h1>Culture Scan report</h1>
-          <p>No responses yet. The report unlocks once staff have taken the scan.</p>
+          <p>
+            {load.n} {load.n === 1 ? "response" : "responses"} so far. Results are released after the
+            survey closes.
+          </p>
         </main>
       </>
     );
@@ -79,9 +84,10 @@ export default async function ReportPage() {
         <main style={page}>
           <h1>Culture Scan report</h1>
           <p>
-            {load.n} {load.n === 1 ? "response" : "responses"} so far — below the {load.floor}
-            -response floor. The report stays closed until enough staff have taken the scan to
-            keep individual answers unidentifiable.
+            The survey closed with {load.n} {load.n === 1 ? "response" : "responses"}, below this
+            school&rsquo;s floor of {load.floor}. The floor is 30 responses or 60% of the faculty,
+            whichever is higher, so that the results describe the school and no one&rsquo;s answers
+            can be picked out.
           </p>
         </main>
       </>

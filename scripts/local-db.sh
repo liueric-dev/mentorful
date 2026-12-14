@@ -7,6 +7,7 @@
 #   scripts/local-db.sh down <port>    stop it and delete its files
 #   scripts/local-db.sh url <port>     print its connection string
 #   scripts/local-db.sh test <port>    up, then scripts/privacy_verify.sql, then down (npm run test:db -- <port>)
+#   scripts/local-db.sh demo-surveys <port>  close the demo's wave 1 survey and add its open wave 2 (after 023)
 #
 # Then:  psql "$(scripts/local-db.sh url 55433)" -X -f scripts/0NN_verify.sql
 #
@@ -14,7 +15,8 @@
 #   1. Supabase stand-ins: roles anon, authenticated, service_role (bypasses RLS), authenticator; schema auth with
 #      auth.users and auth.uid() (reads the sub claim the way Supabase does); Supabase's default grants on public.
 #   2. db/mentorful_seed.sql (a PG17 dump: its transaction_timeout line is dropped so it loads on PG16).
-#   3. The scripts in APPLIED below, in order, with the demo rows added just before 021, as on live.
+#   3. The scripts in APPLIED below, in order, with the demo rows added just before 021, as on live. DEMO_SURVEYS
+#      in that list runs demo_surveys() below, as `npm run demo:setup` does on live after 023.
 #   4. Four logins, as on live: two developer logins (the first linked to Morgan Reyes, the sample admin; the
 #      second to Amelia Chen, a sample teacher) and the two demo accounts. The verify scripts sign in as the first.
 #
@@ -33,7 +35,7 @@ REPO="$(cd "$(dirname "$0")/.." && pwd)"
 cmd="${1:-}"
 port="${2:-}"
 if [[ -z "$cmd" || -z "$port" || ! "$port" =~ ^[0-9]+$ ]]; then
-  sed -n '2,11p' "$0" | sed 's/^# \{0,1\}//'
+  sed -n '2,12p' "$0" | sed 's/^# \{0,1\}//'
   exit 2
 fi
 
@@ -42,6 +44,22 @@ dir="${dir%/}"
 url="postgresql://postgres@localhost:$port/mentorful"
 
 p() { psql "$url" -X -q -v ON_ERROR_STOP=1 "$@"; }
+
+# The demo's two surveys (requirement P5, task 11), as scripts/setup-demo-accounts.ts writes them. Keep in step
+# with that file and with DEMO_SURVEY_WAVE1_ID / DEMO_SURVEY_WAVE2_ID in src/lib/demo.ts. Converges on a re-run.
+demo_surveys() {
+  p <<'SQL'
+update public.surveys
+   set status = 'closed', closes_at = created_at
+ where id = 'ec3b0a3a-1e4b-4f47-bc50-de5b2832e60f';
+insert into public.surveys (id, school_id, name, wave, status, closes_at, anonymity, created_at) values
+  ('d3300000-0000-4000-8000-000000000301', 'a0000000-0000-0000-0000-000000000001', 'School Culture Scan', 2,
+   'active', null, 'anonymous', '2026-12-13T00:00:00Z')
+on conflict (id) do update set
+  school_id = excluded.school_id, name = excluded.name, wave = excluded.wave, status = excluded.status,
+  closes_at = excluded.closes_at, anonymity = excluded.anonymity, created_at = excluded.created_at;
+SQL
+}
 
 stop() {
   if [[ -f "$dir/data/postmaster.pid" ]]; then
@@ -94,9 +112,14 @@ case "$cmd" in
     echo "local-db test: all passed (database removed)"
     exit 0
     ;;
+  demo-surveys)
+    demo_surveys
+    echo "local-db: demo surveys set (wave 1 closed, wave 2 open)"
+    exit 0
+    ;;
   up) ;;
   *)
-    echo "local-db: unknown command '$cmd' (up, down, url, test)" >&2
+    echo "local-db: unknown command '$cmd' (up, down, url, test, demo-surveys)" >&2
     exit 2
     ;;
 esac
@@ -216,6 +239,11 @@ for n in "${APPLIED[@]}"; do
   if [[ "$n" == DEMO ]]; then
     echo "local-db: demo rows"
     demo_rows
+    continue
+  fi
+  if [[ "$n" == DEMO_SURVEYS ]]; then
+    echo "local-db: demo surveys"
+    demo_surveys
     continue
   fi
   files=("$REPO"/scripts/"$n"_*.sql)

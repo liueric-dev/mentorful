@@ -36,6 +36,14 @@ export type DemoAccount = {
 
 export const DEMO_SCHOOL_ID = "a0000000-0000-0000-0000-000000000001";
 
+/**
+ * The demo school's two Culture Scan surveys (requirement P5, task 11). Wave 1 (the seed's survey) is closed and
+ * holds the 50 synthetic respondents behind the report; wave 2 is open for visitors, and the nightly reset
+ * clears their answers. The setup script writes both.
+ */
+export const DEMO_SURVEY_WAVE1_ID = "ec3b0a3a-1e4b-4f47-bc50-de5b2832e60f";
+export const DEMO_SURVEY_WAVE2_ID = "d3300000-0000-4000-8000-000000000301";
+
 export const DEMO_ACCOUNTS: Record<DemoRole, DemoAccount> = {
   lead: {
     role: "lead",

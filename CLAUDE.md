@@ -131,6 +131,10 @@ Verified against source 2026-08-27.
 
 ### 1. `MIN_RESPONDENTS` — `src/lib/report/data.ts:43`
 
+**Done in this copy (task 11, 2026-12-13):** the constant is gone; the floor (30 or 60% of the school's profiles,
+whichever is higher), the 5-respondent rule and release after close are enforced in `culture_scan_aggregate()`
+(script `023`). The notes below are the original reasoning.
+
 - **Now:** `1`. The report opens as soon as a single response exists. It gates the `below-floor` branch at `data.ts:130`, so with a value of 1 that branch is effectively unreachable.
 - **Needs to become:** `>= 30 respondents OR 60% of faculty, whichever is higher`. The `below-floor` branch already exists and renders — only the threshold is wrong. **Blocked on faculty headcount:** the 60% half has no denominator.
 - **If shipped as-is:** a school reads dimension means off a handful of responses and small-n noise is presented as culture. It also quietly weakens the anonymity promise — an aggregate over three people is not anonymous in practice, whatever the schema guarantees.
@@ -248,6 +252,16 @@ select conname, pg_get_constraintdef(oid)
   callback sends the reader to `/dashboard?notice=roster-ambiguous`). A profile linked to another login is never
   touched. Serialised per email by an advisory lock. No table, policy or table grant changes; `015`'s lock on
   `auth_user_id` still holds outside the function. Asserts its end state; safe to re-run. `032_verify.sql` (rolled back).
+- `023_report_release_floor.sql` — **WRITTEN, NOT YET APPLIED** (requirements P11, P2, P1, P5; task 11). Redefines
+  `survey_is_open()` as "exists and not closed", closed = `status = 'closed'` or `closes_at <= now()` (before, only
+  `closes_at` counted; a draft is open), keeping `anon`'s EXECUTE. Redefines `culture_scan_aggregate()` with the same
+  gate and arithmetic plus `status`, `headcount` (every profile in the school) and `floor` (max(30, ceil(0.6 ×
+  headcount))): `open` while `survey_is_open()` is true and `below-floor` when closed under the floor return the
+  counts only; `released` returns everything, with `covariance` null under 25; under 5 respondents the function
+  raises rather than return dimension results (P1). Asserts its end state; safe to re-run. **Run `npm run
+  demo:setup` straight after it on live** (closes the demo's wave 1, adds the open wave 2); locally,
+  `scripts/local-db.sh demo-surveys <port>`. `023_verify.sql` needs those surveys (rolled back); `022_verify`'s
+  reference numbers also need wave 1 closed from then on.
 - `030_draft_tag_editable.sql` — **WRITTEN, NOT YET APPLIED** (requirements V4, V14; task 17). Adds `strategic_tag` to
   `017`'s UPDATE column grant on `conversation_logs`, so the author can fix a draft saved without a tag (the app's Edit,
   `updateDraft`). `017`'s policy still limits updates to the author's own drafts. Asserts the column list is exactly
@@ -548,7 +562,7 @@ The headline: structural–efficacy goes **.260 → -.036** under partialling.
 
 The deck is built — six 16:9 slides in `src/app/report/slides/`, shared shell in `SlideShell.tsx`, layout constants in `src/lib/report/deck.ts`, export in `DeckExport.tsx`. What remains:
 
-- **The real participation floor.** `MIN_RESPONDENTS = 1` today. The rule is >= 30 respondents or 60% of faculty, whichever is higher, and the second half needs faculty headcount modelled first. The `below-floor` branch exists and renders; only the threshold is wrong.
+- ~~**The real participation floor.**~~ Done in this copy (task 11, script `023`): the database enforces it, with headcount = every profile in the school.
 - ~~**Turning off synthetic data.**~~ Done differently in this copy (task 04): `INCLUDE_SYNTHETIC` is gone; only the demo sandbox's database holds synthetic rows (P9).
 - **Delta / wave 2.** The slides are single-wave. `surveys.wave` exists and the instrument hash is in place to prove comparability, but nothing renders a baseline-vs-remeasure comparison yet.
 

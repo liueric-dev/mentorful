@@ -18,7 +18,10 @@ import { fallbackItems, generateRows, setSeed } from "../../../scripts/seed-synt
 
 type Row = { respondent: string; item_id: string; scored_value: number; synthetic: boolean };
 
-/** What 022 computes, step for step: group, listwise drop, avg, stddev_samp, covar_samp. */
+/**
+ * What 022 computes, step for step: group, listwise drop, avg, stddev_samp, covar_samp. Returned as 023 does
+ * for a closed survey at or above its floor (status released; headcount and floor are not part of the math).
+ */
 function sqlMirror(rows: Row[], items: ReportItem[]): CultureScanAggregate {
   const dimOf = new Map(items.map((i) => [i.id, i.dimension]));
   // per: (respondent, dimension) -> scores and synthetic flag, answers to unknown items ignored.
@@ -56,9 +59,12 @@ function sqlMirror(rows: Row[], items: ReportItem[]): CultureScanAggregate {
   );
 
   return {
+    status: "released",
     n,
     dropped,
     synthetic_n: syntheticN,
+    headcount: n,
+    floor: 30,
     dimensions: DIMENSIONS.map((d, i) => ({
       dimension: d,
       items: items.filter((it) => it.dimension === d).length,
@@ -146,11 +152,18 @@ test("an aggregate in the wrong order, too small, or with missing numbers is ref
   const { rows, items } = syntheticRows(3, 20);
   const agg = sqlMirror(rows, items);
   assert.throws(
-    () => reportStatsFromAggregate({ ...agg, dimensions: [...agg.dimensions].reverse() }),
+    () => reportStatsFromAggregate({ ...agg, dimensions: [...agg.dimensions!].reverse() }),
     /Unexpected dimensions/
   );
   assert.throws(() => reportStatsFromAggregate({ ...agg, n: 2 }), /at least 3/);
-  const holes = agg.covariance.map((row) => [...row]);
+  const holes = agg.covariance!.map((row) => [...row]);
   holes[1][2] = null;
   assert.throws(() => reportStatsFromAggregate({ ...agg, covariance: holes }), /not a number/);
+});
+
+test("only a released aggregate reaches the math", () => {
+  const { rows, items } = syntheticRows(3, 20);
+  const agg = sqlMirror(rows, items);
+  assert.throws(() => reportStatsFromAggregate({ ...agg, status: "open" }), /released/);
+  assert.throws(() => reportStatsFromAggregate({ ...agg, status: "below-floor" }), /released/);
 });

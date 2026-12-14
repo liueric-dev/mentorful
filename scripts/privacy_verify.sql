@@ -4,11 +4,11 @@
 --   psql "<connection string>" -X -f scripts/privacy_verify.sql
 --
 -- Where each rule is tested (one line per requirement):
---   P1  small groups hidden: conversation logs here (concern_domain_counts); survey aggregate not built yet (task 11)
---   P2  report floor: not built yet (task 11)
+--   P1  small groups hidden: conversation logs here (concern_domain_counts); survey aggregate in 023_verify.sql
+--   P2  report floor: 023_verify.sql (released at the floor, below-floor above it)
 --   P3  leadership reads no private rows: here; also 011's self-test and 022_verify.sql (case 5)
 --   P4  one-time survey codes: not built yet (Wave 3)
---   P5  results only after the survey closes: not built yet (task 11)
+--   P5  results only after the survey closes: 023_verify.sql (open gives counts only; survey_is_open())
 --   P6  report reads totals only: 022_verify.sql
 --   P7  a visitor who is not signed in reaches only the survey: here and 018_verify.sql
 --   P8  /report gated to the school lead: database half in 022_verify.sql (refusals); the page gate is app only
