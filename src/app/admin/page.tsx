@@ -135,11 +135,13 @@ export default async function AdminDashboardPage({
         .select("id, name, status, starts_at, ends_at, strategic_priority")
         .eq("school_id", schoolId),
       // Colleagues through faculty_directory (031), not the profiles table.
+      // Faculty = the school's teachers (040's role; C11, D8), as
+      // Participation counts them; leads and is_demo decide nothing here.
       supabase
         .from("faculty_directory")
         .select("id, first_name, last_name, department, teaching_style, archetype_id, strength_tags")
         .eq("school_id", schoolId)
-        .eq("is_demo", true)
+        .eq("role", "teacher")
         .order("department")
         .order("last_name"),
     ]);

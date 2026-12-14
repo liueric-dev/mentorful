@@ -13,7 +13,7 @@ export const metadata = { title: "Pairings" };
  * The school lead's pairing requests (requirement C3): every pending request in
  * the school, any cycle, to approve or reject. Reads and writes run on the
  * SESSION client: pairings are readable by a school admin (011), names come from
- * faculty_directory (031), and "admin updates pairings" (019/031) decides who
+ * faculty_directory (031), and "admin updates pairings" (019/031/040) decides who
  * may approve. Creating a pairing from scratch is not on this screen.
  */
 

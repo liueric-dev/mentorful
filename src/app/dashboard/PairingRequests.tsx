@@ -1,7 +1,13 @@
 import { createClient } from "@/lib/supabase/server";
 import { DOMAIN_LABEL } from "@/lib/domains";
 import { defaultStrategicTag } from "@/lib/strategic-tag";
-import { NO_ACTIVE_CYCLE, pickActiveCycle, requestStatusLabel } from "@/lib/pairings";
+import {
+  NO_ACTIVE_CYCLE,
+  canRequestPairing,
+  pairableColleagues,
+  pickActiveCycle,
+  requestStatusLabel,
+} from "@/lib/pairings";
 import PairingRequestForm from "./PairingRequestForm";
 
 /**
@@ -12,9 +18,19 @@ import PairingRequestForm from "./PairingRequestForm";
  * Reads run on the session client. Pairings are readable by either person in
  * them (011), so both see a request as waiting or not approved; approved ones
  * already show as co-mentors. Colleagues come from faculty_directory (031).
+ *
+ * Only teachers are paired (C11, task 37; script 040's policies enforce it):
+ * the form offers teachers only, and a school lead sees a line instead of it.
+ * The viewer's own role is read off their own row in the same view.
  */
 
-type Person = { id: string; first_name: string | null; last_name: string | null; department: string | null };
+type Person = {
+  id: string;
+  first_name: string | null;
+  last_name: string | null;
+  department: string | null;
+  role: string | null;
+};
 
 type Request = {
   id: string;
@@ -44,7 +60,7 @@ export default async function PairingRequests({ meId, schoolId }: { meId: string
       .eq("school_id", schoolId),
     supabase
       .from("faculty_directory")
-      .select("id, first_name, last_name, department")
+      .select("id, first_name, last_name, department, role")
       .order("last_name")
       .order("first_name"),
     supabase
@@ -62,9 +78,12 @@ export default async function PairingRequests({ meId, schoolId }: { meId: string
   const byId = new Map(people.map((p) => [p.id, p]));
   const requests = (requestRows ?? []) as Request[];
 
-  const colleagues = people
-    .filter((p) => p.id !== meId)
-    .map((p) => ({ id: p.id, name: fullName(p), department: p.department }));
+  const isTeacher = canRequestPairing(byId.get(meId)?.role);
+  const colleagues = pairableColleagues(people, meId).map((p) => ({
+    id: p.id,
+    name: fullName(p),
+    department: p.department,
+  }));
 
   return (
     <section className="tch-card">
@@ -73,18 +92,23 @@ export default async function PairingRequests({ meId, schoolId }: { meId: string
         <span className="mono">{active ? active.name : "No active cycle"}</span>
       </div>
 
-      <p className="tch-lede">
-        Ask to pair with a colleague this cycle. Your school lead approves it, then you both see it
-        under your co-mentors.
-      </p>
-
-      {active ? (
-        <PairingRequestForm
-          colleagues={colleagues}
-          defaultTag={defaultStrategicTag(null, active.strategic_priority)}
-        />
+      {isTeacher ? (
+        <>
+          <p className="tch-lede">
+            Ask to pair with a colleague this cycle. Your school lead approves it, then you both see it
+            under your co-mentors.
+          </p>
+          {active ? (
+            <PairingRequestForm
+              colleagues={colleagues}
+              defaultTag={defaultStrategicTag(null, active.strategic_priority)}
+            />
+          ) : (
+            <p className="tch-empty">{NO_ACTIVE_CYCLE}</p>
+          )}
+        </>
       ) : (
-        <p className="tch-empty">{NO_ACTIVE_CYCLE}</p>
+        <p className="tch-empty">School leads aren&apos;t paired.</p>
       )}
 
       {requests.length > 0 ? (

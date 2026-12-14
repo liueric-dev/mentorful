@@ -15,9 +15,9 @@ export type RequestPairingState = { ok: true; colleague: string } | { ok: false;
 
 /**
  * A teacher asks for a pairing (requirement C3), on the caller's SESSION client,
- * so the database's "teacher requests own pairing" policy (016/019/031) is the
- * check: pending, requested by you, you one of the two, the cycle and both
- * people in your school.
+ * so the database's "teacher requests own pairing" policy (016/019/031/040) is
+ * the check: pending, requested by you, you one of the two, the cycle in your
+ * school and both people teachers of your school (040: leads are never paired).
  *
  * Only the colleague, the direction, the domain and the tag come from the
  * form. The cycle is the school's active one, read here (never a cycle id from
@@ -59,14 +59,16 @@ export async function requestPairing(formData: FormData): Promise<RequestPairing
   const req = checked.value;
   const colleagueId = req.host_id === me.id ? req.visitor_id : req.host_id;
 
-  // Early, readable check that the colleague is in your school. The policy
-  // counts the two people through the same view, so it is the real check.
+  // Early, readable check that the colleague is a teacher in your school. The
+  // policy counts the two people's teachers through the same view (040), so it
+  // is the real check.
   const { data: colleague } = await supabase
     .from("faculty_directory")
-    .select("id, first_name, last_name")
+    .select("id, first_name, last_name, role")
     .eq("id", colleagueId)
     .maybeSingle();
   if (!colleague) return { ok: false, error: "That colleague isn't on your school's roster." };
+  if (colleague.role !== "teacher") return { ok: false, error: "You can only pair with a teacher." };
 
   const { error } = await supabase.from("pairings").insert({
     school_id: cycle.school_id,
@@ -96,7 +98,7 @@ export async function requestPairing(formData: FormData): Promise<RequestPairing
       return {
         ok: false,
         error:
-          "Your school didn't accept this request. You have to be one of the two, and both of you must be in your school.",
+          "Your school didn't accept this request. You have to be one of the two, and both of you must be teachers in your school.",
       };
     }
     return { ok: false, error: `Couldn't send the request: ${error.message}` };

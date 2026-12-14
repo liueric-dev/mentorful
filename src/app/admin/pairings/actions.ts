@@ -8,9 +8,10 @@ export type ReviewState = { ok: true } | { ok: false; error: string } | null;
 
 /**
  * The school lead approves or rejects a pairing request (requirement C3), on
- * the caller's SESSION client, so 019/031's "admin updates pairings" policy is
- * the check: an admin of the pairing's school, with the cycle and both people
- * in that school. The role check here only fails early with a readable message.
+ * the caller's SESSION client, so 019/031/040's "admin updates pairings" policy
+ * is the check: an admin of the pairing's school, with the cycle in that school
+ * and both people teachers of it (040). A request with a lead in it (someone
+ * made a lead after asking, C12) is refused, approve or reject. The role check here only fails early with a readable message.
  *
  * Both only touch a request that is still pending, so a second click (or a
  * second tab) can't overturn a decision already made.
@@ -47,7 +48,9 @@ async function review(formData: FormData, decision: "approved" | "rejected"): Pr
     .select("id");
 
   if (error) {
-    if (isRlsRefusal(error)) return { ok: false, error: "Only your school's lead can approve pairings." };
+    if (isRlsRefusal(error)) {
+      return { ok: false, error: "Your school didn't accept this. Both people must be teachers in your school." };
+    }
     return { ok: false, error: `Couldn't save the decision: ${error.message}` };
   }
   if (!data || data.length === 0) {

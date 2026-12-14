@@ -82,16 +82,15 @@ async function loadFacultyMap(): Promise<MapData | { error: string }> {
 
   if (cycleErr) return { error: `cycle read failed: ${cycleErr.message}` };
 
-  // 4. Faculty. is_demo keeps generated identities separate from real ones the
-  //    same way survey_responses.synthetic does; today every mapped teacher is
-  //    demo data. DROP THIS FILTER once a real roster exists, or real teachers
-  //    will not appear on the map. Read through faculty_directory (031): the
-  //    columns colleagues may see, for this school only.
+  // 4. Faculty = the school's teachers (role = 'teacher'; C11, D8, task 37),
+  //    as Participation counts them; leads are not on the map, and is_demo
+  //    decides nothing here. Read through faculty_directory (031, role from
+  //    040): the columns colleagues may see, for this school only.
   const { data: people, error: peopleErr } = await supabase
     .from("faculty_directory")
     .select("id, first_name, last_name, department, strength_tags, archetype_id, teaching_style")
     .eq("school_id", school.id)
-    .eq("is_demo", true)
+    .eq("role", "teacher")
     .order("department", { ascending: true })
     .order("last_name", { ascending: true });
 

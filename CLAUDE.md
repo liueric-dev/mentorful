@@ -319,6 +319,7 @@ select conname, pg_get_constraintdef(oid)
   reads profiles": `profiles` keeps only "read own profile". Also recreates `019`'s three pairing write policies with
   the people count read from the view, since through the table it would see only the caller's own row. **Do not
   re-run 019 after 031**: it would put the table count back and refuse every pairing write. `031_verify.sql` tests it.
+  **Redefined by `040`** (the view gains `role`, the policies count teachers); do not re-run `031` after `040`.
 - `022_culture_scan_aggregate.sql` — **applied 2026-12-13 to this copy's project** (requirements P6, P8, O3). Adds
   `public.culture_scan_aggregate(p_survey)` (`SECURITY DEFINER`, `authenticated` only): for a school admin and a survey
   of their own school, returns jsonb `{n, dropped, synthetic_n, dimensions: [{dimension, items, mean, sd}], covariance}`,
@@ -491,6 +492,18 @@ select conname, pg_get_constraintdef(oid)
   live. **Re-running it retakes the snapshot**; only right after a reset. To retake the whole demo snapshot: `035`
   (never `021`), then `027`, then `038`. Ends with a schema cache reload. `038_verify.sql` (rolled back). The app's
   `/admin/survey` needs it ("isn't set up on this site yet" without it).
+- `040_faculty_teachers.sql` — **WRITTEN, NOT YET APPLIED** (requirements C11, D8; task 37). Faculty = profiles with
+  `role = 'teacher'`; school leads are never paired and are not on the map or in `/admin`'s faculty cards.
+  Preflight: refuses, naming them, if any pairing in any school has a host or visitor who is not a teacher (changes no
+  rows; on live, apply right after `reset_demo()`). `faculty_directory` gains `role` as its last column (`create or
+  replace view`, `031`'s options, owner, filter and grants). Enumerates, echoes and drops the pairings write policies
+  and recreates `031`'s three ("teacher requests own pairing", "admin writes pairings", "admin updates pairings") with
+  the people count `... where p.id in (host_id, visitor_id) and p.role = 'teacher') = 2`. Asserts the view's ten
+  columns, its options and privileges, and exactly those three policies each counting two teachers; safe to re-run;
+  ends with a schema cache reload. Known and accepted (C12): a pairing whose person is later made a lead can't be
+  approved, rejected or changed. **Do not re-run `031` after `040`**: its `create or replace view` can't drop `role`,
+  so it fails and changes nothing. `040_verify.sql` (rolled back); `031_verify.sql` passes before and after. The app
+  needs it on live first: the map, `/admin`'s faculty cards and the pairing form read `faculty_directory.role`.
 - `scripts/migrate-neon-to-supabase.ts` — **run 2026-09-07, deleted 2026-09-12** (Step 5; it imported `pg`). Step 3 data migration. Recoverable from git history at `2810363~1` if ever needed.
 - `scripts/step0_catalog.sql` is not in this repo — it was the read-only reconciliation used to establish what was actually live before 007. **Its lesson stands: this list is documentation, not truth.** 002 sat here marked applied for weeks while the database said otherwise. Verify against `pg_policies` / `pg_constraint` / `pg_trigger` before trusting any entry.
 
@@ -597,7 +610,7 @@ At the time, `src/app/admin/map/page.tsx` carried both `loadFromSupabase()` and 
 - Cycle is picked by `ends_at desc`, **not** `status = 'active'` — the one migrated cycle is `complete`, and an `active` filter renders an empty graph.
 - School comes from the reader's own profile, replacing the old "school with the most rows" heuristic that existed only to dodge a stray `Test School`.
 - `FacultyMapClient` was **unchanged and needed no change**. The page adapts Supabase's shape to it: `first_name`+`last_name` → `name`, `strength_tags` → `strengthTags`.
-- Nodes are filtered to `is_demo = true`. **Drop that filter when a real roster exists**, or real teachers will be invisible on the map.
+- Nodes were filtered to `is_demo = true`. **Done in this copy (task 37, script `040`):** the map, like `/admin`'s faculty cards, now shows the school's teachers (`role = 'teacher'`), so a real roster row appears; `is_demo` decides nothing there.
 
 ### Step 5 — DONE (2026-09-12): Prisma removed, one database
 
@@ -616,7 +629,7 @@ See "Prisma and Neon are GONE" above for what the data-access story is now.
 **Debts that outlive the merge:**
 
 - **Retire the `neon_id` columns** on `profiles` / `cycles` / `pairings` / `conversation_logs` once Step 5 lands. They exist only for migration idempotency.
-- **Drop the `is_demo = true` filter** in `loadFromSupabase()` when a real roster exists, or real teachers will not appear on the map.
+- ~~**Drop the `is_demo = true` filter** in `loadFromSupabase()` when a real roster exists, or real teachers will not appear on the map.~~ Done in this copy (task 37, script `040`): faculty = `role = 'teacher'` on the map and `/admin`.
 - ~~**Audit the rest of the schema for `is_admin()` read grants.**~~ Done in this copy (`016`, 2026-12-13): the last two `is_admin()` policies (`pairings` UPDATE, `surveys` ALL) and the function are gone. The same audit found two loose write policies, also dropped in `016`.
 - **The pre-pilot gate at the top of this file is still open**: `MIN_RESPONDENTS = 1`, `INCLUDE_SYNTHETIC = true`, `FACULTY_PROGRESS` hardcoded. Merge Step 3 supplied the faculty headcount those were blocked on — 50 school-scoped rows in `profiles` — so the denominator excuse is gone.
 

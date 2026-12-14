@@ -9,7 +9,8 @@
 --
 -- Prints PASS or FAIL per case and ends with an error if any case failed. Before 031, the "table: a colleague"
 -- cases return a row and the view cases error (no such view); after 031 every case passes, including the normal
--- pairing request and the admin's pairing write, which count people through the view.
+-- pairing request and the admin's pairing write, which count people through the view. Passes after 040 too (040
+-- adds `role` to the view; 040_verify tests it).
 
 begin;
 
@@ -56,7 +57,7 @@ begin
            'error 42703'),
       (5,  'teacher', 'view: a colleague''s inspiration',    'select inspiration from public.faculty_directory',
            'error 42703'),
-      (6,  'teacher', 'view: a colleague''s role',           'select role from public.faculty_directory',
+      (6,  'teacher', 'view: a colleague''s years teaching', 'select years_teaching from public.faculty_directory',
            'error 42703'),
       (7,  'teacher', 'table: every row I can read',         'select 1 from public.profiles',              '1 row'),
       (8,  'teacher', 'table: my own row, every column',

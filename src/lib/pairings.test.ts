@@ -2,8 +2,10 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
+  canRequestPairing,
   duplicateMessage,
   isRlsRefusal,
+  pairableColleagues,
   pickActiveCycle,
   requestStatusLabel,
   validatePairingRequest,
@@ -120,4 +122,26 @@ test("RLS refusals are recognised by code or message", () => {
   );
   assert.equal(isRlsRefusal({ code: "23505", message: "duplicate key" }), false);
   assert.equal(isRlsRefusal(null), false);
+});
+
+test("pairable colleagues: teachers only, never yourself (C11)", () => {
+  const people = [
+    { id: ME, role: "teacher" },
+    { id: THEM, role: "teacher" },
+    { id: "lead", role: "admin" },
+    { id: "unknown", role: null },
+    { id: "no-role" },
+  ];
+  assert.deepEqual(
+    pairableColleagues(people, ME).map((p) => p.id),
+    [THEM]
+  );
+  assert.deepEqual(pairableColleagues(null, ME), []);
+});
+
+test("only a teacher may ask to be paired", () => {
+  assert.equal(canRequestPairing("teacher"), true);
+  assert.equal(canRequestPairing("admin"), false);
+  assert.equal(canRequestPairing(null), false);
+  assert.equal(canRequestPairing(undefined), false);
 });

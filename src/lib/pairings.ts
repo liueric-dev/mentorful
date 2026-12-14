@@ -6,7 +6,7 @@
  * (`status = 'active'`; if several, the newest by `starts_at`). With none, the
  * form says so and offers nothing.
  *
- * The database is the check (016/019/031's "teacher requests own pairing" and
+ * The database is the check (016/019/031/040's "teacher requests own pairing" and
  * "admin updates pairings"); these helpers only give readable messages first.
  *
  * Pure data and helpers only: no imports, so `npm test` can load it directly.
@@ -134,4 +134,21 @@ export function requestStatusLabel(status: string | null | undefined): string {
 export function isRlsRefusal(error: { code?: string | null; message?: string | null } | null | undefined): boolean {
   if (!error) return false;
   return error.code === "42501" || /row-level security/i.test(error.message ?? "");
+}
+
+/**
+ * Who a teacher may ask to pair with (requirements C11, D8; task 37): the
+ * school's teachers, never yourself. School leads (role "admin") run the
+ * program and are never paired; script 040's pairing policies enforce it.
+ */
+export function pairableColleagues<T extends { id: string; role?: string | null }>(
+  people: readonly T[] | null | undefined,
+  meId: string
+): T[] {
+  return (people ?? []).filter((p) => p.id !== meId && p.role === "teacher");
+}
+
+/** True when the viewer is a teacher, so may ask to be paired (leads aren't). */
+export function canRequestPairing(role: string | null | undefined): boolean {
+  return role === "teacher";
 }
