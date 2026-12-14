@@ -161,6 +161,10 @@ scripts applied). Add to it when something happens outside the code. Project ref
   the demo teacher, a test cycle, the wave 4) were undone by `reset_demo()` (the last returned `surveys_deleted` 1),
   and the state is 1 / 34 / 33 / 53, 2496 synthetic answers (1300 + 1196), 0 real, 0 invitations.
 
+- **Redirect URLs widened (O10)** 2026-12-14 by the developer: `http://localhost:3000/**` added to Supabase's redirect
+  URLs, so a local magic link keeps `?next=`. Not yet tested from a local sign-in. Lane ports (3001-3005) are still
+  not on the list.
+
 **Open:** "Build first" is done (M4 and O6 by the nightly reset); the pre-pilot gate above. **Setup finished 2026-12-13**.
 `SUPABASE_DB_PASSWORD` is in `.env.local` again (put back by the developer for the Wave 1 scripts, 2026-12-13).
 
