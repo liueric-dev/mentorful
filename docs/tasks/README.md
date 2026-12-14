@@ -50,6 +50,8 @@ undo a visitor's roster rows or role changes.
 Vercel). Add `023 DEMO_SURVEYS`, `026`, `030`, `033`, `034`, `035` to `APPLIED` in `local-db.sh` in the order they were
 applied on live, and their verify scripts to `VERIFY`.
 
+**Done** (2026-12-13). Live order was `030`, `023` + `demo:setup`, `033`, `034`, `035`, `026`.
+
 ## How a wave runs
 
 One coordinator session runs a wave; the user does not manage a terminal per lane.

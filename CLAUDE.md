@@ -96,6 +96,21 @@ scripts applied). Add to it when something happens outside the code. Project ref
   login, with no manual SQL. Then the row was deleted and the login removed through the admin API: back to 53 profiles,
   4 linked, and no auth user with that address.
 
+- **Wave 2 scripts applied** 2026-12-13 with `psql` (direct connection, password from `.env.local`), in this order:
+  `030`; `023`, then `npm run demo:setup` straight away (wave 1 closed, `closes_at` 2026-07-20 16:40 UTC; wave 2 added on
+  `d3300000-…-0301`, open); `033`; `034`; `reset_demo()`; `035` (the demo cycle Fall 2025 is now `active`, and the
+  snapshot was retaken with a 53-row roster); `026` (its preflight found all 1300 stored answers already under their
+  survey's school). After each one, the verify scripts for everything applied so far (finally `015`-`035` and `privacy_verify`) passed against live, rolled
+  back, and the state was 1 / 34 / 33 / 53, 0 real answers. `033_verify`'s unconfirmed-login case ran on live (postgres
+  can update `auth.users`). Browser checks of tasks 11-18 ran from a local dev server against live, as the
+  demo accounts: a cycle, pairing requests, drafts, a roster row and role changes, strength tags, one draft by Grace
+  inserted with the service key for the partner-side view, and 26 signed-out wave 2 answers. A "bad night" (an added
+  roster row, the demo teacher promoted, a pending request, a tagged log) was undone by `reset_demo()`
+  (`profiles_deleted` 1). Every check ended with `reset_demo()` and the state back to 1 / 34 / 33 / 53, 0 real answers.
+  `/api/cron/reset-demo` itself was not called (`CRON_SECRET` is only in Vercel); `reset_demo()` was called with the
+  service key. `NEXT_PUBLIC_CULTURE_SCAN_SURVEY_ID` and `NEXT_PUBLIC_CULTURE_SCAN_SCHOOL_ID` were removed from
+  `.env.local`; nothing reads them. **To do (developer):** remove both from Vercel.
+
 **Open:** "Build first" is done (M4 and O6 by the nightly reset); the pre-pilot gate above. **Setup finished 2026-12-13**.
 `SUPABASE_DB_PASSWORD` is in `.env.local` again (put back by the developer for the Wave 1 scripts, 2026-12-13).
 
@@ -232,7 +247,7 @@ select conname, pg_get_constraintdef(oid)
   overwriting whatever the client sent. It runs before the insert rules and `NOT NULL`, so a client may leave the
   column out. Refuses to run if any stored answer already breaks the rule (it never rewrites answers). Asserts its end
   state; safe to re-run. `025_verify.sql` tests it as anon, a teacher and the service key (rolled back).
-- `026_response_school_from_survey.sql` — **WRITTEN, NOT YET APPLIED** (requirement S6; task 15). A `BEFORE INSERT`
+- `026_response_school_from_survey.sql` — **applied 2026-12-13 to this copy's project** (requirement S6; task 15). A `BEFORE INSERT`
   trigger on `survey_responses` (`survey_responses_school`, function `response_school_from_survey()`, `SECURITY
   DEFINER`, nobody may call it directly) sets `school_id` from the row's survey, overwriting whatever the client sent,
   so a client may leave it out (the survey page now does). A survey with no school is refused (`23514`); an unknown
@@ -262,7 +277,7 @@ select conname, pg_get_constraintdef(oid)
   touched. Serialised per email by an advisory lock. No table, policy or table grant changes; `015`'s lock on
   `auth_user_id` still holds outside the function. Asserts its end state; safe to re-run. `032_verify.sql` (rolled back).
   **Redefined by `033`** (A9: a confirmed email is required); do not re-run `032` after `033`.
-- `023_report_release_floor.sql` — **WRITTEN, NOT YET APPLIED** (requirements P11, P2, P1, P5; task 11). Redefines
+- `023_report_release_floor.sql` — **applied 2026-12-13 to this copy's project** (requirements P11, P2, P1, P5; task 11). Redefines
   `survey_is_open()` as "exists and not closed", closed = `status = 'closed'` or `closes_at <= now()` (before, only
   `closes_at` counted; a draft is open), keeping `anon`'s EXECUTE. Redefines `culture_scan_aggregate()` with the same
   gate and arithmetic plus `status`, `headcount` (every profile in the school) and `floor` (max(30, ceil(0.6 ×
@@ -272,7 +287,7 @@ select conname, pg_get_constraintdef(oid)
   demo:setup` straight after it on live** (closes the demo's wave 1, adds the open wave 2); locally,
   `scripts/local-db.sh demo-surveys <port>`. `023_verify.sql` needs those surveys (rolled back); `022_verify`'s
   reference numbers also need wave 1 closed from then on.
-- `030_draft_tag_editable.sql` — **WRITTEN, NOT YET APPLIED** (requirements V4, V14; task 17). Adds `strategic_tag` to
+- `030_draft_tag_editable.sql` — **applied 2026-12-13 to this copy's project** (requirements V4, V14; task 17). Adds `strategic_tag` to
   `017`'s UPDATE column grant on `conversation_logs`, so the author can fix a draft saved without a tag (the app's Edit,
   `updateDraft`). `017`'s policy still limits updates to the author's own drafts. Asserts the column list is exactly
   `017`'s eight plus `strategic_tag`. **Do not re-run `017` after `030`**: it revokes UPDATE and re-grants its own eight
@@ -281,7 +296,7 @@ select conname, pg_get_constraintdef(oid)
   conversation logs, P3, P7, P9), rolled back, with a map of where each of P1 to P9 is tested. `npm run test:db -- <port>`
   (`scripts/local-db.sh test`) builds a throwaway database, runs every `VERIFY` script and this one, then removes it;
   non-zero exit naming what failed, logs kept. Must pass before a task is finished (`docs/tasks/README.md` rule 10).
-- `033_roster_functions.sql` — **WRITTEN, NOT YET APPLIED** (requirements A4, A10, A9; task 14). Three `SECURITY
+- `033_roster_functions.sql` — **applied 2026-12-13 to this copy's project** (requirements A4, A10, A9; task 14). Three `SECURITY
   DEFINER` functions, `authenticated` only, each `42501` unless `is_school_admin()`: `add_to_roster(email, first, last,
   department, role)` inserts a roster row in `my_school_id()` (new id, `lower(trim(email))`, `auth_user_id` null,
   `is_demo` false, role `teacher`/`admin`; `22023` for an empty email or name or another role, `23505` for an email
@@ -291,7 +306,7 @@ select conname, pg_get_constraintdef(oid)
   unless `auth.users.email_confirmed_at` is set (A9). No table, policy or table grant changes. The nightly reset does
   not undo roster rows or role changes until `035` (task 19). `033_verify.sql` (rolled back; its unconfirmed-login
   case prints SKIP where postgres can't update `auth.users`).
-- `034_log_strength_tags.sql` — **WRITTEN, NOT YET APPLIED** (requirement V3; task 18). Adds
+- `034_log_strength_tags.sql` — **applied 2026-12-13 to this copy's project** (requirement V3; task 18). Adds
   `conversation_logs.strength_tags jsonb` with a CHECK (`conversation_logs_strength_tags_check`: null, or a JSON array
   of 1-12 strings, each 1-40 characters; the app's `MAX_STRENGTH_TAGS`/`MAX_STRENGTH_TAG_LENGTH` in
   `src/lib/log-content.ts` match), and `grant update (strength_tags)` to `authenticated`. Asserts the column, the CHECK,
@@ -299,7 +314,7 @@ select conname, pg_get_constraintdef(oid)
   re-running `030` fails its exact-list check (changes nothing). **Does not touch `reset_demo()`**: `021_verify` fails
   until task 19's `035` retakes the snapshot (the reset itself still runs; restored logs have null tags). The dashboard
   selects the column, so `034` must be on live before the code, or the journal comes back empty.
-- `035_demo_reset_wave2.sql` — **WRITTEN, NOT YET APPLIED** (requirement M4, README rule 9; task 19). The nightly reset
+- `035_demo_reset_wave2.sql` — **applied 2026-12-13 to this copy's project** (requirement M4, README rule 9; task 19). The nightly reset
   covers Wave 2's writes. Preflight: `021`'s seed-state checks plus 53 profiles in the demo school, the two seed admins
   (Morgan Reyes, Imani Ellis), no `strength_tags`, and every row equal to the current snapshot (cycle status and
   `strength_tags` aside). Sets the demo cycle (Fall 2025) to `active` (task 16's requests land in it), re-takes
@@ -632,13 +647,11 @@ If a single "domain" or "dimension" field is ever asked to hold both, that is th
 `.env.local` (gitignored) holds:
 - `NEXT_PUBLIC_SUPABASE_URL`
 - `NEXT_PUBLIC_SUPABASE_ANON_KEY`
-- `NEXT_PUBLIC_CULTURE_SCAN_SURVEY_ID` — target `surveys.id` for Culture Scan submissions
-- `NEXT_PUBLIC_CULTURE_SCAN_SCHOOL_ID` — target `schools.id` for Culture Scan submissions
 - `SUPABASE_SERVICE_ROLE_KEY` — **server-only**, bypasses RLS entirely
 
 `SUPABASE_SERVICE_ROLE_KEY` must never be given a `NEXT_PUBLIC_` prefix and must never be imported into client code — it can read every row of `survey_responses` and would break the anonymity guarantee the whole instrument rests on. It's used by `scripts/seed-synthetic-culture-scan.ts`, demo sign-in (`src/app/demo/actions.ts`) and the nightly reset (`/api/cron/reset-demo`). The report does not use it (task 04, script `022`).
 
-The two `CULTURE_SCAN_*` vars are a stopgap until the app can resolve survey/school from routing or user membership. They're `NEXT_PUBLIC_` because the browser client reads them at submit time. The report no longer reads them (task 12, S12): it picks the signed-in lead's own school's latest closed survey. Only the survey page still does, until task 15.
+The survey and its school come from the link (`/survey/<id>`, task 15, S6) and the report picks the lead's own school's survey (task 12, S12); the old `NEXT_PUBLIC_CULTURE_SCAN_*` variables are gone.
 
 ## Conventions
 

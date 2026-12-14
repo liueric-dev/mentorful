@@ -27,9 +27,9 @@ set -euo pipefail
 
 # Scripts applied to the live project, in order. When the coordinator applies a new one to live, add it here in
 # the same commit as the CLAUDE.md setup record, so local databases keep matching live.
-APPLIED=(014 015 016 017 018 019 020 DEMO 021 025 031 022 032)
+APPLIED=(014 015 016 017 018 019 020 DEMO 021 025 031 022 032 030 023 DEMO_SURVEYS 033 034 035 026)
 # Verify scripts run as the smoke test after "up" (each is rolled back).
-VERIFY=(015 016 017 018 019 021 025 031 022 032)
+VERIFY=(015 016 017 018 019 021 025 031 022 032 030 023 033 034 035 026)
 
 REPO="$(cd "$(dirname "$0")/.." && pwd)"
 cmd="${1:-}"
