@@ -150,27 +150,24 @@ itself; after it, re-running `035` fails its preflight.
 | Task | Requirement | Lane | Session | Script | Depends on |
 |---|---|---|---|---|---|
 | [41](41-themes.md) | Themes on the teacher dashboard: preset strength tags and domains, under 5 hidden (T2) | D | 1 | `042` | `041` on live |
-| [42](42-pd-hours-data.md) | PD hours: tables, the teacher's functions, the demo sponsor and sample claims, the reset (H1-H5, H7) | B | 2 | `043` | `041` on live |
-| [43](43-pd-hours-teacher.md) | PD hours: the teacher's page, `/pd` (H2-H4, H6) | B | 2 | none | 42 (same session) |
-| [44](44-pd-hours-sponsor.md) | PD hours: the sponsor's review, certificate and CSV export (H5-H8) | C | 3 | `044` | 42 merged |
+| [42](42-activity-times.md) | Record the time of each visit and debrief; the lead's totals function; demo times and the reset (H1, H3, H5) | B | 2 | `043` | `041` on live |
+| [43](43-learning-record.md) | The teacher's professional learning record, the lead's card, "Ready for PD credit" (H2-H4) | B | 2 | none | 42 (same session) |
 
 Each session runs its tasks in the order listed. **Decided 2026-12-14 for this wave:** themes use fixed labels only
-(preset strength tags, domains), never free text. PD hours are a separate workflow from the visit records: a teacher
-chooses to claim a visit they've done (times, a "what I'll try" note for the sponsor, an anonymous evaluation), the
-partner confirms (shown, not required), and a coordinator at the sponsor approves or returns; approval freezes a
-certificate. The sponsor is data (district, regional agency or company); in the demo it is a fictional district,
-`DEMO-0000`, the demo lead acts as its coordinator, and certificates say "Sample: not valid for license renewal". The
-demo runs the whole loop (M7's exception), undone by the nightly reset. Research: `docs/research/`.
+(preset strength tags, domains), never free text. For PD credit, Mentorful builds the pipeline and assumes no sponsor:
+it records the date and times of each visit and debrief (separate from the record's text), shows each teacher their
+own record and the lead totals only, and says in the demo that the records are ready for a district or sponsor to
+credit. No sponsor, approval, partner confirmation, evaluation or certificate. Research: `docs/research/`.
 
 **Applying on live:** `042` and `043` each right after a `reset_demo()` (both check the demo's seed state; `042` tags
-the sample records in the snapshot too, `043` snapshots the PD rows and redefines the reset); then `044`.
+the sample records in the snapshot too, `043` adds sample times to it and redefines the reset).
 
-**Rule 9 in Wave 6:** task 42 redefines `reset_demo()` (asserted to be `038`'s plus the PD rows). After `043`, the PD
-snapshot can be retaken only by a new script.
+**Rule 9 in Wave 6:** task 42 redefines `reset_demo()` (asserted to be `038`'s plus restoring the times).
 
-**Shared files in Wave 6:** `src/app/dashboard/page.tsx` (Lane D) gets a card from 41 and a link from 43;
-`src/app/admin/page.tsx` (Lane C) a link from 44; `scripts/local-db.sh` from 41, 42 and 44; `privacy_verify.sql` from
-42 if needed; `globals.css` from 41, 43 and 44 (own blocks).
+**Shared files in Wave 6:** `src/app/dashboard/page.tsx` (Lane D) gets a card from 41 and a card from 43;
+`src/app/admin/page.tsx` (Lane C) a card from 43; `LogFields.tsx` and `src/app/dashboard/actions.ts` from 42;
+`scripts/local-db.sh` from 41 and 42; `privacy_verify.sql` from 42 if needed; `globals.css` from 41 and 43 (own
+blocks).
 
 ## How a wave runs
 
@@ -203,8 +200,8 @@ change what the next one needs.
 | When a real school signs on | O8: the second Supabase project and deployment, a setting that turns demo features off, a structure-only seed, and a check that both databases are on the same migrations | a real school |
 
 **Script numbers after Wave 5:** Wave 3 uses `027` (B), `028`-`029` (C) and `036` (C); Wave 4 uses `037` (C), `038`
-(B) and `039` (D); Wave 5 uses `040` (C) and `041` (B); Wave 6 uses `042` (D), `043` (B) and `044` (C). Still
-reserved and unused: `024` A. New ones start at `045`.
+(B) and `039` (D); Wave 5 uses `040` (C) and `041` (B); Wave 6 uses `042` (D) and `043` (B). Still reserved and
+unused: `024` A. New ones start at `044`.
 
 ## Rules for every lane
 
@@ -225,7 +222,7 @@ reserved and unused: `024` A. New ones start at `045`.
 3. **Script numbers are reserved.** Wave 1: A=`022`-`024`, B=`025`-`027`, C=`028`-`029`, D=`030`, E=`031`-`032`. Wave 2
    uses `023` (A), `026` (B), `030` (D), `033` (E), `034` (D), `035` (F). Wave 3 uses `027` (B), `028`-`029` and
    `036` (C). Wave 4 uses `037` (C), `038` (B), `039` (D). Wave 5 uses `040` (C), `041` (B). Wave 6 uses `042` (D),
-   `043` (B), `044` (C). Use only your task's number.
+   `043` (B). Use only your task's number.
 4. **Never touch the live database.** Test a script on a throwaway local Postgres:
    `scripts/local-db.sh up <your port>` builds one that matches live (Supabase stand-ins, the seed, every applied script,
    the demo rows) and runs the existing verify scripts. Then apply your script and its `_verify.sql` with

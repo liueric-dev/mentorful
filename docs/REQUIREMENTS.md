@@ -95,7 +95,7 @@ in a running app.
 | T3 | Never shows the faculty map or another teacher's progress. | Spec | Built |
 | T4 | Co-mentors and the conversation journal. | Spec | Built |
 | T5 | Colleagues see only another teacher's name, department, strengths, teaching style and archetype (each shown only when filled in), never email or personal answers. | Client, Review | Built (script `031`, applied 2026-12-13: colleagues read the `faculty_directory` view; `profiles` shows only your own row). Decided Dec 2026: teaching style and archetype are included, since the co-mentor cards and the faculty map show them; letting teachers choose which fields colleagues see is T6 (later) |
-| T6 | Later teacher features: a Partnership Pulse Check; file and resource sharing between co-mentors; teachers choosing which profile fields colleagues see; a private record of learning hours (record only, never promising any credit); games and video calls. | Client | Dropped (decided 2026-12-14 by the developer), except the record of learning hours, which became PD hours: section 10 (H1-H8), Wave 6 |
+| T6 | Later teacher features: a Partnership Pulse Check; file and resource sharing between co-mentors; teachers choosing which profile fields colleagues see; a private record of learning hours (record only, never promising any credit); games and video calls. | Client | Dropped (decided 2026-12-14 by the developer), except the record of learning hours, which became the professional learning record: section 10 (H1-H6), Wave 6 |
 
 ## 5. Admin dashboard
 
@@ -177,23 +177,22 @@ in a running app.
 | O10 | Local magic links keep `?next=`. Supabase's redirect allow-list accepts `http://localhost:3000/auth/callback` only without a query, and no lane port (3001-3004); add `http://localhost:3000/**` (dashboard setting). The live site is unaffected. Found in Wave 1 (Dec 2026). | Review | Done 2026-12-14: the developer added `http://localhost:3000/**` to Supabase's redirect URLs (dashboard setting; no code) |
 | O11 | Builds never depend on Google Fonts' answer. `next/font/google` under Turbopack fails ("queries have exactly one entry") whenever Google returns `/l/font?kit=…&skey=…` URLs instead of `/s/…woff2`; it did about 1 time in 3 on 2026-12-13 and failed a Vercel deploy. Self-host Lora, Public Sans and JetBrains Mono with `next/font/local`. Found in Wave 1 (Dec 2026). | Review | Built (Wave 3, task 27): the latin, normal-style variable files from `@fontsource-variable` are in `src/app/fonts/` with their OFL licences, loaded by `next/font/local` with each weight range pinned to what Google loaded, so pages render pixel-identical; nothing imports `next/font/google` |
 
-## 10. PD hours (decided 2026-12-14)
+## 10. Professional learning record, ready for PD credit (decided 2026-12-14)
 
-A teacher can claim PD hours for a visit and debrief they have done; an approved sponsor (a district, a regional agency
-or Mentorful) approves or returns the claim, and an approval issues a certificate. The app records and drafts; a person
-at the sponsor approves. This reverses the client's "record only, never promising any credit" (T6) and the spec's
-"generating certificates" being out of scope, for the demo. Research: `docs/research/` (three reports).
+Mentorful builds the pipeline for PD credit and assumes no sponsor. It records when each visit and debrief happened,
+shows each teacher their own record and the lead totals only, and says in the demo that the records are ready for a
+district or state-approved sponsor to credit. A sponsor approves credit and issues certificates, so that is not built.
+This stays within the client's "record only, never promising any credit" (T6). Research: `docs/research/` (three
+reports).
 
 | ID | Requirement | Source | Status |
 |---|---|---|---|
-| H1 | The sponsor is data: kind (district, regional agency, company), state, sponsor number, authorized official, hour rule, the schools it credits and its coordinators. Nothing assumes who it is. | Developer (Dec 2026) | Not built. Wave 6, task 42 |
-| H2 | PD hours are a separate workflow from the visit records. A claim points at a pairing whose record is submitted; it never reads or copies debrief text, and nobody but the pair reads the debrief. | Developer (Dec 2026) | Not built. Wave 6, tasks 42-43 |
-| H3 | A teacher chooses to claim a visit: the observation and debrief times, a "what I'll try" note for the sponsor, and a short evaluation. Hours come from the times under the sponsor's rule (the host's observation counts only if the activity says so; rounding down; capped). | Developer (Dec 2026) | Not built. Wave 6, tasks 42-43 |
-| H4 | The partner can confirm the times. Shown to the coordinator, not required. | Developer (Dec 2026) | Not built. Wave 6, tasks 42-43 |
-| H5 | The evaluation is anonymous: answers are stored with the activity, never the claim or teacher; the coordinator sees totals, hidden under 5. | Developer (Dec 2026) | Not built. Wave 6, tasks 42 and 44 |
-| H6 | The teacher sees their claims, statuses, return reasons, approved total and certificates, on `/pd`. | Developer (Dec 2026) | Not built. Wave 6, task 43 |
-| H7 | Only a coordinator of the sponsor sees claims, by name, and only the teachers who claimed. Not the school lead as such (D4 unchanged); in the demo the lead acts as coordinator, labelled. | Developer (Dec 2026) | Not built. Wave 6, tasks 42 and 44 |
-| H8 | A coordinator approves or returns each claim with a reason; approval freezes a printable certificate with the sponsor's name and number (the demo's says "Sample: not valid for license renewal"); approved claims export as CSV. | Developer (Dec 2026) | Not built. Wave 6, task 44 |
+| H1 | Each visit and debrief has a date, start and end time, kept apart from the record's text, written by the record's author while it is a draft and read by the pair. Optional. | Developer (Dec 2026) | Not built. Wave 6, task 42 (script `043`) |
+| H2 | A teacher sees their own professional learning record: each visit hosted or made, with minutes, totals per cycle and school year, and downloads it (CSV and a printable view). A record, not a certificate. | Developer (Dec 2026) | Not built. Wave 6, task 43 |
+| H3 | The lead sees totals only: records, teacher-hours and teachers taking part per cycle, under 5 hidden (P1). No per-teacher list (D4). | Developer (Dec 2026) | Not built. Wave 6, tasks 42-43 |
+| H4 | The demo says the records are ready for PD credit (what Mentorful records, what a sponsor would add) without promising credit. | Developer (Dec 2026) | Not built. Wave 6, task 43 |
+| H5 | Minutes per person: the visitor gets the visit and the debrief, the host the debrief only (the lesson is their normal teaching). No rounding: a sponsor applies its own. | Developer (Dec 2026) | Not built. Wave 6, task 42 |
+| H6 | For real credit, later and with a sponsor: partner confirmation, a participant evaluation (required by Pennsylvania and Illinois, not by New York, 8 NYCRR §80-6.10), the sponsor's approval, certificates and exports. | Developer (Dec 2026) | Not planned (decided 2026-12-14: the sponsor's side, left to the clients) |
 
 ## Out of scope for Phase 1 (from the spec)
 
