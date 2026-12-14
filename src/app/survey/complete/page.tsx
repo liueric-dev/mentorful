@@ -44,29 +44,13 @@ const DIMENSIONS = [
   },
 ] as const;
 
-/**
- * TODO — PLACEHOLDER, NOT REAL DATA. Faculty participation is hardcoded.
- *
- * These numbers are invented and identical for every teacher who finishes.
- * Two things are missing before they can be real:
- *
- *   1. Faculty headcount is not modelled anywhere (no `schools.faculty_count`
- *      or equivalent), so the denominator does not exist. This is the same gap
- *      that blocks the real participation floor — see MIN_RESPONDENTS in
- *      src/lib/report/data.ts.
- *   2. The numerator cannot be read from the browser. `survey_responses` has no
- *      SELECT policy, so only the service-role key can count distinct
- *      respondents; a real count needs a server route returning an aggregate,
- *      never rows.
- *
- * Deliberately not plumbed around tonight. Until both exist, this block is
- * decoration — do not cite it, and do not let it ship to a real school.
+/*
+ * No faculty progress here (requirement S8). An earlier version showed "32 of 50
+ * teachers have finished. The scan closes Friday", hardcoded for everyone. With
+ * anonymous answers there is no honest count to show, so it was removed rather
+ * than estimated.
  */
-const FACULTY_PROGRESS = { finished: 32, total: 50, closes: "Friday" };
-
 export default function SurveyCompletePage() {
-  const pct = Math.round((FACULTY_PROGRESS.finished / FACULTY_PROGRESS.total) * 100);
-
   return (
     <>
       <SiteHeader
@@ -99,25 +83,6 @@ export default function SurveyCompletePage() {
               <span>{d.gloss}</span>
             </div>
           ))}
-        </div>
-
-        <div className="partic">
-          <div className="mono" style={{ color: "var(--muted)" }}>
-            Faculty progress
-          </div>
-          <div className="barwrap">
-            <i style={{ width: `${pct}%` }} />
-          </div>
-          <div className="count">
-            <strong>
-              {FACULTY_PROGRESS.finished} of {FACULTY_PROGRESS.total}
-            </strong>{" "}
-            teachers have finished. The scan closes {FACULTY_PROGRESS.closes}.
-          </div>
-          <p className="caveat">
-            We can tell that you finished. We cannot tell what you said. Those are stored separately,
-            on purpose.
-          </p>
         </div>
 
         <h2 style={{ marginTop: 42 }}>What happens next</h2>

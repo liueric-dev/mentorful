@@ -4,8 +4,8 @@
  * Read the two-axes rule in CLAUDE.md before touching this file. This is NOT
  * the Culture Scan's four social-capital dimensions (`culture_dimension`:
  * structural / relational / cognitive / efficacy). The two are separate
- * measurement axes that happen to both have four values, and they must never
- * be merged into one field or one lookup.
+ * measurement axes with similar-sounding values (four dimensions, five
+ * domains), and they must never be merged into one field or one lookup.
  *
  * Domain strength is SET MEMBERSHIP, deliberately. A teacher's strengths are
  * stored as `profiles.strength_tags` — free-text tags — and resolved to
@@ -20,11 +20,20 @@ export const CONCERN_DOMAINS = [
   "PLANNING",
   "COMMUNICATION",
   "ASSESSMENT",
+  "CELEBRATIONS",
 ] as const;
 
 export type ConcernDomain = (typeof CONCERN_DOMAINS)[number];
 
-/** Display copy. CELEBRATIONS exists in the DB enum but has no data yet. */
+/**
+ * The domains a strength tag can map to. CELEBRATIONS (the "+1") is a domain a
+ * pair can work in and a log can be filed under, but no strength tag maps to
+ * it, so strength charts leave it out rather than show an empty bar that reads
+ * as "nobody is good at this".
+ */
+export const STRENGTH_DOMAINS = ["CLASSROOM", "PLANNING", "COMMUNICATION", "ASSESSMENT"] as const satisfies readonly ConcernDomain[];
+
+/** Display copy. CELEBRATIONS has no seed data yet. */
 export const DOMAIN_LABEL: Record<string, string> = {
   CLASSROOM: "Classroom Culture",
   PLANNING: "Lesson Planning",
@@ -34,11 +43,11 @@ export const DOMAIN_LABEL: Record<string, string> = {
 };
 
 /**
- * The canonical 16-tag → 4-domain lookup. Mirrored in
+ * The canonical 16-tag → 4-domain lookup (the four STRENGTH_DOMAINS). Mirrored in
  * scripts/013_demo_enrichment.sql, which derives `teaching_style` from the
  * same mapping — keep the two in step.
  */
-export const TAG_TO_DOMAIN: Record<string, ConcernDomain> = {
+export const TAG_TO_DOMAIN: Record<string, (typeof STRENGTH_DOMAINS)[number]> = {
   "Classroom Presence": "CLASSROOM",
   "Discussion Craft": "CLASSROOM",
   "Clear Explanations": "CLASSROOM",

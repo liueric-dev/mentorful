@@ -50,7 +50,7 @@ in a running app.
 | C1 | The admin creates a cycle: name, start and end dates, strategic priority, status (upcoming, active, closed). Quarterly by default, or semester. | Spec | Not built: the `cycles` table exists, with no screen |
 | C2 | The admin dashboard has a cycle filter, and its numbers change with it. | Spec | Partly: the dashboard reads one cycle; there is no picker |
 | C3 | A teacher proposes a pairing (host, visitor, domain, strategic tag). It stays pending until the admin approves it, then both teachers see it. | Spec | Partly: the database lets a teacher insert a pending request for themselves (C8) and an admin approve it; there is no screen for either |
-| C4 | No duplicate pairing of the same two people in one cycle. | Spec | Built: unique on (cycle, host, visitor), defined twice under two names (drop one) |
+| C4 | No duplicate pairing of the same two people in one cycle. | Spec | Built: unique on (cycle, host, visitor). Script 020 drops the second, identical copy (`pairings_cycle_id_teacher_a_teacher_b_key`); not yet applied to this copy's project |
 | C5 | Each teacher, each cycle: hosts once, visits once, completes one debrief. Track hosted, visited and debrief complete. | Spec | Not built |
 | C6 | Pairing suggestions: random, across departments, avoiding earlier partners, with a private "don't pair me with" list only the admin sees; exclusions enforced in the database. The admin keeps the final say. | Client | Later (the spec lists algorithmic pairing as out of scope for Phase 1) |
 | C7 | Groups of three instead of pairs. | Client | Later (changes the data model) |
@@ -66,7 +66,7 @@ in a running app.
 | V3 | Optional strength tags: a short preset list plus your own. | Spec | Not built |
 | V4 | A record is a draft (editable) until submitted, then read-only. Only its author edits the draft (decided Dec 2026); both people read it. | Spec | Built (`createLog`, `submitLog`; author-only since script 017). There is no screen for editing a draft's text yet |
 | V5 | A teacher sees only the records they are part of. The admin sees counts, never the text (see P3). | Spec, Client | Built (script 011; count from script 014) |
-| V6 | Five domains: Classroom, Planning, Communication, Assessment, Celebrations. | Review | Partly: the database enum has five; `src/lib/domains.ts` lists four (no Celebrations) |
+| V6 | Five domains: Classroom, Planning, Communication, Assessment, Celebrations. | Review | Built: `src/lib/domains.ts` lists all five, so the log form and the admin's domain chart and "domains logged" count include Celebrations. No strength tag maps to it, so strength charts show the other four (`STRENGTH_DOMAINS`) |
 | V7 | **A record can only be written by someone in it, and starts as a draft.** Before script 016, the old policy "teachers can insert logs" checked only the school, so any teacher could insert a log for any pair, in anyone's name, already submitted (which also inflated the admin's count). | Review | Built (script 016; `scripts/016_verify.sql` tests it, including the app's draft-then-submit path) |
 | V8 | **A record's people match its pairing.** The insert policy "pair writes own logs" checks that you are the host or visitor and the writer, but not that `pairing_id` is a real pairing of those two people, in your school and cycle. So a teacher can save a draft with any colleague as the other person, then submit it: a made-up conversation that colleague can read and the admin's count includes. Found reviewing script 016, then confirmed on a local copy. | Review | Built (script 017: a foreign key ties a log's pairing, people, school and cycle to its pairing, and the insert policy requires the pairing to be approved; `scripts/017_verify.sql` tests it) |
 | V9 | **Editing a draft cannot change who is in it.** The update policy "pair updates own drafts" only requires you to still be host or visitor afterwards, so either person can change the other person, the pairing, the school, the cycle or `logged_by` on a draft, or rewrite text the other person wrote. Decided Dec 2026: only the author edits a draft. Found reviewing script 016, then confirmed on a local copy. | Review | Built (script 017: the update policy is the author's while it is a draft, and a column grant allows only domain, the four text fields, status and submitted_at; `scripts/017_verify.sql` tests it) |
@@ -104,7 +104,7 @@ in a running app.
 | S5 | Export results as CSV. | Spec | Not built |
 | S6 | The survey is resolved from a per-school link, not from an environment variable. | Review | Not built |
 | S7 | Reverse scoring happens in the database. Today the browser computes `scored_value` and the server trusts it. | Review | Not built |
-| S8 | The thank-you page shows no made-up progress. It says "32 of 50 finished, closes Friday" for everyone. | Pilot | Not built (remove it; with anonymous codes there is no honest count to show) |
+| S8 | The thank-you page shows no made-up progress. It used to say "32 of 50 finished, closes Friday" for everyone. | Pilot | Built: removed (with anonymous answers there is no honest count to show) |
 | S9 | A signed-in user's survey answer needs an open survey and an active question, as the anonymous one does. Before script 019, the signed-in rule checked only the values, so answers could be added to a closed survey or to retired questions. Found in the write-rule audit (Dec 2026). | Review | Built (script 019; `scripts/019_verify.sql` tests it) |
 
 ## 7. Privacy (the client's non-negotiables)
@@ -136,7 +136,7 @@ in a running app.
 | ID | Requirement | Source | Status |
 |---|---|---|---|
 | O1 | Runs on a database this project owns, set up from `db/mentorful_seed.sql`. | — | See `docs/SETUP.md` |
-| O2 | A real email sender for sign-in links. Supabase's built-in sender allows about two an hour. | Review | Not built |
+| O2 | A real email sender for sign-in links. Supabase's built-in sender allows about two an hour. | Review | Built: Resend, from `no-reply@mail.etotheric.com`, 100 emails an hour (2026-12-13; `CLAUDE.md` setup record) |
 | O3 | The service-role key is server-only, read in one place, and retired once P6 is done. | Client | Partly: server-only and in one place |
 | O4 | The contact links point at this project, not the client (`hello@mentorful.co` on `/login`, `mentorful.co` on `/`). | Review | Not built |
 | O5 | Lint, tests and build pass; there are automated tests for the privacy rules above (P1 to P9). | Review | Partly: `npm test` runs Node's built-in test runner (one test file so far); the database rules are tested by `scripts/0*_verify.sql`, run by hand. Lint has 14 errors in files that predate this repo's changes (`FacultyMapClient.tsx` and three others) |
