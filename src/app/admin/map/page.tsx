@@ -133,16 +133,24 @@ async function loadFacultyMap(): Promise<MapData | { error: string }> {
 }
 
 export default async function AdminMapPage() {
-  // Also directly routable at /admin/map, so it carries its own gate — not just
-  // the one on /admin that renders it.
-  // TODO: authentication only. Any signed-in user reaches this page; the data
-  // is at least scoped to their own school by RLS.
+  // Directly routable at /admin/map, so it carries its own gate, not just the
+  // one on /admin. Authorization, not only sign-in (requirement A3): a teacher
+  // goes back to /dashboard, which explains why.
   const supabase = await createClient();
   const {
     data: { user },
   } = await supabase.auth.getUser();
   if (!user) {
     redirect("/login");
+  }
+
+  const { data: me } = await supabase
+    .from("profiles")
+    .select("role")
+    .eq("auth_user_id", user.id)
+    .maybeSingle();
+  if (me?.role !== "admin") {
+    redirect("/dashboard?notice=admin-only");
   }
 
   const result = await loadFacultyMap();

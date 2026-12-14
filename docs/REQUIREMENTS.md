@@ -23,9 +23,9 @@ in a running app.
 >
 > 1. ~~**A7**: a signed-in teacher can make themselves an admin.~~ Done (script 015). The same review found V7 and C8 (forged
 >    logs and pre-approved pairings), which a demo session would also expose. Done (script 016).
-> 2. **A3**: the faculty map checks the admin role.
-> 3. **V8 and V9**: a log's people must match its pairing, and editing a draft can't change who is in it. Same reason as A7:
->    the demo login hands every visitor a teacher session.
+> 2. ~~**A3**: the faculty map checks the admin role.~~ Done.
+> 3. ~~**V8 and V9**: a log's people must match its pairing, and editing a draft can't change who is in it.~~ Done (script
+>    017), with A6, P7 (script 018) and an audit of every table's write rules (script 019: C9, S9).
 > 4. **M1 and M3**: one-click demo login as a school lead or a teacher, with a demo banner.
 > 5. **M2 and M4**: demo data stays clean (a nightly reset).
 > 6. **O6**: keep the free Supabase project from pausing.
@@ -36,10 +36,10 @@ in a running app.
 |---|---|---|---|
 | A1 | Sign in with an emailed link (no passwords). | Spec | Built |
 | A2 | Each school is a separate tenant. A user belongs to one school, and nobody can read another school's data. | Spec | Partly: row-level security scopes most tables to `my_school_id()`; the report and the survey are not school-scoped (P6, P11) |
-| A3 | Two roles: school lead (admin) and teacher. Teachers cannot open any admin page; `/admin/map` sends a teacher back to `/dashboard` with a message. | Spec | Partly: `/admin` checks the role. `/admin/map` checks only sign-in and school, so a teacher can open it and see every colleague on the map |
+| A3 | Two roles: school lead (admin) and teacher. Teachers cannot open any admin page; `/admin/map` sends a teacher back to `/dashboard` with a message. | Spec | Built: `/admin` checks the role; `/admin/map` sends anyone who is not an admin to `/dashboard?notice=admin-only`, which says why |
 | A4 | The admin can invite teachers and assign roles. | Spec | Not built: the `invites` table exists, with no screen |
 | A5 | A teacher's first sign-in attaches their account to their roster row, matched on email: once, never guessing if the email is on two schools' rosters. | Review | Not built: today an account is linked by hand in SQL (`docs/SETUP.md`) |
-| A6 | After sign-in, `?next=` may only send someone to a page on this site. | Review | Not built: `auth/callback/route.ts` builds `${origin}${next}`, so a value like `@evil.example` leaves the site |
+| A6 | After sign-in, `?next=` may only send someone to a page on this site. | Review | Built (`src/lib/safe-next.ts`, tested in `safe-next.test.ts`). Before, `auth/callback/route.ts` built `${origin}${next}`, so a value like `@evil.example` left the site; no page passed a `next`, so it was not reachable yet |
 | A7 | **A teacher cannot change their own role or school.** Today the policy "users can update own profile" allows any column, so a teacher can set `role = 'admin'` on their own row and pass every admin check (confirmed on a restored copy). Fix first: limit what a user may update on their own profile. | Review | Built (script 015: a user may update only name, department, years teaching, teaching style, inspiration, tags and onboarding on their own row; `scripts/015_verify.sql` tests it as a teacher) |
 | A8 | **No permission rests on the old `is_admin()` check.** It matched `profiles.id` to the login id, which stopped being true in script 007, so its two policies ("admins can manage pairings", "admins can manage surveys") were dead, and would have come alive for any profile whose id equals its login id. Admin checks use `is_school_admin()`, which keys on `auth_user_id`. | Review | Built (script 016 drops both policies and the function) |
 
@@ -55,6 +55,7 @@ in a running app.
 | C6 | Pairing suggestions: random, across departments, avoiding earlier partners, with a private "don't pair me with" list only the admin sees; exclusions enforced in the database. The admin keeps the final say. | Client | Later (the spec lists algorithmic pairing as out of scope for Phase 1) |
 | C7 | Groups of three instead of pairs. | Client | Later (changes the data model) |
 | C8 | **A teacher's pairing request is only a request.** A teacher may insert a pairing only for themselves (host or visitor, and `requested_by`), with a colleague in their own school, as `pending` with no approval set. Before script 016, the old policy "teachers can request pairings" checked only the school, so a teacher could insert an already-approved pairing between any two colleagues. | Review | Built (script 016; `scripts/016_verify.sql` tests it) |
+| C9 | **A pairing stays inside one school.** Its cycle and both people belong to the school of whoever writes it, for a teacher's request and for the admin's insert and update. Before script 019, the teacher's request did not check the cycle, and the admin's rules checked neither the cycle nor the people. Found in the write-rule audit (Dec 2026). | Review | Built (script 019; `scripts/019_verify.sql` tests it) |
 
 ## 3. The visit and debrief record (conversation log)
 
@@ -63,12 +64,12 @@ in a running app.
 | V1 | Three steps: Vision ("What student learning outcome or instructional focus is driving this lesson?"), strengths that supported it, then data and resources (more often, less often, support needed). | Spec | Built (`LogConversationForm.tsx`) |
 | V2 | Domain and strategic tag are required before submitting. The strategic tag defaults to the cycle's priority and can be edited. | Spec | Partly: domain is required; there is no strategic tag on the form |
 | V3 | Optional strength tags: a short preset list plus your own. | Spec | Not built |
-| V4 | A record is a draft (editable) until submitted, then read-only. | Spec | Built (`createLog`, `submitLog`) |
+| V4 | A record is a draft (editable) until submitted, then read-only. Only its author edits the draft (decided Dec 2026); both people read it. | Spec | Built (`createLog`, `submitLog`; author-only since script 017). There is no screen for editing a draft's text yet |
 | V5 | A teacher sees only the records they are part of. The admin sees counts, never the text (see P3). | Spec, Client | Built (script 011; count from script 014) |
 | V6 | Five domains: Classroom, Planning, Communication, Assessment, Celebrations. | Review | Partly: the database enum has five; `src/lib/domains.ts` lists four (no Celebrations) |
 | V7 | **A record can only be written by someone in it, and starts as a draft.** Before script 016, the old policy "teachers can insert logs" checked only the school, so any teacher could insert a log for any pair, in anyone's name, already submitted (which also inflated the admin's count). | Review | Built (script 016; `scripts/016_verify.sql` tests it, including the app's draft-then-submit path) |
-| V8 | **A record's people match its pairing.** The insert policy "pair writes own logs" checks that you are the host or visitor and the writer, but not that `pairing_id` is a real pairing of those two people, in your school and cycle. So a teacher can save a draft with any colleague as the other person, then submit it: a made-up conversation that colleague can read and the admin's count includes. Found reviewing script 016; read from the policy, not yet tested. | Review | Not built |
-| V9 | **Editing a draft cannot change who is in it.** The update policy "pair updates own drafts" only requires you to still be host or visitor afterwards, so either person can change the other person, the pairing, the school, the cycle or `logged_by` on a draft, or rewrite text the other person wrote. Open question for the fix: may both people edit a draft, or only the one who wrote it (V4 doesn't say)? Found reviewing script 016; read from the policy, not yet tested. | Review | Not built |
+| V8 | **A record's people match its pairing.** The insert policy "pair writes own logs" checks that you are the host or visitor and the writer, but not that `pairing_id` is a real pairing of those two people, in your school and cycle. So a teacher can save a draft with any colleague as the other person, then submit it: a made-up conversation that colleague can read and the admin's count includes. Found reviewing script 016, then confirmed on a local copy. | Review | Built (script 017: a foreign key ties a log's pairing, people, school and cycle to its pairing, and the insert policy requires the pairing to be approved; `scripts/017_verify.sql` tests it) |
+| V9 | **Editing a draft cannot change who is in it.** The update policy "pair updates own drafts" only requires you to still be host or visitor afterwards, so either person can change the other person, the pairing, the school, the cycle or `logged_by` on a draft, or rewrite text the other person wrote. Decided Dec 2026: only the author edits a draft. Found reviewing script 016, then confirmed on a local copy. | Review | Built (script 017: the update policy is the author's while it is a draft, and a column grant allows only domain, the four text fields, status and submitted_at; `scripts/017_verify.sql` tests it) |
 
 ## 4. Teacher dashboard
 
@@ -104,6 +105,7 @@ in a running app.
 | S6 | The survey is resolved from a per-school link, not from an environment variable. | Review | Not built |
 | S7 | Reverse scoring happens in the database. Today the browser computes `scored_value` and the server trusts it. | Review | Not built |
 | S8 | The thank-you page shows no made-up progress. It says "32 of 50 finished, closes Friday" for everyone. | Pilot | Not built (remove it; with anonymous codes there is no honest count to show) |
+| S9 | A signed-in user's survey answer needs an open survey and an active question, as the anonymous one does. Before script 019, the signed-in rule checked only the values, so answers could be added to a closed survey or to retired questions. Found in the write-rule audit (Dec 2026). | Review | Built (script 019; `scripts/019_verify.sql` tests it) |
 
 ## 7. Privacy (the client's non-negotiables)
 
@@ -115,7 +117,7 @@ in a running app.
 | P4 | One-time survey codes: each teacher answers once, and nothing records who used which code. | Client | Not built: the survey is open to anyone with the link (scripts 003 and 004) |
 | P5 | Results are released only after the survey closes. | Client | Not built |
 | P6 | Reports read their numbers through an admin-only database function that returns only totals, not with the master (service-role) key. Then the key is removed from the app and rotated. | Client | Not built: `src/lib/report/data.ts` reads every answer with the service key |
-| P7 | No database function can be called by a visitor who is not signed in, except what the survey needs. | Client | Not built: Nick's helper functions are callable by `anon` |
+| P7 | No database function can be called by a visitor who is not signed in, except what the survey needs. | Client | Built (script 018), widened to tables: a visitor who is not signed in can read survey questions, insert survey answers and call `survey_is_open()`, nothing else, and new objects start closed to them. The same script made the three policies that applied to every role apply to signed-in users only, and took TRUNCATE, REFERENCES and TRIGGER away from signed-in users. `scripts/018_verify.sql` tests it |
 | P8 | `/report` needs a signed-in school lead and shows only their school. | Client, Pilot | Not built: public by design during the pilot |
 | P9 | Demo and real answers are never mixed in one number; synthetic data is off by default. | Client, Pilot | Not built: `INCLUDE_SYNTHETIC = true` |
 | P10 | Language is developmental, never evaluative: no scores of people, rubrics or ratings. Prefer: vision, strengths, alignment, more often, less often, support needed. | Spec | Built (wording); keep checking new screens |
@@ -137,7 +139,7 @@ in a running app.
 | O2 | A real email sender for sign-in links. Supabase's built-in sender allows about two an hour. | Review | Not built |
 | O3 | The service-role key is server-only, read in one place, and retired once P6 is done. | Client | Partly: server-only and in one place |
 | O4 | The contact links point at this project, not the client (`hello@mentorful.co` on `/login`, `mentorful.co` on `/`). | Review | Not built |
-| O5 | Lint, tests and build pass; there are automated tests for the privacy rules above (P1 to P9). | Review | Not built: no test suite yet |
+| O5 | Lint, tests and build pass; there are automated tests for the privacy rules above (P1 to P9). | Review | Partly: `npm test` runs Node's built-in test runner (one test file so far); the database rules are tested by `scripts/0*_verify.sql`, run by hand. Lint has 14 errors in files that predate this repo's changes (`FacultyMapClient.tsx` and three others) |
 | O6 | The free Supabase project pauses after about a week with no activity, and a recruiter may be the first visitor in weeks. A scheduled job (Vercel cron or GitHub Action) touches the database every few days. The same job can run the M4 reset. | Review (this repo) | Not built |
 
 ## Out of scope for Phase 1 (from the spec)
@@ -156,6 +158,6 @@ Where each requirement came from. "Team repository" is the Pursuit capstone repo
 | Pilot | `CLAUDE.md` in this repo (by Nicholas Kurian): "Demo/pilot open access" and "Pre-pilot gate" | S1, S8, P2, P8, P9 |
 | Client | The client's emails of Oct 12 and Oct 29, 2026, **second-hand**: as quoted in the team repository's `docs/PRIVACY_FALLBACK.md` (commit `988314e`, branch `team-integration`), checked against `docs/HANDOFF.md` and `docs/MUST_HAVE_NOV4_DRAFT.md` there. Check against the original emails where possible. | P1–P7, D5, O3, C6, C7, T6 |
 | Review (team) | Code gaps listed in the team repository's `docs/TRACK_0_PLAN.md` (branch `track-1-pptx-export`) and `docs/TRACK_1_PLAN.md` (branch `track-1-plan`), plus `docs/HANDOFF.md`. Each one was checked against this repo's code at `a535ff4` before being listed. | A5, V6, S3, S6, S7, T5, O2 |
-| Review (this repo) | Found reading this repo's code and testing the seed database on a local Postgres (Dec 2026). Not written down anywhere before. | A3 (the `/admin/map` role check), A6, A7, A8, C8, V7, V8, V9, C4, O4, O5; the demo plan in M1, M3, M4 and O6 (decided Dec 2026: the live site is a resume demo, so it needs a one-click way in) |
+| Review (this repo) | Found reading this repo's code and testing the seed database on a local Postgres (Dec 2026). Not written down anywhere before. | A3 (the `/admin/map` role check), A6, A7, A8, C8, C9, V7, V8, V9, S9, C4, O4, O5; the demo plan in M1, M3, M4 and O6 (decided Dec 2026: the live site is a resume demo, so it needs a one-click way in) |
 
 Statuses come from reading the code at `a535ff4` and testing the seed database locally, not from a running app.

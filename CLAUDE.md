@@ -47,8 +47,16 @@ scripts applied). Add to it when something happens outside the code. Project ref
   reports to Cloudflare (monitor only; blocks nothing). Move to `quarantine`/`reject` only after the reports show every
   legitimate sender passing (Porkbun forwarding and Cloudflare Email Routing also use this domain).
 
-**Open:** the security items next in "Build first" (V8, V9);
-the pre-pilot gate above. **Setup finished 2026-12-13**; `SUPABASE_DB_PASSWORD` has been removed from `.env.local`, so
+- **Scripts `017`, `018`, `019` applied** 2026-12-13 (V8, V9, P7 widened to tables, and the write-rule audit: C9, S9). First
+  a read-only comparison showed this project's `public` schema identical to a local copy built from the seed plus `014`-`016`
+  (policies, constraints, table/column/function privileges, function definitions, default privileges, row counts); no trigger
+  on `auth.users` runs `handle_new_user()`. After applying: `015`-`019` verify scripts all pass against this database (rolled
+  back), row counts unchanged, schema cache reloaded. Over the API, `anon` gets 401/42501 on the helper functions, `schools`
+  and `profiles`, and still reads `survey_items`. In the browser: a teacher opening `/admin/map` lands on `/dashboard` with
+  the notice; the admin sees the map (50 nodes, 32 edges) and `/admin` (32 conversations via `conversation_log_count`).
+  The database password was supplied for this in a temporary file outside the repo and deleted afterwards.
+
+**Open:** demo mode next in "Build first" (M1, M3, then M4, O6); the pre-pilot gate above. **Setup finished 2026-12-13**; `SUPABASE_DB_PASSWORD` has been removed from `.env.local`, so
 database work by `psql` needs it supplied again.
 
 Next.js 16 (App Router, Turbopack) + React 19 + TypeScript. The app is the repo root (it was `apps/web` in the original monorepo layout; paths below are relative to the root).
@@ -150,6 +158,9 @@ select conname, pg_get_constraintdef(oid)
 - `011_conversation_logs_pair_private.sql` — **applied 2026-09-08.** Closes an admin read leak on `conversation_logs` and consolidates duplicate read policies on `profiles`/`cycles`/`pairings`. See "The conversation_logs leak" below. Verified: admin-visible logs went **32 → 0**.
 - `015_profiles_self_update_columns.sql` — **applied 2026-12-13 to this copy's project** (requirement A7). Replaces table-wide UPDATE on `profiles` with a column grant: a user may update only name, department, years teaching, teaching style, inspiration, tags, `onboarding_complete` and `updated_at` on their own row. `role`, `school_id`, `email`, `id`, `auth_user_id` and `is_demo` are locked, and so is any column added later until it is granted. Self-asserts its end state. `015_verify.sql` tests it as a teacher, rolled back.
 - `016_drop_loose_write_policies.sql` — **applied 2026-12-13 to this copy's project** (requirements V7, C8, A8). The write-side twin of `011`: drops "teachers can insert logs" (any teacher could insert a submitted log for any pair) and "teachers can request pairings" (any teacher could insert an approved pairing), replacing the latter with "teacher requests own pairing" (pending, self as host or visitor and `requested_by`, both people in your school). Also drops the dead `is_admin()` policies on `pairings`/`surveys` and the function. Asserts the end state. `016_verify.sql` tests it, including the app's draft-then-submit path and admin approval.
+- `017_log_integrity.sql` — **applied 2026-12-13 to this copy's project** (requirements V8, V9). Replaces the single-column `pairing_id` foreign key on `conversation_logs` with one over (pairing, host, visitor, school, cycle), MATCH FULL, so a log's people must be its pairing's; the insert policy also requires an approved pairing. Only the author updates a draft ("author updates own drafts"), and a column grant limits updates to domain, the four text fields, status and submitted_at. Side effect: a pairing's people, school or cycle cannot change once it has logs. `017_verify.sql` tests it.
+- `018_anon_access.sql` — **applied 2026-12-13 to this copy's project** (requirement P7, widened). `anon` keeps only SELECT on `survey_items`, INSERT on `survey_responses` and EXECUTE on `survey_is_open()`; defaults make new functions, tables and sequences closed to it. Policies that applied to every role now apply to `authenticated`; `authenticated` loses TRUNCATE/REFERENCES/TRIGGER. **Reverting 003/004 later means also revoking those two anon grants.** `018_verify.sql` tests it.
+- `019_write_rule_audit.sql` — **applied 2026-12-13 to this copy's project** (requirements C9, S9: the write-rule audit). Signed-in survey answers need an open survey and an active item; pairing writes (teacher request, admin insert and update) need the cycle and both people in the caller's school. **Supersedes 016's pairing policy: do not re-run 016 after 019**, or the teacher-request policy loses its cycle check. `019_verify.sql` tests it.
 - `scripts/migrate-neon-to-supabase.ts` — **run 2026-09-07, deleted 2026-09-12** (Step 5; it imported `pg`). Step 3 data migration. Recoverable from git history at `2810363~1` if ever needed.
 - `scripts/step0_catalog.sql` is not in this repo — it was the read-only reconciliation used to establish what was actually live before 007. **Its lesson stands: this list is documentation, not truth.** 002 sat here marked applied for weeks while the database said otherwise. Verify against `pg_policies` / `pg_constraint` / `pg_trigger` before trusting any entry.
 

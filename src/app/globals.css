@@ -1237,6 +1237,14 @@ h3 {
   margin: 0;
 }
 
+.tch-notice {
+  margin: 18px 0 0;
+  padding: 10px 14px;
+  border-left: 3px solid var(--amber);
+  background: var(--amber-bg);
+  font-size: 14px;
+}
+
 /* -------------------------------------------------------------- journal */
 
 .tch-logs {

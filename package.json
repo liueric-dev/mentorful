@@ -13,7 +13,8 @@
     "synthetic:stats": "npm run synthetic -- --stats-only",
     "items": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/seed-culture-scan-items.ts",
     "items:dry": "npm run items -- --dry-run",
-    "items:verify": "npm run items -- --verify"
+    "items:verify": "npm run items -- --verify",
+    "test": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test 'src/**/*.test.ts'"
   },
   "dependencies": {
     "@supabase/ssr": "^0.12.3",

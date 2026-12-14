@@ -46,7 +46,19 @@ type Profile = {
   school_id: string | null;
 };
 
-export default async function DashboardPage() {
+/** Messages another page can send a reader here with, as ?notice=<key>. */
+const NOTICES: Record<string, string> = {
+  "admin-only": "The faculty map is for school leadership, so you were brought back here.",
+};
+
+export default async function DashboardPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ notice?: string | string[] }>;
+}) {
+  const { notice: noticeKey } = await searchParams;
+  const notice = typeof noticeKey === "string" ? NOTICES[noticeKey] : undefined;
+
   const supabase = await createClient();
   const {
     data: { user },
@@ -126,6 +138,11 @@ export default async function DashboardPage() {
     <>
       <SiteHeader />
       <main className="wrap tch">
+        {notice ? (
+          <p className="tch-notice" role="status">
+            {notice}
+          </p>
+        ) : null}
         <header className="tch-head">
           <p className="mono tch-eyebrow">Your dashboard</p>
           <h1>{fullName(me)}</h1>
