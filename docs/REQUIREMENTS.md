@@ -50,7 +50,7 @@ in a running app.
 | C1 | The admin creates a cycle: name, start and end dates, strategic priority, status (upcoming, active, closed). Quarterly by default, or semester. | Spec | Not built: the `cycles` table exists, with no screen |
 | C2 | The admin dashboard has a cycle filter, and its numbers change with it. | Spec | Partly: the dashboard reads one cycle; there is no picker |
 | C3 | A teacher proposes a pairing (host, visitor, domain, strategic tag). It stays pending until the admin approves it, then both teachers see it. | Spec | Partly: the database lets a teacher insert a pending request for themselves (C8) and an admin approve it; there is no screen for either |
-| C4 | No duplicate pairing of the same two people in one cycle. | Spec | Built: unique on (cycle, host, visitor). Script 020 drops the second, identical copy (`pairings_cycle_id_teacher_a_teacher_b_key`); not yet applied to this copy's project |
+| C4 | No duplicate pairing of the same two people in one cycle. | Spec | Built: unique on (cycle, host, visitor). Script 020 dropped the second, identical copy (`pairings_cycle_id_teacher_a_teacher_b_key`), applied 2026-12-13 |
 | C5 | Each teacher, each cycle: hosts once, visits once, completes one debrief. Track hosted, visited and debrief complete. | Spec | Not built |
 | C6 | Pairing suggestions: random, across departments, avoiding earlier partners, with a private "don't pair me with" list only the admin sees; exclusions enforced in the database. The admin keeps the final say. | Client | Later (the spec lists algorithmic pairing as out of scope for Phase 1) |
 | C7 | Groups of three instead of pairs. | Client | Later (changes the data model) |
