@@ -2152,3 +2152,202 @@ button.demo {
     padding-bottom: 0;
   }
 }
+
+/* ------------------------------------- professional learning record (H2-H4, task 43) */
+/* The teacher's record page and its print view, the dashboard card, /admin's
+   card and the "Ready for PD credit" note with its four-step strip. */
+
+.pl-who {
+  color: var(--muted);
+  margin: 4px 0 0;
+}
+
+.pl-card {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px 18px;
+}
+
+.pl-card h2 {
+  margin: 0;
+  font-size: 18px;
+}
+
+.pl-card a {
+  font-size: 14px;
+  color: var(--teal-dk);
+}
+
+.pl-note {
+  border: 1px solid var(--line);
+  border-left: 3px solid var(--teal-dk);
+  border-radius: 4px;
+  background: var(--paper);
+  padding: 12px 16px;
+  margin: 0 0 18px;
+  font-size: 14.5px;
+}
+
+.pl-note p {
+  margin: 0 0 10px;
+  max-width: 72ch;
+}
+
+.pl-steps {
+  list-style: none;
+  counter-reset: pl-step;
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+}
+
+.pl-steps li {
+  counter-increment: pl-step;
+  position: relative;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  font-size: 13.5px;
+  font-weight: 600;
+}
+
+.pl-steps li::before {
+  content: counter(pl-step) " ";
+  font-family: var(--font-mono), monospace;
+  color: var(--muted);
+}
+
+.pl-steps .pl-step-district {
+  border-style: dashed;
+  font-weight: 500;
+  color: var(--muted);
+}
+
+.pl-steps .pl-step-district .mono {
+  display: block;
+  margin-top: 3px;
+  font-size: 11px;
+}
+
+.pl-years {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.pl-year-head {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  border-bottom: 1px solid var(--line);
+  padding-bottom: 4px;
+}
+
+.pl-cycles {
+  margin: 6px 0 0;
+  padding-left: 18px;
+  font-size: 14px;
+  color: var(--muted);
+}
+
+.pl-table-wrap {
+  overflow-x: auto;
+}
+
+.pl-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+}
+
+.pl-table th,
+.pl-table td {
+  text-align: left;
+  padding: 7px 8px;
+  border-bottom: 1px solid var(--line);
+  vertical-align: top;
+}
+
+.pl-table th {
+  font-weight: 600;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.pl-table .pl-num {
+  text-align: right;
+}
+
+.pl-year {
+  color: var(--muted);
+}
+
+.pl-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 14px;
+}
+
+.pl-print {
+  padding-top: 24px;
+  padding-bottom: 40px;
+}
+
+.pl-meta {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 4px 14px;
+  margin: 0 0 18px;
+}
+
+.pl-meta dt {
+  color: var(--muted);
+}
+
+.pl-meta dd {
+  margin: 0;
+}
+
+.pl-fine {
+  font-size: 13px;
+  color: var(--muted);
+  margin-top: 16px;
+}
+
+.pl-admin .pl-admin-stats {
+  grid-template-columns: repeat(3, 1fr);
+}
+
+.pl-admin .adm-part-stat b.adm-hidden {
+  font-size: 18px;
+  color: var(--muted);
+}
+
+@media (max-width: 720px) {
+  .pl-steps,
+  .pl-admin .pl-admin-stats {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
+@media print {
+  .pl-noprint,
+  .site-header {
+    display: none !important;
+  }
+  .pl-print {
+    padding: 0;
+  }
+  .pl-table th,
+  .pl-table td {
+    padding: 4px 6px;
+  }
+}

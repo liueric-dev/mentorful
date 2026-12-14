@@ -4,6 +4,8 @@ import { createClient } from "@/lib/supabase/server";
 import SiteHeader from "@/components/SiteHeader";
 import FacultyMapClient from "./map/FacultyMapClient";
 import AdminScanCard from "./AdminScanCard";
+import LearningTotalsCard from "./LearningTotalsCard";
+import { parseLearningTotals } from "@/lib/learning-record";
 import { loadReportStats } from "@/lib/report/data";
 import { cycleDateRange, cycleFromParam, cyclesNewestFirst } from "@/lib/cycles";
 import {
@@ -217,6 +219,13 @@ export default async function AdminDashboardPage({
   const completion =
     completionRpc && !completionRpc.error ? parseCompletionTotals(completionRpc.data) : null;
 
+  // H3: records, teacher-hours and teachers taking part in the cycle, from the
+  // recorded visit and debrief times (043). Totals only; under 5 hidden (P1).
+  const learningRpc = cycle
+    ? await supabase.rpc("professional_learning_totals", { p_cycle: cycle.id })
+    : null;
+  const learning = learningRpc && !learningRpc.error ? parseLearningTotals(learningRpc.data) : null;
+
   const domainCounts: Record<string, number> = {};
   for (const d of CONCERN_DOMAINS) domainCounts[d] = 0;
   for (const p of pairs) if (p.domain && p.domain in domainCounts) domainCounts[p.domain]++;
@@ -413,6 +422,8 @@ export default async function AdminDashboardPage({
             </p>
           )}
         </section>
+
+        <LearningTotalsCard totals={learning} cycleName={cycle?.name ?? null} />
 
         <AdminScanCard report={report} />
 

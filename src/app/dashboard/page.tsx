@@ -3,6 +3,7 @@ import { createClient } from "@/lib/supabase/server";
 import SiteHeader from "@/components/SiteHeader";
 import CultureScanCard from "./CultureScanCard";
 import CycleStatusCard from "./CycleStatusCard";
+import LearningCard from "./LearningCard";
 import CultureScanScores from "@/components/CultureScanScores";
 import SchoolThemesCard from "./SchoolThemesCard";
 import LogConversationForm from "./LogConversationForm";
@@ -236,6 +237,7 @@ export default async function DashboardPage({
 
         {/* T1: the teacher's own status in the current cycle (task 31). */}
         <CycleStatusCard cycle={currentCycle} status={myCycleStatus} />
+        <LearningCard meId={me.id} schoolId={me.school_id} />
 
         <div className="tch-top">
           {/* ------------------------------------------------ profile card */}

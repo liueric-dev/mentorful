@@ -39,6 +39,9 @@ function text(value: string): string {
   return /[",\r\n]/.test(guarded) ? `"${guarded.replace(/"/g, '""')}"` : guarded;
 }
 
+/** The same text-field encoding, for other CSV files (the professional learning record, task 43). */
+export const csvField = text;
+
 /** A statistic to 3 decimals; empty when missing. Never "-0.000". */
 function num(value: number | null | undefined): string {
   if (typeof value !== "number" || !Number.isFinite(value)) return "";
