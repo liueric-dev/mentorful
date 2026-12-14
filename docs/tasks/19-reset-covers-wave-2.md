@@ -16,19 +16,15 @@ Wave 2 lets demo visitors write things `reset_demo()` (`021`) doesn't undo:
 Pending and rejected pairings (task 16) and wave 2 survey answers (task 15) are already covered: the reset rebuilds
 pairings and deletes non-synthetic answers.
 
-## Decision needed before this task starts: an active cycle on the demo
+## Decided (Dec 2026): the demo's cycle becomes active
 
 Task 16 sends a teacher's pairing request into the school's **active** cycle. The demo's only cycle, Fall 2025, is
-`complete`, so the demo teacher can't try it. Choose one before building:
+`complete`, so the demo teacher couldn't try it. Decided: that cycle becomes `active` in the baseline. A request then
+lands in the cycle `/admin`, the map and the dashboard already show, so a visitor sees approve → the new pair appears.
+(A second, empty cycle was rejected: `/admin` picks the newest cycle by `ends_at` and would open on 0 pairs until C2.)
 
-1. **(Recommended)** The demo's one cycle becomes `active` in the baseline. A request lands in the cycle `/admin`, the map
-   and the dashboard already show, so a visitor sees approve → the new pair appears.
-2. Add a second, empty, active "Spring 2026" cycle. `/admin` picks the newest cycle by `ends_at`, so it would open on 0
-   pairs until the cycle filter (C2, Wave 4).
-3. Leave the demo as it is; a visitor as the lead creates a cycle first.
-
-Whichever is chosen also goes in `scripts/setup-demo-accounts.ts` and `local-db.sh`'s DEMO step, so a rebuilt demo
-matches.
+`scripts/setup-demo-accounts.ts` and `local-db.sh`'s DEMO step set the same status, so a rebuilt demo matches. The
+cycle's dates stay as they are.
 
 ## What to build
 
@@ -37,8 +33,8 @@ matches.
 - **Preflight**, as `021`'s: the school must be in its seed state, now also with no profiles beyond the seed's 53 in the
   demo school and no `strength_tags` on its logs. Refuse otherwise.
 - **Snapshot:** add `strength_tags` to `demo_baseline.conversation_logs`; add `demo_baseline.roster` (id, role,
-  first_name, last_name, department, email for every profile in the demo school); apply the cycle decision to
-  `demo_baseline.cycles`.
+  first_name, last_name, department, email for every profile in the demo school); set the demo cycle's status to
+  `active` in `demo_baseline.cycles` (and in `public.cycles`, in the same transaction).
 - **Redefine `public.reset_demo()`**: everything `021` does, plus restoring `strength_tags`, then deleting demo-school
   profiles not in `demo_baseline.roster` (after logs and pairings, before rebuilding them), and putting every roster
   row's role, names, department and email back. The developer's logins (`auth_user_id`) are never changed or removed,
@@ -49,8 +45,8 @@ matches.
 
 A bad night, rolled back: as the demo lead, add two roster rows (`add_to_roster`), promote the demo teacher, approve a
 pending request; as the demo teacher, log a tagged draft and request a pairing. Then `reset_demo()`: 53 profiles, the
-demo teacher is a teacher again, the logs and pairings match the baseline including `strength_tags`, and the cycle is as
-decided. `021_verify.sql` (with the column list it checks updated, if it needs it) passes after this script.
+demo teacher is a teacher again, the logs and pairings match the baseline including `strength_tags`, and the cycle is
+`active`. `021_verify.sql` (with the column list it checks updated, if it needs it) passes after this script.
 
 ## Know about
 

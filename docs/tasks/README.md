@@ -34,7 +34,7 @@ order listed. **Done** (2026-12-13).
 | [16](16-pairing-requests.md) | Request and approve pairings (C3) | C | 4 | none | none |
 | [17](17-edit-draft.md) | Edit a draft (V4, V10-V14) | D | 5 | `030` | none |
 | [18](18-log-strength-tags.md) | Strength tags on a log (V3) | D | 5 | `034` | 17 |
-| [19](19-reset-covers-wave-2.md) | The nightly reset covers Wave 2's writes (rule 9) | F | 1 | `035` | 14 and 18 merged; the demo-cycle decision in its spec |
+| [19](19-reset-covers-wave-2.md) | The nightly reset covers Wave 2's writes (rule 9) | F | 1 | `035` | 14 and 18 merged |
 
 Each session runs its tasks in the order listed. Session 1 runs 10, then waits for 14 and 18 before 19. Session 3 runs
 14, then starts 15 once 11 is merged. **Applying on live:** `023` is followed straight away by `npm run demo:setup`

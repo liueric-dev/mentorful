@@ -12,7 +12,7 @@ for either.
 ## Decided (Dec 2026)
 
 - A request goes into the school's **active** cycle (`status = 'active'`; if several, the newest by `starts_at`). With no
-  active cycle, the form says so and offers nothing. Whether the demo gets an active cycle is task 19's decision.
+  active cycle, the form says so and offers nothing. On the demo, task 19 makes the one cycle (Fall 2025) active.
 
 ## What to build
 
@@ -46,8 +46,9 @@ for either.
 
 - `/admin`, the map and the teacher dashboard read **approved** pairings only, in the newest cycle by `ends_at`
   (`/admin`) or any cycle (the dashboard). An approval in the active cycle appears there straight away.
-- On the demo, the only cycle (Fall 2025) is `complete` until task 19 decides otherwise, so the demo teacher sees "no
-  active cycle". A visitor as the lead can make one on `/admin/cycles`.
+- On the demo, the only cycle (Fall 2025) is `complete` until task 19 makes it active, so until then the demo teacher
+  sees "no active cycle". `/admin/cycles` only creates cycles, so to test before 19, create a new active cycle there as
+  the demo lead (the nightly reset removes it).
 - The admin can't create a pairing from scratch on this screen (the spec lists approve only). The database allows it;
   leave it.
 
