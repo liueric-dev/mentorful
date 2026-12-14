@@ -67,7 +67,7 @@ scripts applied). Add to it when something happens outside the code. Project ref
   set. **"Secure email change" checked on** 2026-12-13 (Authentication → Sign In / Providers → Auth Providers → click
   **Email**, a side panel); it must stay on, since it is what stops a visitor moving a demo account to their own address.
 
-**Open:** demo mode next in "Build first" (M4, O6); the pre-pilot gate above. **Setup finished 2026-12-13**; `SUPABASE_DB_PASSWORD` has been removed from `.env.local`, so
+**Open:** next in "Build first" is O6 (M4, the nightly reset, put off 2026-12-13); the pre-pilot gate above. **Setup finished 2026-12-13**; `SUPABASE_DB_PASSWORD` has been removed from `.env.local`, so
 database work by `psql` needs it supplied again.
 
 Next.js 16 (App Router, Turbopack) + React 19 + TypeScript. The app is the repo root (it was `apps/web` in the original monorepo layout; paths below are relative to the root).
