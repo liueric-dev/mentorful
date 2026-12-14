@@ -124,6 +124,13 @@ export default async function AdminDashboardPage() {
       supabase.from("conversation_logs").select("id, domain").eq("school_id", schoolId),
     ]);
 
+  // C3: requests waiting for this lead, any cycle (task 16).
+  const { count: pendingRequests } = await supabase
+    .from("pairings")
+    .select("id", { count: "exact", head: true })
+    .eq("school_id", schoolId)
+    .eq("status", "pending");
+
   const { data: pairings } = cycle
     ? await supabase
         .from("pairings")
@@ -221,6 +228,8 @@ export default async function AdminDashboardPage() {
             </p>
             <p className="adm-links">
               <Link href="/admin/cycles">Cycles</Link>
+              {" · "}
+              <Link href="/admin/pairings">Pairings · {pendingRequests ?? 0} waiting</Link>
             </p>
           </div>
         </header>

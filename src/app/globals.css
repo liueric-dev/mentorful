@@ -1449,3 +1449,39 @@ h3 {
     grid-template-columns: 1fr;
   }
 }
+
+/* ------------------------------------------- pairing requests (C3, task 16) */
+
+.pr-list {
+  margin-top: 18px;
+}
+
+.pr-status-pending {
+  color: var(--teal-dk);
+}
+
+.pr-status-rejected {
+  color: #9a3b2e;
+}
+
+.pr-meta {
+  margin: -6px 0 0;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.pr-dept {
+  display: block;
+  font-style: normal;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.pr-actions {
+  display: flex;
+  gap: 8px;
+}
+
+.pr-review .tch-error {
+  margin-top: 8px;
+}

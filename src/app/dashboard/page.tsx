@@ -3,6 +3,7 @@ import { createClient } from "@/lib/supabase/server";
 import SiteHeader from "@/components/SiteHeader";
 import CultureScanCard from "./CultureScanCard";
 import LogConversationForm from "./LogConversationForm";
+import PairingRequests from "./PairingRequests";
 import SubmitLogButton from "./SubmitLogButton";
 import {
   DOMAIN_LABEL,
@@ -276,6 +277,9 @@ export default async function DashboardPage({
             )}
           </section>
         </div>
+
+        {/* C3: ask for a pairing; requests not yet approved (task 16). */}
+        <PairingRequests meId={me.id} schoolId={me.school_id} />
 
         {/* -------------------------------------------- conversation journal */}
         <section className="tch-card">
