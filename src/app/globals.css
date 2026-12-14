@@ -951,6 +951,103 @@ button.demo {
   font-style: italic;
 }
 
+/* ------------------------------------------- Culture Scan scores (D2, task 32) */
+/* CultureScanScores: the four means, efficacy first and larger, each with a bar
+   on the 1-6 scale. Not adm- prefixed: the teacher's dashboard reuses it
+   (task 33). .adm-scan-state is /admin's one line when there are no scores. */
+
+.scan-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.scan-score-top {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 6px;
+  font-size: 14.5px;
+}
+
+.scan-score-top b {
+  font-family: var(--font-serif), Georgia, serif;
+  font-size: 18px;
+  font-weight: 600;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+
+.scan-of {
+  font-family: var(--font-sans), system-ui, sans-serif;
+  font-size: 12.5px;
+  font-weight: 400;
+  color: var(--muted);
+}
+
+.scan-track {
+  height: 8px;
+  background: var(--paper-2);
+  border-radius: 4px;
+  overflow: hidden;
+}
+
+.scan-track i {
+  display: block;
+  height: 100%;
+  background: #c3c2b7;
+  border-radius: 4px;
+}
+
+.scan-score-lead {
+  padding-bottom: 6px;
+}
+
+.scan-score-lead .scan-score-label {
+  font-weight: 600;
+  font-size: 16px;
+}
+
+.scan-score-lead .scan-score-top b {
+  font-size: 30px;
+  line-height: 1.05;
+}
+
+.scan-score-lead .scan-track {
+  height: 12px;
+  border-radius: 6px;
+}
+
+.scan-score-lead .scan-track i {
+  background: var(--teal);
+  border-radius: 6px;
+}
+
+.scan-meta {
+  margin: 14px 0 0;
+  color: var(--muted);
+}
+
+.scan-note {
+  margin: 12px 0 0;
+  padding: 8px 12px;
+  font-size: 13px;
+  color: var(--ink);
+  background: #fdf3dc;
+  border-left: 4px solid #fab219;
+  border-radius: 3px;
+}
+
+.adm-scan-state {
+  margin: 0;
+  font-size: 15px;
+  color: #6b6459;
+}
+
 /* -------------------------------------------------------------- pairs */
 
 .adm-pairs {

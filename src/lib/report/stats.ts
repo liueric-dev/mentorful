@@ -16,6 +16,12 @@
 export const DIMENSIONS = ["structural", "relational", "cognitive", "efficacy"] as const;
 export type Dimension = (typeof DIMENSIONS)[number];
 
+/**
+ * The order the school reads the four means in (S3): efficacy, the headline, first, then the rest in instrument
+ * order. Display only: the database, the math and the CSV keep DIMENSIONS order.
+ */
+export const EFFICACY_FIRST: readonly Dimension[] = ["efficacy", "structural", "relational", "cognitive"];
+
 /** Display label for a dimension. Keep separate from the DB value. */
 export const DIMENSION_LABEL: Record<Dimension, string> = {
   structural: "Structural",

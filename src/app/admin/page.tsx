@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import SiteHeader from "@/components/SiteHeader";
 import FacultyMapClient from "./map/FacultyMapClient";
+import AdminScanCard from "./AdminScanCard";
 import { loadReportStats } from "@/lib/report/data";
 import {
   alignmentMetric,
@@ -361,6 +362,8 @@ export default async function AdminDashboardPage() {
             </p>
           )}
         </section>
+
+        <AdminScanCard report={report} />
 
         {/* -------------------------------------------------- faculty network */}
         <section className="adm-card adm-map-card">
