@@ -64,8 +64,8 @@ scripts applied). Add to it when something happens outside the code. Project ref
   Clark, Fall 2025) and one submitted log (`…0201`, by Grace). Counts went profiles 51 → 53, pairings 32 → 34,
   conversation logs 32 → 33; the admin dashboard and map now show 51 people and 34 pairs. `npm run demo:remove` deletes all
   of it plus anything written by or about the two demo profiles since. No new env var: sign-in uses the service key already
-  set. **To check in the dashboard:** Authentication → Providers → Email → "Secure email change" must stay on; it is what
-  stops a visitor moving a demo account to their own address.
+  set. **"Secure email change" checked on** 2026-12-13 (Authentication → Sign In / Providers → Auth Providers → click
+  **Email**, a side panel); it must stay on, since it is what stops a visitor moving a demo account to their own address.
 
 **Open:** demo mode next in "Build first" (M4, O6); the pre-pilot gate above. **Setup finished 2026-12-13**; `SUPABASE_DB_PASSWORD` has been removed from `.env.local`, so
 database work by `psql` needs it supplied again.
