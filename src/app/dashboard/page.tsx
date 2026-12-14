@@ -300,7 +300,9 @@ export default async function DashboardPage({
         <section className="tch-card">
           <div className="tch-card-head">
             <h2>Conversation journal</h2>
-            <span className="mono">{logs.length} entries</span>
+            <span className="mono">
+              {logs.length} {logs.length === 1 ? "entry" : "entries"}
+            </span>
           </div>
 
           <p className="tch-lede">

@@ -6,7 +6,7 @@
 -- demo teacher renamed, an invite and a real survey answer added. Then calls reset_demo() and checks the
 -- school is exactly back: every baseline row identical, nothing extra, synthetic answers untouched, the
 -- developer's own logins untouched. Runs it a second time to check it is a no-op. Finally checks that
--- anon and authenticated cannot call it or read the snapshot. Run as postgres:
+-- anon and authenticated cannot call it or read the snapshot, by trying and from the grants. Run as postgres:
 --
 --   psql "<connection string>" -X -f scripts/021_verify.sql
 --
@@ -151,6 +151,28 @@ begin
     else
       failures := failures + 1;
       raise notice 'FAIL  % %: % (expected denied)', rpad(c.who, 13), c.stmt, outcome;
+    end if;
+  end loop;
+
+  -- The same, read off the grants. The calls above count any insufficient_privilege as denied, which a
+  -- permission error further in (on a table) would also raise; these say which object refuses.
+  for c in
+    select r.who,
+           has_function_privilege(r.who, 'public.reset_demo()', 'execute') as can_call,
+           has_schema_privilege(r.who, 'demo_baseline', 'usage') as can_use_schema,
+           (select string_agg(k.relname, ', ' order by k.relname)
+              from pg_class k
+             where k.relnamespace = 'demo_baseline'::regnamespace and k.relkind = 'r'
+               and has_table_privilege(r.who, k.oid, 'select, insert, update, delete')) as tables
+      from (values ('anon'), ('authenticated')) r(who)
+  loop
+    if not c.can_call and not c.can_use_schema and c.tables is null then
+      raise notice 'PASS  % holds no EXECUTE on reset_demo(), no USAGE on demo_baseline, no table privilege there',
+        rpad(c.who, 13);
+    else
+      failures := failures + 1;
+      raise notice 'FAIL  % execute reset_demo %, usage demo_baseline %, tables %',
+        rpad(c.who, 13), c.can_call, c.can_use_schema, coalesce(c.tables, 'none');
     end if;
   end loop;
 
