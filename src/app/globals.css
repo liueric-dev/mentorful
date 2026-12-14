@@ -1469,6 +1469,15 @@ button.demo {
   }
 }
 
+/* ------------------------------------- school Culture Scan (T2, task 33) */
+/* The teacher's card around CultureScanScores (task 32's .scan-* rules). It
+   follows the inline-styled Culture Scan status card, which has no bottom
+   margin. */
+
+.tch-scan {
+  margin-top: 18px;
+}
+
 /* ------------------------------------------------------ co-mentor cards */
 
 .tch-mentors {

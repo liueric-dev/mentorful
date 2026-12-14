@@ -3,6 +3,7 @@ import { createClient } from "@/lib/supabase/server";
 import SiteHeader from "@/components/SiteHeader";
 import CultureScanCard from "./CultureScanCard";
 import CycleStatusCard from "./CycleStatusCard";
+import CultureScanScores from "@/components/CultureScanScores";
 import LogConversationForm from "./LogConversationForm";
 import PairingRequests from "./PairingRequests";
 import ConversationJournal, { type JournalLog } from "./ConversationJournal";
@@ -17,6 +18,7 @@ import { defaultStrategicTag } from "@/lib/strategic-tag";
 import { pickOpenSurvey } from "@/lib/survey-link";
 import { pickCurrentCycle } from "@/lib/cycles";
 import { cycleStatus, type StatusLog } from "@/lib/cycle-status";
+import { parseSchoolScan, schoolScanProps, schoolScanTitle } from "@/lib/school-scan";
 
 export const dynamic = "force-dynamic";
 
@@ -166,6 +168,14 @@ export default async function DashboardPage({
         .eq("school_id", me.school_id)
     : { data: [] };
   const openSurveyId = pickOpenSurvey(surveyRows ?? [], new Date())?.id ?? null;
+
+  // T2: the four means of the school's latest released survey (script 039),
+  // totals only. null when none is released; an error (say, before 039 is on
+  // live) shows nothing too.
+  const { data: scanData } = me.school_id
+    ? await supabase.rpc("school_culture_scan")
+    : { data: null };
+  const schoolScan = parseSchoolScan(scanData);
 
   // The journal. 011 scopes this to logs the caller is host or visitor on.
   const { data: logRows } = await supabase
@@ -346,6 +356,19 @@ export default async function DashboardPage({
         </section>
 
         <CultureScanCard surveyId={openSurveyId} />
+
+        {schoolScan ? (
+          <section className="tch-card tch-scan">
+            <div className="tch-card-head">
+              <h2>{schoolScanTitle(schoolScan)}</h2>
+            </div>
+            <p className="tch-lede">
+              What your colleagues said, together. Shown once a Culture Scan has closed with enough
+              answers that no one’s can be picked out.
+            </p>
+            <CultureScanScores {...schoolScanProps(schoolScan)} />
+          </section>
+        ) : null}
       </main>
     </>
   );

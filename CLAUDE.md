@@ -322,7 +322,8 @@ select conname, pg_get_constraintdef(oid)
   raises rather than return dimension results (P1). Asserts its end state; safe to re-run. **Run `npm run
   demo:setup` straight after it on live** (closes the demo's wave 1, adds the open wave 2); locally,
   `scripts/local-db.sh demo-surveys <port>`. `023_verify.sql` needs those surveys (rolled back); `022_verify`'s
-  reference numbers also need wave 1 closed from then on.
+  reference numbers also need wave 1 closed from then on. **`culture_scan_aggregate()` is redefined by `039`** (its
+  arithmetic moved, unchanged, into a private helper); do not re-run `023` after `039`.
 - `030_draft_tag_editable.sql` — **applied 2026-12-13 to this copy's project** (requirements V4, V14; task 17). Adds `strategic_tag` to
   `017`'s UPDATE column grant on `conversation_logs`, so the author can fix a draft saved without a tag (the app's Edit,
   `updateDraft`). `017`'s policy still limits updates to the author's own drafts. Asserts the column list is exactly
@@ -431,6 +432,19 @@ select conname, pg_get_constraintdef(oid)
   with `029`'s shape too (every null reads "fewer than 5"). Asserts its end state; safe to re-run; ends with a schema
   cache reload. `037_verify.sql` (rolled back; calls `reset_demo()` first); `029_verify.sql`'s department figures
   expect it.
+- `039_school_culture_scan.sql` — **WRITTEN, NOT YET APPLIED** (requirement T2; task 33). Teachers see the four
+  dimension means of their school's latest released survey. Moves the body of `023`'s `culture_scan_aggregate()` after
+  its gate, word for word (school passed in), into `survey_private.culture_scan_result(survey, school)` (nobody but
+  its owner may execute it; `survey_private` has no API USAGE), and redefines `culture_scan_aggregate()` as `023`'s
+  gate plus that helper, so its answers are unchanged (`022_verify`/`023_verify` pass as they are). Adds
+  `public.school_culture_scan()` (`SECURITY DEFINER`, `stable`, `authenticated` only; `42501` without a profile and
+  school): of the caller's school's surveys that are not open, in the report's newest-first order (wave, closes_at,
+  created_at, descending, nulls last), the first the helper calls `released`, as jsonb `{survey_id, wave, n,
+  synthetic_n, dimensions: [{dimension, mean}]}`; jsonb null when none is released. No SDs, covariance or deck (the
+  report stays the lead's, P8). Changes no table, policy or row; safe to re-run; ends with a schema cache reload.
+  Re-running `027` after it still passes (its `survey_private` check covers every function there, by privilege, not
+  name). `/dashboard` calls it on the session client and shows nothing without it. `039_verify.sql` (rolled back;
+  pins no survey, so it passes before and after task 34's follow-up wave).
 - `scripts/migrate-neon-to-supabase.ts` — **run 2026-09-07, deleted 2026-09-12** (Step 5; it imported `pg`). Step 3 data migration. Recoverable from git history at `2810363~1` if ever needed.
 - `scripts/step0_catalog.sql` is not in this repo — it was the read-only reconciliation used to establish what was actually live before 007. **Its lesson stands: this list is documentation, not truth.** 002 sat here marked applied for weeks while the database said otherwise. Verify against `pg_policies` / `pg_constraint` / `pg_trigger` before trusting any entry.
 

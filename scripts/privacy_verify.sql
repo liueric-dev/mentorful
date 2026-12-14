@@ -11,9 +11,11 @@
 --   P4  one-time survey codes: 027_verify.sql (a code works once, forged codes refused, no timestamp on used codes,
 --       issuing needs the send key); here, answers go in only through submit_survey() (anon can't insert directly)
 --   P5  results only after the survey closes: 023_verify.sql (open gives counts only; survey_is_open())
+--       teachers' released means (school_culture_scan(), 039): 039_verify.sql (open and below-floor not returned)
 --   P6  report reads totals only: 022_verify.sql
 --   P7  a visitor who is not signed in reaches only the survey: here, 018_verify.sql and 027's end-state check
 --   P8  /report gated to the school lead: database half in 022_verify.sql (refusals); the page gate is app only
+--       teachers see a released survey's four means only, never SDs, covariance or the deck: 039_verify.sql
 --   P9  synthetic answers never mixed in: here (nobody can insert one; submit_survey() stores real ones only); the
 --       report's banner is app only
 --   P12 a visitor holds nothing beyond the survey, by catalogue: here (every table, view, sequence and function in
