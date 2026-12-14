@@ -233,6 +233,8 @@ export default async function AdminDashboardPage() {
               <Link href="/admin/cycles">Cycles</Link>
               {" · "}
               <Link href="/admin/pairings">Pairings · {pendingRequests ?? 0} waiting</Link>
+              {" · "}
+              <Link href="/admin/people">People</Link>
             </p>
           </div>
         </header>

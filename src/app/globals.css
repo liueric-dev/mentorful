@@ -1515,3 +1515,48 @@ h3 {
 .pr-review .tch-error {
   margin-top: 8px;
 }
+
+/* ------------------------------------------------------ people (A4, task 14) */
+
+.ppl-form {
+  padding: 0;
+}
+
+.ppl-share {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  flex-wrap: wrap;
+  padding: 10px 14px;
+  border-left: 3px solid var(--teal);
+  background: var(--teal-bg);
+  font-size: 14px;
+}
+
+.ppl-share p {
+  margin: 0;
+  flex: 1 1 32ch;
+}
+
+.btn-small {
+  padding: 7px 14px;
+  font-size: 13.5px;
+}
+
+.ppl-email {
+  word-break: break-all;
+}
+
+.ppl-role .field {
+  width: auto;
+  padding: 5px 8px;
+  font-size: 14px;
+}
+
+.ppl-role .tch-error {
+  margin-top: 4px;
+}
+
+.ppl-you {
+  color: var(--muted);
+}

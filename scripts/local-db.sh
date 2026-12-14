@@ -152,6 +152,7 @@ create schema auth;
 create table auth.users (
   id uuid primary key,
   email text,
+  email_confirmed_at timestamptz,
   created_at timestamptz not null default now()
 );
 -- As Supabase defines it: the sub claim, from either form PostgREST sets.
@@ -185,11 +186,12 @@ grep -v '^SET transaction_timeout' "$REPO/db/mentorful_seed.sql" | p >/dev/null
 
 echo "local-db: logins"
 p <<'SQL'
-insert into auth.users (id, email, created_at) values
-  ('00000000-0000-4000-8000-00000000a001', 'dev-admin@local.test',       '2026-01-01 00:00:01+00'),
-  ('00000000-0000-4000-8000-00000000a002', 'dev-teacher@local.test',     '2026-01-01 00:00:02+00'),
-  ('00000000-0000-4000-8000-00000000a003', 'lead@demo.etotheric.com',    '2026-01-01 00:00:03+00'),
-  ('00000000-0000-4000-8000-00000000a004', 'teacher@demo.etotheric.com', '2026-01-01 00:00:04+00');
+-- All four have confirmed emails, as on live (a magic-link sign-in confirms it; A9's claim needs it).
+insert into auth.users (id, email, email_confirmed_at, created_at) values
+  ('00000000-0000-4000-8000-00000000a001', 'dev-admin@local.test',       '2026-01-01 00:00:01+00', '2026-01-01 00:00:01+00'),
+  ('00000000-0000-4000-8000-00000000a002', 'dev-teacher@local.test',     '2026-01-01 00:00:02+00', '2026-01-01 00:00:02+00'),
+  ('00000000-0000-4000-8000-00000000a003', 'lead@demo.etotheric.com',    '2026-01-01 00:00:03+00', '2026-01-01 00:00:03+00'),
+  ('00000000-0000-4000-8000-00000000a004', 'teacher@demo.etotheric.com', '2026-01-01 00:00:04+00', '2026-01-01 00:00:04+00');
 update public.profiles set auth_user_id = '00000000-0000-4000-8000-00000000a001' where email = 'admin@demo.mentorful.co';
 update public.profiles set auth_user_id = '00000000-0000-4000-8000-00000000a002' where email = 'amelia.chen@demo.mentorful.co';
 SQL

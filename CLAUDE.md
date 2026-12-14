@@ -271,6 +271,17 @@ select conname, pg_get_constraintdef(oid)
   conversation logs, P3, P7, P9), rolled back, with a map of where each of P1 to P9 is tested. `npm run test:db -- <port>`
   (`scripts/local-db.sh test`) builds a throwaway database, runs every `VERIFY` script and this one, then removes it;
   non-zero exit naming what failed, logs kept. Must pass before a task is finished (`docs/tasks/README.md` rule 10).
+  **Redefined by `033`** (A9: a confirmed email is required); do not re-run `032` after `033`.
+- `033_roster_functions.sql` — **WRITTEN, NOT YET APPLIED** (requirements A4, A10, A9; task 14). Three `SECURITY
+  DEFINER` functions, `authenticated` only, each `42501` unless `is_school_admin()`: `add_to_roster(email, first, last,
+  department, role)` inserts a roster row in `my_school_id()` (new id, `lower(trim(email))`, `auth_user_id` null,
+  `is_demo` false, role `teacher`/`admin`; `22023` for an empty email or name or another role, `23505` for an email
+  already on a profile of the school); `set_member_role(profile, role)` (never your own row, `42501`; another school's
+  or a missing row, `P0002`); `school_roster()` (every profile of the school with email and `signed_in`), which is how
+  `/admin/people` sees emails while `profiles` stays own-row. Also redefines `claim_my_profile()` to return `none`
+  unless `auth.users.email_confirmed_at` is set (A9). No table, policy or table grant changes. The nightly reset does
+  not undo roster rows or role changes until `035` (task 19). `033_verify.sql` (rolled back; its unconfirmed-login
+  case prints SKIP where postgres can't update `auth.users`).
 - `scripts/migrate-neon-to-supabase.ts` — **run 2026-09-07, deleted 2026-09-12** (Step 5; it imported `pg`). Step 3 data migration. Recoverable from git history at `2810363~1` if ever needed.
 - `scripts/step0_catalog.sql` is not in this repo — it was the read-only reconciliation used to establish what was actually live before 007. **Its lesson stands: this list is documentation, not truth.** 002 sat here marked applied for weeks while the database said otherwise. Verify against `pg_policies` / `pg_constraint` / `pg_trigger` before trusting any entry.
 
