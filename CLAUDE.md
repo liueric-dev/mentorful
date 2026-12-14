@@ -248,6 +248,10 @@ select conname, pg_get_constraintdef(oid)
   callback sends the reader to `/dashboard?notice=roster-ambiguous`). A profile linked to another login is never
   touched. Serialised per email by an advisory lock. No table, policy or table grant changes; `015`'s lock on
   `auth_user_id` still holds outside the function. Asserts its end state; safe to re-run. `032_verify.sql` (rolled back).
+- `privacy_verify.sql` — not a migration (task 10, requirement O5). The privacy checks no numbered verify makes (P1 for
+  conversation logs, P3, P7, P9), rolled back, with a map of where each of P1 to P9 is tested. `npm run test:db -- <port>`
+  (`scripts/local-db.sh test`) builds a throwaway database, runs every `VERIFY` script and this one, then removes it;
+  non-zero exit naming what failed, logs kept. Must pass before a task is finished (`docs/tasks/README.md` rule 10).
 - `scripts/migrate-neon-to-supabase.ts` — **run 2026-09-07, deleted 2026-09-12** (Step 5; it imported `pg`). Step 3 data migration. Recoverable from git history at `2810363~1` if ever needed.
 - `scripts/step0_catalog.sql` is not in this repo — it was the read-only reconciliation used to establish what was actually live before 007. **Its lesson stands: this list is documentation, not truth.** 002 sat here marked applied for weeks while the database said otherwise. Verify against `pg_policies` / `pg_constraint` / `pg_trigger` before trusting any entry.
 

@@ -6,6 +6,7 @@
 #                                      verify scripts as a smoke test
 #   scripts/local-db.sh down <port>    stop it and delete its files
 #   scripts/local-db.sh url <port>     print its connection string
+#   scripts/local-db.sh test <port>    up, then scripts/privacy_verify.sql, then down (npm run test:db -- <port>)
 #
 # Then:  psql "$(scripts/local-db.sh url 55433)" -X -f scripts/0NN_verify.sql
 #
@@ -32,7 +33,7 @@ REPO="$(cd "$(dirname "$0")/.." && pwd)"
 cmd="${1:-}"
 port="${2:-}"
 if [[ -z "$cmd" || -z "$port" || ! "$port" =~ ^[0-9]+$ ]]; then
-  sed -n '2,10p' "$0" | sed 's/^# \{0,1\}//'
+  sed -n '2,11p' "$0" | sed 's/^# \{0,1\}//'
   exit 2
 fi
 
@@ -59,9 +60,43 @@ case "$cmd" in
     echo "local-db: stopped and removed $dir"
     exit 0
     ;;
+  test)
+    # The privacy tests (requirement O5): a fresh database with every verify script ("up"), then
+    # scripts/privacy_verify.sql, then down, whatever happened. Logs of a failed run are kept in $dir.
+    trap stop EXIT
+    log="$(mktemp "${TMPDIR:-/tmp}/mentorful-test-$port.XXXXXX")"
+    failed=()
+    "$0" up "$port" 2>&1 | tee "$log" || true
+    if ! grep -q '^local-db: ready at' "$log"; then
+      failed+=("up (the database did not build)")
+    else
+      while read -r name; do failed+=("$name"); done < <(grep -o '[0-9A-Za-z_]*_verify FAILED' "$log" | sed 's/ FAILED//')
+      echo "local-db: privacy_verify"
+      if p -f "$REPO/scripts/privacy_verify.sql" >"$dir/verify-privacy.log" 2>&1; then
+        echo "  privacy_verify ok"
+      else
+        echo "  privacy_verify FAILED (see $dir/verify-privacy.log)" >&2
+        failed+=("privacy_verify")
+      fi
+    fi
+    mkdir -p "$dir"
+    mv "$log" "$dir/up.log"
+    stop
+    if (( ${#failed[@]} )); then
+      for f in "$dir"/verify-*.log; do
+        [[ -f "$f" ]] && grep -E 'FAIL|ERROR' "$f" | sed -E "s|^psql:[^ ]+ (NOTICE: +)?||; s|^|  $(basename "$f" .log): |" >&2 || true
+      done
+      rm -rf "$dir/data"
+      echo "local-db test: FAILED: ${failed[*]}. Logs kept in $dir" >&2
+      exit 1
+    fi
+    rm -rf "$dir"
+    echo "local-db test: all passed (database removed)"
+    exit 0
+    ;;
   up) ;;
   *)
-    echo "local-db: unknown command '$cmd' (up, down, url)" >&2
+    echo "local-db: unknown command '$cmd' (up, down, url, test)" >&2
     exit 2
     ;;
 esac

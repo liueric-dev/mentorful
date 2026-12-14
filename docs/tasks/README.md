@@ -122,5 +122,5 @@ new ones start at `036`.
    (script `021`) must be redefined and its snapshot retaken. The same goes for a task that lets a visitor write
    something the reset doesn't undo. In Wave 2, tasks 14 and 18 do both, and task 19 handles the reset for them; no
    other Wave 2 task should need it. Stop and say so if one does.
-10. **Finish.** Lint, `npm test` and `npm run build` pass, and so does `npm run test:db -- <your Postgres port>` once
-   task 10 is merged. UI changes are checked in a browser. Commit with `Task NN: ...` in the message.
+10. **Finish.** Lint, `npm test`, `npm run build` and `npm run test:db -- <your Postgres port>` pass. UI changes are
+   checked in a browser. Commit with `Task NN: ...` in the message.
