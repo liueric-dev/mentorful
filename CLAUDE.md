@@ -769,11 +769,11 @@ efficacy 1.0 ahead of structural, efficacy 4.6 second of four.
 
 ### Still to build
 
-The deck is built — six 16:9 slides in `src/app/report/slides/`, shared shell in `SlideShell.tsx`, layout constants in `src/lib/report/deck.ts`, export (PDF, PNG, and a CSV of the numbers from `src/lib/report/csv.ts`, S5) in `DeckExport.tsx`. What remains:
+The deck is built — six 16:9 slides in `src/app/report/slides/` (seven when an earlier wave is released too: the comparison, task 36, is slide 3; the page numbers the slides), shared shell in `SlideShell.tsx`, layout constants in `src/lib/report/deck.ts`, export (PDF, PNG, and a CSV of the numbers from `src/lib/report/csv.ts`, S5) in `DeckExport.tsx`. What remains:
 
 - ~~**The real participation floor.**~~ Done in this copy (task 11, script `023`): the database enforces it, with headcount = every profile in the school.
 - ~~**Turning off synthetic data.**~~ Done differently in this copy (task 04): `INCLUDE_SYNTHETIC` is gone; only the demo sandbox's database holds synthetic rows (P9).
-- **Delta / wave 2.** The slides are single-wave. `surveys.wave` exists and the instrument hash is in place to prove comparability, but nothing renders a baseline-vs-remeasure comparison yet.
+- ~~**Delta / wave 2.**~~ Done (task 36, S4): `/report` compares the report's survey with the released survey of the next-lower wave (`chooseComparisonSurvey`, `loadReportWithComparison`), slide "Since wave *a*": two means, the difference and up / down / within noise (twice the standard error, `compareWaves` in `src/lib/report/compare.ts`); the CSV gains a comparison section. `INSTRUMENT_HASH` in `deck.ts` is held to `instrumentHash(ITEMS)` by a test.
 
 All aggregation runs in the database: `public.culture_scan_aggregate(survey)` (script `022`) returns dimension-level totals only, to a school admin of that survey's school, called on the session client. The report no longer uses the service key (P6, O3); never add a raw-row read back.
 

@@ -49,6 +49,21 @@ export function chooseReportSurvey(surveys: SurveyRow[], now: Date): SurveyRow |
   return [...surveys].sort(newestFirst)[0] ?? null;
 }
 
+/**
+ * The survey the report compares against (S4, task 36): the school's survey with the next-lower wave than the
+ * report's, closed (newest first among closed surveys of that wave). Null when the report's survey has no wave,
+ * when no survey has a lower wave, or when none of the next-lower wave has closed: an older wave is never
+ * skipped to. The caller still needs the database to call it released before comparing.
+ */
+export function chooseComparisonSurvey(surveys: SurveyRow[], report: SurveyRow, now: Date): SurveyRow | null {
+  const wave = report.wave;
+  if (wave === null) return null;
+  const lower = surveys.filter((s) => s.id !== report.id && s.wave !== null && s.wave < wave);
+  if (!lower.length) return null;
+  const next = Math.max(...lower.map((s) => s.wave as number));
+  return lower.filter((s) => s.wave === next && isSurveyClosed(s, now)).sort(newestFirst)[0] ?? null;
+}
+
 /** "School Culture Scan · wave 1", or the name alone when the survey has no wave. */
 export function surveyLabel(survey: ReportSurvey): string {
   return survey.wave === null ? survey.name : `${survey.name} · wave ${survey.wave}`;

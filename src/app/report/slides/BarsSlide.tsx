@@ -1,5 +1,5 @@
 import SlideShell from "./SlideShell";
-import { PANEL_COPY, SLIDE_COUNT } from "@/lib/report/deck";
+import { PANEL_COPY } from "@/lib/report/deck";
 import { DIMENSIONS, DIMENSION_LABEL, SCALE_MAX, SCALE_MIN, type ReportStats } from "@/lib/report/stats";
 import { fmtScale, type EfficacyHeadline } from "@/lib/report/findings";
 import { T, barPath, makeScale } from "@/lib/report/svg";
@@ -19,12 +19,17 @@ export default function BarsSlide({
   finding,
   synthetic,
   footerLeft,
+  slideNumber,
+  slideCount,
 }: {
   stats: ReportStats;
   headline: EfficacyHeadline;
   finding: string;
   synthetic: boolean;
   footerLeft: string;
+  /** Its place in the deck: the page numbers the slides, since the comparison (task 36) is not always there. */
+  slideNumber: number;
+  slideCount: number;
 }) {
   return (
     <SlideShell
@@ -32,8 +37,8 @@ export default function BarsSlide({
       subtitle={`${headline.sentence} ${PANEL_COPY.bars.subtitle}`}
       finding={finding}
       synthetic={synthetic}
-      slideNumber={2}
-      slideCount={SLIDE_COUNT}
+      slideNumber={slideNumber}
+      slideCount={slideCount}
       footerLeft={footerLeft}
     >
       {(area) => {

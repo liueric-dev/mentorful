@@ -1,5 +1,5 @@
 import SlideShell from "./SlideShell";
-import { PANEL_COPY, SLIDE_COUNT } from "@/lib/report/deck";
+import { PANEL_COPY } from "@/lib/report/deck";
 import { DIMENSIONS, DIMENSION_LABEL, type Dimension, type ReportStats } from "@/lib/report/stats";
 import { fmtR, fmtScale } from "@/lib/report/findings";
 import { T, type Pt, quadPoint, shiftToward, textWidth } from "@/lib/report/svg";
@@ -24,11 +24,16 @@ export default function NetworkSlide({
   finding,
   synthetic,
   footerLeft,
+  slideNumber,
+  slideCount,
 }: {
   stats: ReportStats;
   finding: string;
   synthetic: boolean;
   footerLeft: string;
+  /** Its place in the deck: the page numbers the slides, since the comparison (task 36) is not always there. */
+  slideNumber: number;
+  slideCount: number;
 }) {
   return (
     <SlideShell
@@ -36,8 +41,8 @@ export default function NetworkSlide({
       subtitle={PANEL_COPY.network.subtitle}
       finding={finding}
       synthetic={synthetic}
-      slideNumber={3}
-      slideCount={SLIDE_COUNT}
+      slideNumber={slideNumber}
+      slideCount={slideCount}
       footerLeft={footerLeft}
     >
       {(area) => {

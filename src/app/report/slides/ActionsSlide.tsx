@@ -1,5 +1,5 @@
 import SlideShell from "./SlideShell";
-import { ACTIONS, DRAFT_COPY, SLIDE_COUNT } from "@/lib/report/deck";
+import { ACTIONS, DRAFT_COPY } from "@/lib/report/deck";
 import { DIMENSION_LABEL, type Dimension } from "@/lib/report/stats";
 import { T, wrapText } from "@/lib/report/svg";
 
@@ -8,18 +8,23 @@ export default function ActionsSlide({
   weakest,
   synthetic,
   footerLeft,
+  slideNumber,
+  slideCount,
 }: {
   weakest: Dimension;
   synthetic: boolean;
   footerLeft: string;
+  /** Its place in the deck: the page numbers the slides, since the comparison (task 36) is not always there. */
+  slideNumber: number;
+  slideCount: number;
 }) {
   return (
     <SlideShell
       title={ACTIONS.title}
       subtitle={ACTIONS.subtitle}
       synthetic={synthetic}
-      slideNumber={6}
-      slideCount={SLIDE_COUNT}
+      slideNumber={slideNumber}
+      slideCount={slideCount}
       footerLeft={footerLeft}
       draft={DRAFT_COPY}
     >

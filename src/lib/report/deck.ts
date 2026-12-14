@@ -143,7 +143,7 @@ export const ACTIONS = {
     },
     {
       heading: "Re-measure in one term",
-      text: "Run the scan again as wave 2. The comparison, not the single snapshot, is what tells you whether the change took.",
+      text: "Run the scan again as the next wave. Comparing the two, not a single snapshot, is what tells you whether the change took.",
     },
   ],
 };
@@ -185,6 +185,18 @@ export const PANEL_COPY = {
     title: "Start Here",
     subtitle: "What the results tell you to prioritize.",
   },
+  comparison: {
+    /** "Since wave 1": the earlier wave (always numbered; chooseComparisonSurvey needs a lower wave). */
+    title: (wave: number | null) => `Since wave ${wave ?? "?"}`,
+    subtitle:
+      "Different people answered each wave, anonymously, so this compares the school, not the same people " +
+      "twice. A change counts only when it is more than twice its standard error; anything smaller is marked " +
+      "within noise.",
+  },
 };
 
-export const SLIDE_COUNT = 6;
+/**
+ * SHA-256 of the frozen instrument (`npm run items:verify`; CLAUDE.md, "The instrument is frozen"). The
+ * comparison slide names it as the reason two waves compare. compare.test.ts holds it to instrumentHash(ITEMS).
+ */
+export const INSTRUMENT_HASH = "d9ca364b4feae67af90ab764bd5ed1ef5cfb71f3618dad5a3797eb28b517843d";

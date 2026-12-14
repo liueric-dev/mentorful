@@ -18,12 +18,27 @@
  * All answers to the survey count, synthetic or not (P9: in this copy only the demo sandbox holds synthetic
  * rows). `includesSynthetic` comes from the aggregate's synthetic_n, so the amber banner shows whenever
  * synthetic answers are in the numbers.
+ *
+ * The comparison (S4, task 36): when the report's survey is released, loadReportWithComparison also asks the
+ * same function for the survey with the next-lower wave (chooseComparisonSurvey). It is compared only if the
+ * database releases that one too.
  */
 
 import { createClient } from "@/lib/supabase/server";
-import { chooseReportSurvey, reportLoadFromAggregate, type ReportLoad, type SurveyRow } from "./load.ts";
+import {
+  chooseComparisonSurvey,
+  chooseReportSurvey,
+  reportLoadFromAggregate,
+  type ReportLoad,
+  type ReportSurvey,
+  type SurveyRow,
+} from "./load.ts";
+import type { ReportStats } from "./stats.ts";
 
 export type { ReportLoad };
+
+/** The released survey the report is compared against. */
+export type ReportPrevious = { survey: ReportSurvey; stats: ReportStats; includesSynthetic: boolean };
 
 if (typeof window !== "undefined") {
   throw new Error(
@@ -32,26 +47,23 @@ if (typeof window !== "undefined") {
   );
 }
 
-/**
- * Loads the aggregate for the lead's school's Culture Scan (S12): the latest closed survey, or the latest open
- * one while none has closed (chooseReportSurvey). Returns totals only, never raw rows. The page checks that a
- * school admin is signed in before calling this; `schoolId` is that admin's own `profiles.school_id`.
- */
-export async function loadReportStats(schoolId: string | null): Promise<ReportLoad> {
-  if (!schoolId) return { status: "no-survey" };
+type Supabase = Awaited<ReturnType<typeof createClient>>;
 
-  const supabase = await createClient();
+const asReportSurvey = (s: SurveyRow): ReportSurvey => ({ id: s.id, name: s.name, wave: s.wave });
+
+/** The school's surveys, on the session client. */
+async function readSurveys(supabase: Supabase, schoolId: string): Promise<SurveyRow[]> {
   // "school members can read surveys" already limits this to the reader's school.
-  const { data: surveys, error: surveysError } = await supabase
+  const { data: surveys, error } = await supabase
     .from("surveys")
     .select("id, name, wave, status, closes_at, created_at")
     .eq("school_id", schoolId);
-  if (surveysError) throw new Error(`Reading the school's surveys failed: ${surveysError.message}`);
+  if (error) throw new Error(`Reading the school's surveys failed: ${error.message}`);
+  return (surveys ?? []) as SurveyRow[];
+}
 
-  const chosen = chooseReportSurvey((surveys ?? []) as SurveyRow[], new Date());
-  if (!chosen) return { status: "no-survey" };
-  const survey = { id: chosen.id, name: chosen.name, wave: chosen.wave };
-
+/** One survey's aggregate as a page state. Totals only, never raw rows. */
+async function aggregateLoad(supabase: Supabase, survey: ReportSurvey): Promise<ReportLoad> {
   const { data, error } = await supabase.rpc("culture_scan_aggregate", { p_survey: survey.id });
 
   if (error?.code === "PGRST202") {
@@ -75,4 +87,40 @@ export async function loadReportStats(schoolId: string | null): Promise<ReportLo
   if (error) throw new Error(`culture_scan_aggregate failed: ${error.message}`);
 
   return reportLoadFromAggregate(data, survey);
+}
+
+/**
+ * Loads the aggregate for the lead's school's Culture Scan (S12): the latest closed survey, or the latest open
+ * one while none has closed (chooseReportSurvey). Returns totals only, never raw rows. The page checks that a
+ * school admin is signed in before calling this; `schoolId` is that admin's own `profiles.school_id`.
+ */
+export async function loadReportStats(schoolId: string | null): Promise<ReportLoad> {
+  return (await loadReportWithComparison(schoolId, false)).load;
+}
+
+/**
+ * loadReportStats, plus the released survey of the next-lower wave when the report's survey is released and
+ * there is one (`previous`, else null). `/report` uses this; `/admin` needs no comparison.
+ */
+export async function loadReportWithComparison(
+  schoolId: string | null,
+  withComparison = true
+): Promise<{ load: ReportLoad; previous: ReportPrevious | null }> {
+  if (!schoolId) return { load: { status: "no-survey" }, previous: null };
+
+  const supabase = await createClient();
+  const surveys = await readSurveys(supabase, schoolId);
+  const now = new Date();
+  const chosen = chooseReportSurvey(surveys, now);
+  if (!chosen) return { load: { status: "no-survey" }, previous: null };
+
+  const load = await aggregateLoad(supabase, asReportSurvey(chosen));
+  if (!withComparison || load.status !== "ok") return { load, previous: null };
+
+  const other = chooseComparisonSurvey(surveys, chosen, now);
+  if (!other) return { load, previous: null };
+  const prev = await aggregateLoad(supabase, asReportSurvey(other));
+  // Open, below the floor or refused: no comparison, and the deck is as it is without one.
+  if (prev.status !== "ok") return { load, previous: null };
+  return { load, previous: { survey: prev.survey, stats: prev.stats, includesSynthetic: prev.includesSynthetic } };
 }

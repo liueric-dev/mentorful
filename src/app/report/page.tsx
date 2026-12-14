@@ -1,9 +1,9 @@
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
-import { loadReportStats } from "@/lib/report/data";
+import { loadReportWithComparison } from "@/lib/report/data";
 import { surveyLabel } from "@/lib/report/load";
 import { buildFindings, efficacyHeadline } from "@/lib/report/findings";
-import { SLIDE_COUNT } from "@/lib/report/deck";
+import { compareWaves } from "@/lib/report/compare";
 import { DeckToolbar, SlideActions } from "./DeckExport";
 import IntroSlide from "./slides/IntroSlide";
 import BarsSlide from "./slides/BarsSlide";
@@ -11,10 +11,13 @@ import NetworkSlide from "./slides/NetworkSlide";
 import GapSlide from "./slides/GapSlide";
 import StartHereSlide from "./slides/StartHereSlide";
 import ActionsSlide from "./slides/ActionsSlide";
+import ComparisonSlide from "./slides/ComparisonSlide";
 import SiteHeader from "@/components/SiteHeader";
 
 /**
- * Culture Scan report — previews the six 16:9 deck slides stacked.
+ * Culture Scan report — previews the 16:9 deck slides stacked: six, or seven
+ * when an earlier wave of the school's is released too (the comparison, slide
+ * 3, task 36).
  *
  * Server component. The numbers come from the database as totals
  * (culture_scan_aggregate, scripts 022 and 023), read with the signed-in lead's
@@ -49,7 +52,7 @@ export default async function ReportPage() {
     .maybeSingle();
   if (me?.role !== "admin") redirect("/dashboard?notice=report-admin-only");
 
-  const load = await loadReportStats(me.school_id);
+  const { load, previous } = await loadReportWithComparison(me.school_id);
 
   if (load.status === "misconfigured") {
     return (
@@ -112,72 +115,108 @@ export default async function ReportPage() {
   const { stats } = load;
   const findings = buildFindings(stats);
   const headline = efficacyHeadline(stats);
-  const synthetic = load.includesSynthetic;
+  // S4: the earlier released wave, compared with this one. The demo-data banner applies if either has synthetic
+  // answers, on every slide and in the CSV.
+  const comparison = previous
+    ? compareWaves({ survey: previous.survey, stats: previous.stats }, { survey: load.survey, stats })
+    : null;
+  const synthetic = load.includesSynthetic || (previous?.includesSynthetic ?? false);
   const label = surveyLabel(load.survey);
   const footerLeft = `${label} · ${stats.n} respondents`;
 
-  const slides = [
+  type Position = { slideNumber: number; slideCount: number };
+  type Slide = { name: string; render: (n: Position) => React.ReactNode };
+  const deck: Slide[] = [
     {
       name: "intro",
-      node: <IntroSlide synthetic={synthetic} footerLeft={footerLeft} />,
+      render: (n) => <IntroSlide synthetic={synthetic} footerLeft={footerLeft} {...n} />,
     },
     {
       name: "dimension-means",
-      node: (
+      render: (n) => (
         <BarsSlide
           stats={stats}
           headline={headline}
           finding={findings.loadBearing.finding.sentence}
           synthetic={synthetic}
           footerLeft={footerLeft}
+          {...n}
         />
       ),
     },
+    ...(comparison
+      ? [
+          {
+            name: "since-last-wave",
+            render: (n: Position) => (
+              <ComparisonSlide
+                comparison={comparison}
+                items={stats.itemTotal}
+                synthetic={synthetic}
+                footerLeft={
+                  `${load.survey.name} · wave ${comparison.earlier.survey.wave} (${comparison.earlier.n} ` +
+                  `respondents) → wave ${comparison.later.survey.wave} (${comparison.later.n} respondents)`
+                }
+                {...n}
+              />
+            ),
+          },
+        ]
+      : []),
     {
       name: "network",
-      node: (
+      render: (n) => (
         <NetworkSlide
           stats={stats}
           finding={findings.network.finding.sentence}
           synthetic={synthetic}
           footerLeft={footerLeft}
+          {...n}
         />
       ),
     },
     {
       name: "efficacy-structure-gap",
-      node: (
+      render: (n) => (
         <GapSlide
           gap={findings.gap}
           finding={findings.gap.finding.sentence}
           synthetic={synthetic}
           footerLeft={footerLeft}
+          {...n}
         />
       ),
     },
     {
       name: "start-here",
-      node: (
+      render: (n) => (
         <StartHereSlide
           stats={stats}
           weakest={findings.weakest}
           finding={findings.weakest.finding.sentence}
           synthetic={synthetic}
           footerLeft={footerLeft}
+          {...n}
         />
       ),
     },
     {
       name: "actions",
-      node: (
+      render: (n) => (
         <ActionsSlide
           weakest={findings.weakest.dimension}
           synthetic={synthetic}
           footerLeft={footerLeft}
+          {...n}
         />
       ),
     },
   ];
+  // Numbered here, since the comparison is not always in the deck; the export finds slides by these numbers.
+  const slides = deck.map((slide, i) => ({
+    name: slide.name,
+    node: slide.render({ slideNumber: i + 1, slideCount: deck.length }),
+  }));
 
   return (
     <>
@@ -189,7 +228,7 @@ export default async function ReportPage() {
         </p>
         <p style={{ marginTop: 0, color: "#52514e" }}>
           {stats.n} respondents · {stats.itemTotal} items
-          {load.survey.wave !== null ? ` · wave ${load.survey.wave}` : ""} · {SLIDE_COUNT} slides, 16:9
+          {load.survey.wave !== null ? ` · wave ${load.survey.wave}` : ""} · {slides.length} slides, 16:9
         </p>
 
         {synthetic && (
@@ -217,10 +256,11 @@ export default async function ReportPage() {
 
         <div style={{ margin: "24px 0" }}>
           <DeckToolbar
-            count={SLIDE_COUNT}
+            count={slides.length}
             csv={{
               stats,
               meta: { survey: load.survey.name, wave: load.survey.wave, includesSynthetic: synthetic },
+              comparison,
             }}
           />
         </div>

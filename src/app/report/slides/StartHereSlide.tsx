@@ -1,5 +1,5 @@
 import SlideShell from "./SlideShell";
-import { PANEL_COPY, SLIDE_COUNT } from "@/lib/report/deck";
+import { PANEL_COPY } from "@/lib/report/deck";
 import { DIMENSIONS, DIMENSION_LABEL, SCALE_MAX, SCALE_MIN, type ReportStats } from "@/lib/report/stats";
 import { fmtScale, type Weakest } from "@/lib/report/findings";
 import { T, barPath, makeScale } from "@/lib/report/svg";
@@ -17,12 +17,17 @@ export default function StartHereSlide({
   finding,
   synthetic,
   footerLeft,
+  slideNumber,
+  slideCount,
 }: {
   stats: ReportStats;
   weakest: Weakest;
   finding: string;
   synthetic: boolean;
   footerLeft: string;
+  /** Its place in the deck: the page numbers the slides, since the comparison (task 36) is not always there. */
+  slideNumber: number;
+  slideCount: number;
 }) {
   return (
     <SlideShell
@@ -30,8 +35,8 @@ export default function StartHereSlide({
       subtitle={PANEL_COPY.startHere.subtitle}
       finding={finding}
       synthetic={synthetic}
-      slideNumber={5}
-      slideCount={SLIDE_COUNT}
+      slideNumber={slideNumber}
+      slideCount={slideCount}
       footerLeft={footerLeft}
     >
       {(area) => {

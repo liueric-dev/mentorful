@@ -7,9 +7,14 @@
  * of dimensions' correlation and partial correlation. Numbers to 3 decimals, fields quoted per RFC 4180, CRLF
  * line ends. A text field starting with `=`, `+`, `-` or `@` gets a leading `'`, so a spreadsheet never reads
  * it as a formula; number fields are left alone, so a negative correlation stays a number.
+ *
+ * With a comparison (S4, task 36) a fourth section follows: per dimension, both waves' means, the difference
+ * (later minus earlier), its standard error and the label, in DIMENSIONS order like the other sections. Without
+ * one, the file is exactly the three sections above.
  */
 
 import { DIMENSIONS, type Dimension } from "./stats.ts";
+import type { WaveComparison } from "./compare.ts";
 
 /** What the CSV needs from the report's stats. `ReportStats` fits it as it is. */
 export type ReportCsvStats = {
@@ -49,7 +54,7 @@ function count(value: number | null): string {
 const row = (fields: string[]) => fields.join(",") + EOL;
 
 /** The file's text. */
-export function reportCsv(stats: ReportCsvStats, meta: ReportCsvMeta): string {
+export function reportCsv(stats: ReportCsvStats, meta: ReportCsvMeta, comparison?: WaveComparison | null): string {
   let out = "";
 
   out += row(["survey", "wave", "respondents", "dropped", "includes_demo_data"]);
@@ -77,6 +82,34 @@ export function reportCsv(stats: ReportCsvStats, meta: ReportCsvMeta): string {
         text(DIMENSIONS[j]),
         num(stats.correlation?.[i]?.[j]),
         num(stats.partial?.[i]?.[j]),
+      ]);
+    }
+  }
+
+  if (comparison) {
+    out += EOL;
+    out += row([
+      "dimension",
+      "earlier_wave",
+      "earlier_mean",
+      "later_wave",
+      "later_mean",
+      "difference",
+      "standard_error",
+      "change",
+    ]);
+    for (const d of DIMENSIONS) {
+      const c = comparison.changes.find((x) => x.dimension === d);
+      if (!c) continue;
+      out += row([
+        text(d),
+        count(comparison.earlier.survey.wave),
+        num(c.earlier),
+        count(comparison.later.survey.wave),
+        num(c.later),
+        num(c.difference),
+        num(c.se),
+        text(c.label),
       ]);
     }
   }

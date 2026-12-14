@@ -1,5 +1,5 @@
 import SlideShell from "./SlideShell";
-import { PANEL_COPY, SLIDE_COUNT } from "@/lib/report/deck";
+import { PANEL_COPY } from "@/lib/report/deck";
 import { DIMENSION_LABEL, SCALE_MAX, SCALE_MIN } from "@/lib/report/stats";
 import { fmtScale, type EfficacyStructureGap } from "@/lib/report/findings";
 import { T, makeScale, textWidth } from "@/lib/report/svg";
@@ -16,11 +16,16 @@ export default function GapSlide({
   finding,
   synthetic,
   footerLeft,
+  slideNumber,
+  slideCount,
 }: {
   gap: EfficacyStructureGap;
   finding: string;
   synthetic: boolean;
   footerLeft: string;
+  /** Its place in the deck: the page numbers the slides, since the comparison (task 36) is not always there. */
+  slideNumber: number;
+  slideCount: number;
 }) {
   return (
     <SlideShell
@@ -28,8 +33,8 @@ export default function GapSlide({
       subtitle={PANEL_COPY.gap.subtitles[gap.gapCase]}
       finding={finding}
       synthetic={synthetic}
-      slideNumber={4}
-      slideCount={SLIDE_COUNT}
+      slideNumber={slideNumber}
+      slideCount={slideCount}
       footerLeft={footerLeft}
     >
       {(area) => {

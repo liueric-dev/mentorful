@@ -1,22 +1,27 @@
 import SlideShell from "./SlideShell";
-import { DRAFT_COPY, INTRO, SLIDE_COUNT } from "@/lib/report/deck";
+import { DRAFT_COPY, INTRO } from "@/lib/report/deck";
 import { T, wrapText } from "@/lib/report/svg";
 
 /** Slide 1 — what the scan measures and what the four dimensions are. */
 export default function IntroSlide({
   synthetic,
   footerLeft,
+  slideNumber,
+  slideCount,
 }: {
   synthetic: boolean;
   footerLeft: string;
+  /** Its place in the deck: the page numbers the slides, since the comparison (task 36) is not always there. */
+  slideNumber: number;
+  slideCount: number;
 }) {
   return (
     <SlideShell
       title={INTRO.title}
       subtitle={INTRO.subtitle}
       synthetic={synthetic}
-      slideNumber={1}
-      slideCount={SLIDE_COUNT}
+      slideNumber={slideNumber}
+      slideCount={slideCount}
       footerLeft={footerLeft}
       draft={DRAFT_COPY}
     >

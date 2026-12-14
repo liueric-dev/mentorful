@@ -9,6 +9,7 @@ import {
   type ReportCsvMeta,
   type ReportCsvStats,
 } from "@/lib/report/csv";
+import type { WaveComparison } from "@/lib/report/compare";
 
 /**
  * Export controls for the deck.
@@ -139,7 +140,7 @@ export function DeckToolbar({
 }: {
   count: number;
   /** The released report's numbers, for the CSV (S5). The page renders the toolbar only for a released report. */
-  csv: { stats: ReportCsvStats; meta: ReportCsvMeta };
+  csv: { stats: ReportCsvStats; meta: ReportCsvMeta; comparison?: WaveComparison | null };
 }) {
   const [busy, setBusy] = useState(false);
   const [progress, setProgress] = useState<string | null>(null);
@@ -198,7 +199,7 @@ export function DeckToolbar({
     setError(null);
     try {
       // The byte order mark goes on the file only, so Excel reads it as UTF-8.
-      const text = csvFileText(reportCsv(csv.stats, csv.meta));
+      const text = csvFileText(reportCsv(csv.stats, csv.meta, csv.comparison));
       triggerDownload(new Blob([text], { type: "text/csv;charset=utf-8" }), reportCsvFilename(csv.meta.wave));
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
