@@ -14,6 +14,11 @@ function clean(value: unknown): string {
   return typeof value === "string" ? value.trim() : "";
 }
 
+/** The tag the journal shows on a log (V15): trimmed, or null when there is none. */
+export function journalTag(value: unknown): string | null {
+  return clean(value) || null;
+}
+
 /** The tag the log form starts with: the pairing's tag, else the cycle's priority, else empty. */
 export function defaultStrategicTag(pairingTag: unknown, cyclePriority: unknown): string {
   return clean(pairingTag) || clean(cyclePriority);

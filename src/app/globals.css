@@ -1489,6 +1489,21 @@ h3 {
   }
 }
 
+/* A log's strategic tag in the journal (V15, task 26): beside the domain chip,
+   outlined rather than filled so it reads apart from the domain chip and from
+   the strength tags (task 18's filled chips). */
+.tch-chip-tag {
+  background: transparent;
+  border: 1px solid var(--teal-dk);
+  padding: 2px 8px; /* 1px less than .tch-chip each side: same height with the border */
+}
+
+.tch-chip-key {
+  font-weight: 500;
+  color: var(--muted);
+  margin-right: 2px;
+}
+
 /* ----------------------------------------------------- cycles (C1, task 08) */
 
 .adm-links {

@@ -1,7 +1,7 @@
 // Run with `npm test` (Node's built-in test runner; no packages needed).
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { TAG_REQUIRED, defaultStrategicTag, submitBlocker, tagFromForm } from "./strategic-tag.ts";
+import { TAG_REQUIRED, defaultStrategicTag, journalTag, submitBlocker, tagFromForm } from "./strategic-tag.ts";
 
 test("the default is the pairing's tag when it has one", () => {
   assert.equal(defaultStrategicTag("Feedback loops", "AI Adoption"), "Feedback loops");
@@ -44,4 +44,12 @@ test("the blocker says to edit the draft, not to log it again", () => {
   const msg = submitBlocker({ domain: "CLASSROOM", strategic_tag: "" }) ?? "";
   assert.match(msg, /Edit the draft/);
   assert.doesNotMatch(msg, /log the conversation again|new entry/);
+});
+
+test("the journal shows the tag trimmed, and nothing when there is none (V15)", () => {
+  assert.equal(journalTag(" AI Adoption "), "AI Adoption");
+  assert.equal(journalTag(null), null);
+  assert.equal(journalTag(undefined), null);
+  assert.equal(journalTag("   "), null);
+  assert.equal(journalTag(42), null);
 });

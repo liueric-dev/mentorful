@@ -1,5 +1,6 @@
 import { DOMAIN_LABEL } from "@/lib/domains";
 import { draftRole, tagsOf } from "@/lib/log-content";
+import { journalTag } from "@/lib/strategic-tag";
 import EditableDraft from "./EditableDraft";
 
 export type JournalLog = {
@@ -50,6 +51,7 @@ export default function ConversationJournal({
         const when = l.submitted_at ?? l.created_at;
         const role = draftRole(l, meId);
         const strengthTags = tagsOf(l.strength_tags);
+        const strategicTag = journalTag(l.strategic_tag);
 
         const fields = (
           <dl className="tch-fields">
@@ -102,6 +104,11 @@ export default function ConversationJournal({
           <li key={l.id} className="tch-entry">
             <div className="tch-entry-head">
               {l.domain ? <span className="tch-chip">{DOMAIN_LABEL[l.domain] ?? l.domain}</span> : null}
+              {strategicTag ? (
+                <span className="tch-chip tch-chip-tag">
+                  <span className="tch-chip-key">Strategic tag</span> {strategicTag}
+                </span>
+              ) : null}
               <span className="tch-entry-who">
                 {iHost ? "They observed you" : "You observed them"}
                 {other ? ` · ${other}` : ""}
