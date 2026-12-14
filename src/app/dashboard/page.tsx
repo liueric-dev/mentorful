@@ -3,7 +3,7 @@ import { createClient } from "@/lib/supabase/server";
 import SiteHeader from "@/components/SiteHeader";
 import CultureScanCard from "./CultureScanCard";
 import LogConversationForm from "./LogConversationForm";
-import { submitLog } from "./actions";
+import SubmitLogButton from "./SubmitLogButton";
 import {
   DOMAIN_LABEL,
   ARCHETYPE_LABEL,
@@ -11,6 +11,7 @@ import {
   domainsForTags,
   type TeachingStyle,
 } from "@/lib/domains";
+import { defaultStrategicTag } from "@/lib/strategic-tag";
 
 export const dynamic = "force-dynamic";
 
@@ -116,6 +117,16 @@ export default async function DashboardPage({
         .in("id", partnerIds)
     : { data: [] };
 
+  // V2: a log's strategic tag defaults to the pairing's tag, else its cycle's
+  // strategic priority (never the school's). Cycles are readable same-school.
+  const cycleIds = [...new Set(pairs.map((p) => p.cycle_id).filter(Boolean))];
+  const { data: cycleRows } = cycleIds.length
+    ? await supabase.from("cycles").select("id, strategic_priority").in("id", cycleIds)
+    : { data: [] };
+  const cyclePriority = new Map(
+    (cycleRows ?? []).map((c) => [c.id as string, c.strategic_priority as string | null])
+  );
+
   const partners = new Map(
     (partnerRows ?? []).map((p) => [p.id, p as unknown as Profile])
   );
@@ -135,6 +146,7 @@ export default async function DashboardPage({
     id: p.id,
     partnerName: fullName(partners.get(p.host_id === me.id ? p.visitor_id : p.host_id) ?? null),
     domain: p.domain,
+    defaultTag: defaultStrategicTag(p.strategic_tag, cyclePriority.get(p.cycle_id)),
   }));
 
   return (
@@ -331,14 +343,7 @@ export default async function DashboardPage({
                       ) : null}
                     </dl>
 
-                    {l.status === "draft" ? (
-                      <form action={submitLog} className="tch-submit">
-                        <input type="hidden" name="log_id" value={l.id} />
-                        <button className="btn btn-ghost" type="submit">
-                          Submit this entry
-                        </button>
-                      </form>
-                    ) : null}
+                    {l.status === "draft" ? <SubmitLogButton logId={l.id} /> : null}
                   </li>
                 );
               })}

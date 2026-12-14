@@ -1,10 +1,10 @@
 "use client";
 
-import { useActionState } from "react";
+import { useActionState, useState } from "react";
 import { createLog } from "./actions";
 import { CONCERN_DOMAINS, DOMAIN_LABEL } from "@/lib/domains";
 
-type PairOption = { id: string; partnerName: string; domain: string | null };
+type PairOption = { id: string; partnerName: string; domain: string | null; defaultTag: string };
 
 type State = { ok: boolean; error?: string } | null;
 
@@ -23,6 +23,9 @@ export default function LogConversationForm({ pairs }: { pairs: PairOption[] }) 
     null
   );
 
+  const [pairingId, setPairingId] = useState(pairs[0]?.id ?? "");
+  const pair = pairs.find((p) => p.id === pairingId) ?? pairs[0];
+
   if (pairs.length === 0) {
     return (
       <p className="tch-empty">
@@ -39,7 +42,13 @@ export default function LogConversationForm({ pairs }: { pairs: PairOption[] }) 
         <div className="tch-row">
           <label>
             <span className="mono">With</span>
-            <select name="pairing_id" className="field" required defaultValue={pairs[0].id}>
+            <select
+              name="pairing_id"
+              className="field"
+              required
+              value={pair.id}
+              onChange={(e) => setPairingId(e.target.value)}
+            >
               {pairs.map((p) => (
                 <option key={p.id} value={p.id}>
                   {p.partnerName}
@@ -59,6 +68,20 @@ export default function LogConversationForm({ pairs }: { pairs: PairOption[] }) 
             </select>
           </label>
         </div>
+
+        {/* V2: required, prefilled with the pairing's tag or else the cycle's
+            priority. Keyed on the pairing so choosing another partner restarts
+            it from that pairing's default. */}
+        <label>
+          <span className="mono">Strategic tag</span>
+          <input
+            key={pair.id}
+            name="strategic_tag"
+            className="field"
+            required
+            defaultValue={pair.defaultTag}
+          />
+        </label>
 
         <label>
           <span className="mono">What they’re working toward</span>

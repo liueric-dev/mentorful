@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
+import { submitBlocker, tagFromForm } from "@/lib/strategic-tag";
 
 /**
  * Write paths for the teacher's conversation journal.
@@ -18,7 +19,7 @@ import { createClient } from "@/lib/supabase/server";
  * happens to catch it, which is a thin place to rely on.
  */
 
-type ActionResult = { ok: true } | { ok: false; error: string };
+export type ActionResult = { ok: true } | { ok: false; error: string };
 
 async function me() {
   const supabase = await createClient();
@@ -69,6 +70,11 @@ export async function createLog(formData: FormData): Promise<ActionResult> {
 
   const domain = String(formData.get("domain") ?? "") || pairing.domain;
 
+  // V2: the tag comes from the form (prefilled with the pairing's tag, else the
+  // cycle's priority), trimmed, and is required.
+  const tag = tagFromForm(formData.get("strategic_tag"));
+  if (!tag.ok) return tag;
+
   // status must be 'draft' on insert: 011's insert policy requires it, and the
   // submitted_at CHECK requires submitted_at to be null while it is.
   const { error } = await supabase.from("conversation_logs").insert({
@@ -79,7 +85,7 @@ export async function createLog(formData: FormData): Promise<ActionResult> {
     visitor_id: pairing.visitor_id,
     logged_by: profile.id,
     domain,
-    strategic_tag: pairing.strategic_tag,
+    strategic_tag: tag.tag,
     vision,
     strength_noted: strength,
     more_frequently: text("more_frequently"),
@@ -97,26 +103,40 @@ export async function createLog(formData: FormData): Promise<ActionResult> {
 }
 
 /**
- * Returns void, not a result: it is wired to a plain <form action={...}> with
- * no client state to render an error into. A failure throws, which the route's
- * error boundary surfaces — louder than a silently unchanged draft.
+ * Submits a draft. Returns a result rather than throwing: a thrown error from a
+ * server action reaches the page as a generic message in production, and the
+ * refusal below has to be readable. SubmitLogButton shows it beside the entry.
  */
-export async function submitLog(formData: FormData): Promise<void> {
+export async function submitLog(_prev: ActionResult | null, formData: FormData): Promise<ActionResult> {
   const { supabase, profile } = await me();
-  if (!profile) throw new Error("You need to be signed in.");
+  if (!profile) return { ok: false, error: "You need to be signed in." };
 
   const id = String(formData.get("log_id") ?? "");
-  if (!id) throw new Error("Missing log.");
+  if (!id) return { ok: false, error: "Missing log." };
 
-  // 011's update policy only matches rows that are still drafts, so this can
-  // run exactly once per log. submitted_at has to be set in the same statement
-  // or conversation_logs_submitted_at_check rejects it.
+  // V2: a draft needs a domain and a strategic tag before it is submitted.
+  // Drafts saved before the tag was required may have none. Read through RLS:
+  // only a log the caller is a party to resolves.
+  const { data: draft } = await supabase
+    .from("conversation_logs")
+    .select("id, status, domain, strategic_tag")
+    .eq("id", id)
+    .maybeSingle();
+  if (!draft) return { ok: false, error: "That entry isn't one of yours." };
+  if (draft.status !== "draft") return { ok: false, error: "That entry is already submitted." };
+  const blocker = submitBlocker(draft);
+  if (blocker) return { ok: false, error: blocker };
+
+  // 017's update policy only matches the author's drafts, so this can run
+  // exactly once per log. submitted_at has to be set in the same statement or
+  // conversation_logs_submitted_at_check rejects it.
   const { error } = await supabase
     .from("conversation_logs")
     .update({ status: "submitted", submitted_at: new Date().toISOString() })
     .eq("id", id);
 
-  if (error) throw new Error(`Couldn't submit: ${error.message}`);
+  if (error) return { ok: false, error: `Couldn't submit: ${error.message}` };
 
   revalidatePath("/dashboard");
+  return { ok: true };
 }
