@@ -616,7 +616,7 @@ The headline: structural–efficacy goes **.260 → -.036** under partialling.
 
 ### Still to build
 
-The deck is built — six 16:9 slides in `src/app/report/slides/`, shared shell in `SlideShell.tsx`, layout constants in `src/lib/report/deck.ts`, export in `DeckExport.tsx`. What remains:
+The deck is built — six 16:9 slides in `src/app/report/slides/`, shared shell in `SlideShell.tsx`, layout constants in `src/lib/report/deck.ts`, export (PDF, PNG, and a CSV of the numbers from `src/lib/report/csv.ts`, S5) in `DeckExport.tsx`. What remains:
 
 - ~~**The real participation floor.**~~ Done in this copy (task 11, script `023`): the database enforces it, with headcount = every profile in the school.
 - ~~**Turning off synthetic data.**~~ Done differently in this copy (task 04): `INCLUDE_SYNTHETIC` is gone; only the demo sandbox's database holds synthetic rows (P9).

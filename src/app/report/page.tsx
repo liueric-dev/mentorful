@@ -216,7 +216,13 @@ export default async function ReportPage() {
         )}
 
         <div style={{ margin: "24px 0" }}>
-          <DeckToolbar count={SLIDE_COUNT} />
+          <DeckToolbar
+            count={SLIDE_COUNT}
+            csv={{
+              stats,
+              meta: { survey: load.survey.name, wave: load.survey.wave, includesSynthetic: synthetic },
+            }}
+          />
         </div>
 
         <div style={{ display: "flex", flexDirection: "column", gap: 40 }}>

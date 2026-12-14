@@ -2,6 +2,13 @@
 
 import { useState } from "react";
 import { SLIDE_H, SLIDE_W } from "@/lib/report/deck";
+import {
+  csvFileText,
+  reportCsv,
+  reportCsvFilename,
+  type ReportCsvMeta,
+  type ReportCsvStats,
+} from "@/lib/report/csv";
 
 /**
  * Export controls for the deck.
@@ -126,7 +133,14 @@ export function SlideActions({ index, name }: { index: number; name: string }) {
   );
 }
 
-export function DeckToolbar({ count }: { count: number }) {
+export function DeckToolbar({
+  count,
+  csv,
+}: {
+  count: number;
+  /** The released report's numbers, for the CSV (S5). The page renders the toolbar only for a released report. */
+  csv: { stats: ReportCsvStats; meta: ReportCsvMeta };
+}) {
   const [busy, setBusy] = useState(false);
   const [progress, setProgress] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -180,6 +194,17 @@ export function DeckToolbar({ count }: { count: number }) {
     }
   }
 
+  function downloadCsv() {
+    setError(null);
+    try {
+      // The byte order mark goes on the file only, so Excel reads it as UTF-8.
+      const text = csvFileText(reportCsv(csv.stats, csv.meta));
+      triggerDownload(new Blob([text], { type: "text/csv;charset=utf-8" }), reportCsvFilename(csv.meta.wave));
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
+    }
+  }
+
   return (
     <div style={{ display: "flex", gap: 12, alignItems: "center", flexWrap: "wrap" }}>
       <button
@@ -192,6 +217,9 @@ export function DeckToolbar({ count }: { count: number }) {
       </button>
       <button type="button" style={{ ...btn, padding: "8px 16px" }} disabled={busy} onClick={downloadAllPng}>
         Download all PNGs
+      </button>
+      <button type="button" style={{ ...btn, padding: "8px 16px" }} disabled={busy} onClick={downloadCsv}>
+        Download CSV
       </button>
       {progress && <span style={{ fontSize: 13, color: "#52514e" }}>{progress}</span>}
       {error && <span style={{ color: "#d03b3b", fontSize: 13 }}>{error}</span>}
