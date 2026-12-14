@@ -325,6 +325,14 @@ select conname, pg_get_constraintdef(oid)
   `profiles_deleted` too. `auth_user_id` and `updated_at` are not restored. Apply after `033` and `034`, the same day,
   right after calling `reset_demo()` and removing any test roster rows. **Re-running it retakes the snapshot**; only
   right after a reset. `035_verify.sql` (a bad night through the app's rules; rolled back), then `021_verify.sql`.
+- `028_strategic_alignment.sql` — **WRITTEN, NOT YET APPLIED** (requirements D3, D7; task 22). Adds
+  `public.strategic_alignment(p_cycle)` (`SECURITY DEFINER`, `stable`, `authenticated` only, `42501` unless
+  `is_school_admin()` and the cycle is in `my_school_id()`): jsonb `{submitted, aligned, priority}` for the cycle's
+  submitted records, aligned = tag equal to the cycle's `strategic_priority` after `normalise_tag()` (lower case,
+  whitespace runs collapsed, trimmed). Both counts null under 5 submitted records (P1); `aligned` and `priority` null
+  when the cycle has no priority. Also adds `public.normalise_tag(text)` (immutable; nobody but its owner may execute
+  it). `/admin` needs it for "Aligned to priority" (it shows "n/a" without it). Adds functions only; safe to re-run;
+  ends with a schema cache reload. `028_verify.sql` (rolled back; calls `reset_demo()` first).
 - `scripts/migrate-neon-to-supabase.ts` — **run 2026-09-07, deleted 2026-09-12** (Step 5; it imported `pg`). Step 3 data migration. Recoverable from git history at `2810363~1` if ever needed.
 - `scripts/step0_catalog.sql` is not in this repo — it was the read-only reconciliation used to establish what was actually live before 007. **Its lesson stands: this list is documentation, not truth.** 002 sat here marked applied for weeks while the database said otherwise. Verify against `pg_policies` / `pg_constraint` / `pg_trigger` before trusting any entry.
 

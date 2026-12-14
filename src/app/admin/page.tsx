@@ -4,6 +4,7 @@ import { createClient } from "@/lib/supabase/server";
 import SiteHeader from "@/components/SiteHeader";
 import FacultyMapClient from "./map/FacultyMapClient";
 import { loadReportStats } from "@/lib/report/data";
+import { alignmentMetric } from "@/lib/admin-metrics";
 import {
   CONCERN_DOMAINS,
   STRENGTH_DOMAINS,
@@ -106,10 +107,10 @@ export default async function AdminDashboardPage() {
 
   const [{ data: school }, { data: cycle }, { data: people }, { data: logs }] =
     await Promise.all([
-      supabase.from("schools").select("name, strategic_priority").eq("id", schoolId).maybeSingle(),
+      supabase.from("schools").select("name").eq("id", schoolId).maybeSingle(),
       supabase
         .from("cycles")
-        .select("id, name, status, ends_at")
+        .select("id, name, status, ends_at, strategic_priority")
         .eq("school_id", schoolId)
         .order("ends_at", { ascending: false })
         .limit(1)
@@ -157,6 +158,16 @@ export default async function AdminDashboardPage() {
     : await supabase.rpc("conversation_log_count", { p_cycle: null });
   const conversationCount =
     typeof logCountRpc === "number" ? logCountRpc : (logs ?? []).length;
+
+  // D3, D7: the share of submitted records tagged with the cycle's priority,
+  // from strategic_alignment() (028), which returns totals only and nulls them
+  // under 5 records (P1). An error shows "n/a", never a made-up number.
+  const alignmentRpc = cycle
+    ? await supabase.rpc("strategic_alignment", { p_cycle: cycle.id })
+    : null;
+  const alignment = alignmentRpc
+    ? alignmentMetric(alignmentRpc.data, Boolean(alignmentRpc.error))
+    : alignmentMetric(undefined, false);
 
   const domainCounts: Record<string, number> = {};
   for (const d of CONCERN_DOMAINS) domainCounts[d] = 0;
@@ -227,7 +238,7 @@ export default async function AdminDashboardPage() {
               ) : (
                 "No cycle found"
               )}
-              {school?.strategic_priority ? <> · {school.strategic_priority}</> : null}
+              {cycle?.strategic_priority ? <> · {cycle.strategic_priority}</> : null}
             </p>
             <p className="adm-links">
               <Link href="/admin/cycles">Cycles</Link>
@@ -248,6 +259,7 @@ export default async function AdminDashboardPage() {
           />
           <Metric label="Active pairs" value={String(pairs.length)} note="approved this cycle" />
           <Metric label="Visits" value={String(pairs.length)} note="one per pair" />
+          <Metric label="Aligned to priority" value={alignment.value} note={alignment.note} />
           <Metric
             label="Domains logged"
             value={`${domainsLogged}/${CONCERN_DOMAINS.length}`}
