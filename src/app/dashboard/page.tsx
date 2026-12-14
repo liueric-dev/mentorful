@@ -13,6 +13,7 @@ import {
   type TeachingStyle,
 } from "@/lib/domains";
 import { defaultStrategicTag } from "@/lib/strategic-tag";
+import { pickOpenSurvey } from "@/lib/survey-link";
 
 export const dynamic = "force-dynamic";
 
@@ -140,6 +141,16 @@ export default async function DashboardPage({
   const partners = new Map(
     (partnerRows ?? []).map((p) => [p.id, p as unknown as Profile])
   );
+
+  // The Culture Scan card links to the school's newest open survey (S6). Surveys
+  // are readable by the school's members ("school members can read surveys").
+  const { data: surveyRows } = me.school_id
+    ? await supabase
+        .from("surveys")
+        .select("id, wave, status, closes_at, created_at")
+        .eq("school_id", me.school_id)
+    : { data: [] };
+  const openSurveyId = pickOpenSurvey(surveyRows ?? [], new Date())?.id ?? null;
 
   // The journal. 011 scopes this to logs the caller is host or visitor on.
   const { data: logRows } = await supabase
@@ -302,7 +313,7 @@ export default async function DashboardPage({
           <ConversationJournal logs={logs} meId={me.id} names={names} pairDomains={pairDomains} />
         </section>
 
-        <CultureScanCard />
+        <CultureScanCard surveyId={openSurveyId} />
       </main>
     </>
   );

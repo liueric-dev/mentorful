@@ -1,6 +1,7 @@
 import Link from "next/link";
 import SiteHeader from "@/components/SiteHeader";
 import DemoTryButtons from "@/components/DemoTryButtons";
+import { DEMO_SURVEY_WAVE2_ID } from "@/lib/demo";
 
 /**
  * Landing screen, ported from the app-screens prototype.
@@ -17,7 +18,7 @@ import DemoTryButtons from "@/components/DemoTryButtons";
  */
 
 const DEMOS = [
-  { href: "/survey", title: "Culture Scan", blurb: "Take the survey a teacher takes." },
+  { href: `/survey/${DEMO_SURVEY_WAVE2_ID}`, title: "Culture Scan", blurb: "Take the survey a teacher takes." },
   { href: "/report", title: "Scan report", blurb: "The six slides a school gets back." },
 ];
 

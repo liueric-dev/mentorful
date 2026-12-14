@@ -2,32 +2,39 @@
 
 import Link from "next/link";
 import { useEffect, useSyncExternalStore } from "react";
-
-const PROGRESS_KEY = "mentorful:culture-scan-v2:progress";
-const COMPLETED_KEY = "mentorful:culture-scan-v2:completed";
+import { completedKey, LEGACY_SURVEY_KEYS, progressKey } from "@/lib/survey-link";
 
 type Status = "not-started" | "in-progress" | "completed";
-
-function readStatus(): Status {
-  if (localStorage.getItem(COMPLETED_KEY)) return "completed";
-  if (localStorage.getItem(PROGRESS_KEY)) return "in-progress";
-  return "not-started";
-}
 
 /** Read on each render. As before, the card does not listen for changes made in other tabs. */
 function subscribe() {
   return () => {};
 }
 
-export default function CultureScanCard() {
+/**
+ * The Culture Scan card. `surveyId` is the school's open survey (the dashboard
+ * picks the newest open one), or null when there is none. Status comes from this
+ * device's localStorage for that survey, so finishing one wave doesn't mark the
+ * next as done (requirement S6).
+ */
+export default function CultureScanCard({ surveyId }: { surveyId: string | null }) {
   // localStorage exists only in the browser. The server render, and the first
   // render while hydrating, use the server snapshot (null, shown as "…"), so the
   // HTML matches; React then re-renders with the real status.
-  const status = useSyncExternalStore<Status | null>(subscribe, readStatus, () => null);
+  const status = useSyncExternalStore<Status | null>(
+    subscribe,
+    () => {
+      if (!surveyId) return null;
+      if (localStorage.getItem(completedKey(surveyId))) return "completed";
+      if (localStorage.getItem(progressKey(surveyId))) return "in-progress";
+      return "not-started";
+    },
+    () => null
+  );
 
+  // The keys used before S6 (v1, and v2 without a survey id) are cleared once.
   useEffect(() => {
-    localStorage.removeItem("mentorful:culture-scan:progress");
-    localStorage.removeItem("mentorful:culture-scan:completed");
+    for (const key of LEGACY_SURVEY_KEYS) localStorage.removeItem(key);
   }, []);
 
   const label =
@@ -55,8 +62,14 @@ export default function CultureScanCard() {
       }}
     >
       <h2 style={{ margin: 0 }}>School Culture Scan</h2>
-      <p style={{ margin: 0 }}>Status: {label}</p>
-      {cta && <Link href="/survey">{cta}</Link>}
+      {surveyId ? (
+        <>
+          <p style={{ margin: 0 }}>Status: {label}</p>
+          {cta && <Link href={`/survey/${surveyId}`}>{cta}</Link>}
+        </>
+      ) : (
+        <p style={{ margin: 0 }}>Your school has no open Culture Scan right now.</p>
+      )}
     </section>
   );
 }
