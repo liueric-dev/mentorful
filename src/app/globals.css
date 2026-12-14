@@ -2059,6 +2059,12 @@ button.demo {
   font-size: 14px;
 }
 
+.adm-cycle-loading {
+  align-self: center;
+  color: var(--muted);
+  font-size: 13px;
+}
+
 /* ------------------------------------------- launch and close a Culture Scan (S4, task 35) */
 
 /* /admin/survey: the launch form, "Close now" with its warning, and the demo's note in its place. */

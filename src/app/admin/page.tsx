@@ -5,6 +5,7 @@ import SiteHeader from "@/components/SiteHeader";
 import FacultyMapClient from "./map/FacultyMapClient";
 import AdminScanCard from "./AdminScanCard";
 import LearningTotalsCard from "./LearningTotalsCard";
+import CyclePicker from "./CyclePicker";
 import { parseLearningTotals } from "@/lib/learning-record";
 import { loadReportStats } from "@/lib/report/data";
 import { cycleDateRange, cycleFromParam, cyclesNewestFirst } from "@/lib/cycles";
@@ -129,7 +130,10 @@ export default async function AdminDashboardPage({
 
   const schoolId = me.school_id;
 
-  const [{ data: school }, { data: cycleRows }, { data: people }] =
+  // Everything that doesn't depend on the picked cycle, at once: each of these
+  // is a round trip to Supabase, and run one after another they were most of
+  // the page's time.
+  const [{ data: school }, { data: cycleRows }, { data: people }, { count: pendingRequests }, report] =
     await Promise.all([
       supabase.from("schools").select("name").eq("id", schoolId).maybeSingle(),
       supabase
@@ -146,6 +150,15 @@ export default async function AdminDashboardPage({
         .eq("role", "teacher")
         .order("department")
         .order("last_name"),
+      // C3: requests waiting for this lead, any cycle (task 16).
+      supabase
+        .from("pairings")
+        .select("id", { count: "exact", head: true })
+        .eq("school_id", schoolId)
+        .eq("status", "pending"),
+      // CTE = the Culture Scan's efficacy dimension. Server-only,
+      // aggregate-only; not by cycle.
+      loadReportStats(schoolId),
     ]);
 
   // C2: the cycle in the address if it is one of this school's, else the
@@ -154,21 +167,22 @@ export default async function AdminDashboardPage({
   const cycles = cyclesNewestFirst((cycleRows ?? []) as CycleRow[]);
   const cycle = cycleFromParam(cycles, cycleParam);
 
-  // C3: requests waiting for this lead, any cycle (task 16).
-  const { count: pendingRequests } = await supabase
-    .from("pairings")
-    .select("id", { count: "exact", head: true })
-    .eq("school_id", schoolId)
-    .eq("status", "pending");
-
-  const { data: pairings } = cycle
-    ? await supabase
-        .from("pairings")
-        .select("id, host_id, visitor_id, domain, strategic_tag")
-        .eq("school_id", schoolId)
-        .eq("cycle_id", cycle.id)
-        .eq("status", "approved")
-    : { data: [] as Pair[] };
+  // The cycle's figures, at once. Each is explained where it is used below.
+  const [{ data: pairings }, { data: logCountRpc }, alignmentRpc, completionRpc, learningRpc] =
+    await Promise.all([
+      cycle
+        ? supabase
+            .from("pairings")
+            .select("id, host_id, visitor_id, domain, strategic_tag")
+            .eq("school_id", schoolId)
+            .eq("cycle_id", cycle.id)
+            .eq("status", "approved")
+        : Promise.resolve({ data: [] as Pair[] }),
+      supabase.rpc("conversation_log_count", { p_cycle: cycle ? cycle.id : null }),
+      cycle ? supabase.rpc("strategic_alignment", { p_cycle: cycle.id }) : Promise.resolve(null),
+      cycle ? supabase.rpc("completion_totals", { p_cycle: cycle.id }) : Promise.resolve(null),
+      cycle ? supabase.rpc("professional_learning_totals", { p_cycle: cycle.id }) : Promise.resolve(null),
+    ]);
 
   const faculty = (people ?? []) as Row[];
   const pairs = (pairings ?? []) as Pair[];
@@ -181,9 +195,6 @@ export default async function AdminDashboardPage({
   // never content. Leadership sees that coaching is happening, never what was
   // said. If the function is missing the RPC errors and we fall back to the
   // rows we can actually read, which is the honest floor.
-  const { data: logCountRpc } = cycle
-    ? await supabase.rpc("conversation_log_count", { p_cycle: cycle.id })
-    : await supabase.rpc("conversation_log_count", { p_cycle: null });
   const { data: logs } =
     typeof logCountRpc === "number"
       ? { data: null }
@@ -199,9 +210,6 @@ export default async function AdminDashboardPage({
   // aligned count under 5 or with fewer than 5 not aligned (P17), which reads
   // "fewer than 5" or "all but fewer than 5". An error shows "n/a", never a
   // made-up number.
-  const alignmentRpc = cycle
-    ? await supabase.rpc("strategic_alignment", { p_cycle: cycle.id })
-    : null;
   const alignment = alignmentRpc
     ? alignmentMetric(alignmentRpc.data, Boolean(alignmentRpc.error))
     : alignmentMetric(undefined, false);
@@ -213,17 +221,11 @@ export default async function AdminDashboardPage({
   // in a column would be hidden (P14) are null, with the reason in "hidden";
   // the headcounts and visits are always shown. An error leaves the card out
   // and Visits at "n/a".
-  const completionRpc = cycle
-    ? await supabase.rpc("completion_totals", { p_cycle: cycle.id })
-    : null;
   const completion =
     completionRpc && !completionRpc.error ? parseCompletionTotals(completionRpc.data) : null;
 
   // H3: records, teacher-hours and teachers taking part in the cycle, from the
   // recorded visit and debrief times (043). Totals only; under 5 hidden (P1).
-  const learningRpc = cycle
-    ? await supabase.rpc("professional_learning_totals", { p_cycle: cycle.id })
-    : null;
   const learning = learningRpc && !learningRpc.error ? parseLearningTotals(learningRpc.data) : null;
 
   const domainCounts: Record<string, number> = {};
@@ -231,8 +233,6 @@ export default async function AdminDashboardPage({
   for (const p of pairs) if (p.domain && p.domain in domainCounts) domainCounts[p.domain]++;
   const domainsLogged = Object.values(domainCounts).filter((n) => n > 0).length;
 
-  // CTE = the Culture Scan's efficacy dimension. Server-only, aggregate-only.
-  const report = await loadReportStats(schoolId);
   const cte =
     report.status === "ok" ? report.stats.dimensions.efficacy.mean : null;
   const cteN = report.status === "ok" ? report.stats.n : null;
@@ -298,21 +298,13 @@ export default async function AdminDashboardPage({
               {cycle?.strategic_priority ? <> · {cycle.strategic_priority}</> : null}
             </p>
             {cycle ? (
-              <form method="get" action="/admin" className="adm-cycle-pick">
-                <label>
-                  <span className="mono">Cycle</span>
-                  <select name="cycle" defaultValue={cycle.id} className="field">
-                    {cycles.map((c) => (
-                      <option key={c.id} value={c.id}>
-                        {c.name} · {c.status ?? "no status"} · {cycleDateRange(c.starts_at, c.ends_at)}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-                <button type="submit" className="btn btn-ghost btn-small">
-                  Show
-                </button>
-              </form>
+              <CyclePicker
+                selected={cycle.id}
+                cycles={cycles.map((c) => ({
+                  id: c.id,
+                  label: `${c.name} · ${c.status ?? "no status"} · ${cycleDateRange(c.starts_at, c.ends_at)}`,
+                }))}
+              />
             ) : null}
             <p className="adm-links">
               <Link href="/admin/cycles">Cycles</Link>
@@ -436,7 +428,9 @@ export default async function AdminDashboardPage({
             </span>
           </div>
           <div className="adm-map">
-            <FacultyMapClient users={mapUsers} edges={mapEdges} />
+            {/* Keyed by cycle: picking a cycle no longer reloads the page, and the
+                map lays itself out only when it mounts. */}
+            <FacultyMapClient key={cycle?.id ?? "none"} users={mapUsers} edges={mapEdges} />
           </div>
         </section>
 
