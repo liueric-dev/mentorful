@@ -48,19 +48,44 @@ export function alignmentMetric(result: unknown, failed: boolean): Metric {
   };
 }
 
-/** What a hidden count (P1: under 5, zero included) reads as on the page. */
-export const HIDDEN_COUNT = "fewer than 5";
+/**
+ * Why the database hid a participation count (scripts 029, 037):
+ *  - "few": under 5, zero included (P1);
+ *  - "most": fewer than 5 people left out, so the count would name them (P14);
+ *  - "secondary": shown on its own it would let a hidden count in the same
+ *    column be worked out by subtraction from the school total (P14).
+ */
+export type HiddenReason = "few" | "most" | "secondary";
+
+/** What each hidden count reads as on the page. */
+export const HIDDEN_LABEL: Record<HiddenReason, string> = {
+  few: "fewer than 5",
+  most: "all but fewer than 5",
+  secondary: "hidden",
+};
+
+/** What a hidden count reads as when the database didn't say why (029, before 037): under 5 (P1). */
+export const HIDDEN_COUNT = HIDDEN_LABEL.few;
 
 /**
  * A participation cell (requirement D1): `count` as a whole percent of
- * `teachers`. A null count was hidden by the database (P1) and reads
- * "fewer than 5"; it is never turned into a number.
+ * `teachers`. A null count was hidden by the database and reads as its
+ * reason's label ("fewer than 5" when no reason is given); it is never turned
+ * into a number.
  */
-export function participationPercent(count: number | null, teachers: number): string {
-  if (count === null) return HIDDEN_COUNT;
+export function participationPercent(
+  count: number | null,
+  teachers: number,
+  reason?: HiddenReason,
+): string {
+  if (count === null) return HIDDEN_LABEL[reason ?? "few"];
   if (!(teachers > 0)) return "n/a";
   return wholePercent(count, teachers);
 }
+
+export const MEASURES = ["hosted", "visited", "debrief", "complete"] as const;
+
+export type Measure = (typeof MEASURES)[number];
 
 export type CompletionCounts = {
   teachers: number;
@@ -68,6 +93,8 @@ export type CompletionCounts = {
   visited: number | null;
   debrief: number | null;
   complete: number | null;
+  /** Why each null measure is hidden; a shown measure has no key. */
+  hidden: Partial<Record<Measure, HiddenReason>>;
 };
 
 export type CompletionTotals = CompletionCounts & {
@@ -75,29 +102,53 @@ export type CompletionTotals = CompletionCounts & {
   departments: (CompletionCounts & { department: string })[];
 };
 
-function hidden(value: unknown): number | null | undefined {
+function hiddenCount(value: unknown): number | null | undefined {
   if (value === null) return null;
   return count(value) ?? undefined;
+}
+
+function isReason(value: unknown): value is HiddenReason {
+  return value === "few" || value === "most" || value === "secondary";
 }
 
 function counts(raw: unknown): CompletionCounts | null {
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
   const r = raw as Record<string, unknown>;
   const teachers = count(r.teachers);
-  const [hosted, visited, debrief, complete] = [r.hosted, r.visited, r.debrief, r.complete].map(hidden);
-  if (teachers === null || [hosted, visited, debrief, complete].includes(undefined)) return null;
-  return {
+  if (teachers === null) return null;
+
+  // Before 037 there is no "hidden": every null was under 5 (P1).
+  const given = r.hidden;
+  if (given !== undefined && (!given || typeof given !== "object" || Array.isArray(given))) return null;
+  const reasons = given as Record<string, unknown> | undefined;
+
+  const result: CompletionCounts = {
     teachers,
-    hosted: hosted as number | null,
-    visited: visited as number | null,
-    debrief: debrief as number | null,
-    complete: complete as number | null,
+    hosted: null,
+    visited: null,
+    debrief: null,
+    complete: null,
+    hidden: {},
   };
+  for (const m of MEASURES) {
+    const value = hiddenCount(r[m]);
+    if (value === undefined) return null;
+    const reason = reasons?.[m];
+    if (value !== null) {
+      // A number with a reason to hide it is contradictory: show nothing rather than guess.
+      if (reason !== undefined) return null;
+      result[m] = value;
+      continue;
+    }
+    // A null the database names no known reason for reads "hidden", which is true whatever the reason was.
+    result.hidden[m] = reasons === undefined ? "few" : isReason(reason) ? reason : "secondary";
+  }
+  return result;
 }
 
 /**
- * The result of `completion_totals()` (script 029), checked. Anything of the
- * wrong shape gives null, so the page shows "n/a" rather than a guess.
+ * The result of `completion_totals()` (scripts 029, 037), checked. Anything of
+ * the wrong shape gives null, so the page shows "n/a" rather than a guess.
  */
 export function parseCompletionTotals(raw: unknown): CompletionTotals | null {
   const school = counts(raw);

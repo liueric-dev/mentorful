@@ -9,7 +9,7 @@ import {
   alignmentMetric,
   parseCompletionTotals,
   participationPercent,
-  type CompletionCounts,
+  type Measure,
 } from "@/lib/admin-metrics";
 import {
   CONCERN_DOMAINS,
@@ -177,8 +177,11 @@ export default async function AdminDashboardPage() {
 
   // C5, D1: who hosted, visited, wrote a debrief and did all three, from
   // submitted records, school-wide and by department. completion_totals()
-  // (029) returns totals only and nulls every count under 5 (P1) except the
-  // headcounts and visits. An error leaves the card out and Visits at "n/a".
+  // (029, redefined by 037) returns totals only: every count under 5 (P1),
+  // every count with fewer than 5 left out, and a second cell where only one
+  // in a column would be hidden (P14) are null, with the reason in "hidden";
+  // the headcounts and visits are always shown. An error leaves the card out
+  // and Visits at "n/a".
   const completionRpc = cycle
     ? await supabase.rpc("completion_totals", { p_cycle: cycle.id })
     : null;
@@ -313,7 +316,7 @@ export default async function AdminDashboardPage() {
                 {PARTICIPATION.map(([key, label]) => (
                   <div key={key} className="adm-part-stat">
                     <span className="mono">{label}</span>
-                    <b>{participationPercent(completion[key], completion.teachers)}</b>
+                    <b>{participationPercent(completion[key], completion.teachers, completion.hidden[key])}</b>
                     <span className="adm-metric-note">
                       {completion[key] === null
                         ? `of ${completion.teachers} teachers`
@@ -343,7 +346,7 @@ export default async function AdminDashboardPage() {
                           <td>{d.teachers}</td>
                           {PARTICIPATION.map(([key]) => (
                             <td key={key} className={d[key] === null ? "adm-hidden" : undefined}>
-                              {participationPercent(d[key], d.teachers)}
+                              {participationPercent(d[key], d.teachers, d.hidden[key])}
                             </td>
                           ))}
                         </tr>
@@ -353,7 +356,9 @@ export default async function AdminDashboardPage() {
                 </div>
               ) : null}
               <p className="adm-foot">
-                Worked out from submitted records. Counts under 5 are hidden to protect privacy.
+                Worked out from submitted records. Counts under 5, and counts where fewer than 5 people are
+                left out, are hidden to protect privacy. Where only one count in a column would be hidden, a
+                second one is too (“hidden”), so it can’t be worked out from the total.
               </p>
             </>
           ) : (
@@ -532,7 +537,7 @@ export default async function AdminDashboardPage() {
 }
 
 /** The participation columns, in the order the spec names them. */
-const PARTICIPATION: [Exclude<keyof CompletionCounts, "teachers">, string][] = [
+const PARTICIPATION: [Measure, string][] = [
   ["hosted", "Hosted"],
   ["visited", "Visited"],
   ["debrief", "Debrief"],

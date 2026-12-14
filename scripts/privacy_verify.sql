@@ -18,6 +18,8 @@
 --       report's banner is app only
 --   P12 a visitor holds nothing beyond the survey, by catalogue: here (every table, view, sequence and function in
 --       public and graphql_public, directly or through PUBLIC; no USAGE on survey_private or demo_baseline)
+--   P14 completion totals don't give one person away by complement or subtraction: 037_verify.sql (counts with
+--       fewer than 5 left out hidden, secondary suppression per measure); 029_verify.sql for the counting rules
 --
 -- Signs in as the first login, linked inside the transaction to the sample admin Morgan Reyes (as 018_verify does),
 -- and as anon. Fixtures (an open survey, a cycle with logs) are made as postgres and rolled back. Prints PASS or

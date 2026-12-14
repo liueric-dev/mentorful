@@ -7,9 +7,11 @@
 --   * 51 teachers (the two admins are not teachers); hosted 32, visited 33, debrief 32, complete 14; visits 33
 --     (34 approved pairings, all but ...0101 with a submitted record). Visited and debrief differ by one because
 --     the demo log (...0201) was written by its host, Grace Clark; every seed log was written by the visitor.
---   * by department, counts under 5 (zero included) are null: every department's "complete" is (3 at most;
---     Learning Support and Technology have 0); English, Math and Science show hosted, visited and debrief.
---   * a draft on ...0101 changes nothing; submitted, Priya has hosted (33, Science 6) and visits is 34.
+--   * by department, every count is null: counts under 5 (zero included; every department's "complete" is 3 at
+--     most, Learning Support and Technology have 0), and since 037 also counts with fewer than 5 left out
+--     (English, Math and Science's hosted, visited and debrief, 5 or 6 of 8). 037_verify checks the reasons.
+--   * a draft on ...0101 changes nothing; submitted, Priya has hosted (33; Science's 6 of 8 stays hidden) and
+--     visits is 34.
 --   * a teacher with no department appears under "Unassigned", sorted last.
 --   * refusals: a teacher, another school's cycle, a missing cycle, another school's admin, and anon.
 -- Run as postgres:
@@ -70,8 +72,9 @@ declare
                              'coalesce(d ->> ''debrief'', ''-''), coalesce(d ->> ''complete'', ''-'')), ''; '' order by o) '
                              'from jsonb_array_elements(public.completion_totals(%L) -> ''departments'') '
                              'with ordinality x(d, o)';
-  depts     constant text := 'Arts 5 -/-/-/-; English 8 5/5/5/-; History 5 -/-/-/-; Learning Support 5 -/-/-/-; '
-                             'Math 8 6/5/5/-; PE/Health 4 -/-/-/-; Science 8 5/6/5/-; Technology 3 -/-/-/-; '
+  -- Since 037 every department cell is null (see above); the headcounts stay.
+  depts     constant text := 'Arts 5 -/-/-/-; English 8 -/-/-/-; History 5 -/-/-/-; Learning Support 5 -/-/-/-; '
+                             'Math 8 -/-/-/-; PE/Health 4 -/-/-/-; Science 8 -/-/-/-; Technology 3 -/-/-/-; '
                              'World Languages 5 -/-/-/-';
 begin
   if lead_sub is null or teach_sub is null
@@ -111,7 +114,7 @@ begin
     ('lead', 'the draft submitted: school-wide',
      pg_temp.call_as(lead_sub, format(school_q, cyc)), '51 / 33 / 33 / 32 / 14 / 34'),
     ('lead', 'the draft submitted: by department',
-     pg_temp.call_as(lead_sub, format(dept_q, cyc)), replace(depts, 'Science 8 5/6/5/-', 'Science 8 6/6/5/-'));
+     pg_temp.call_as(lead_sub, format(dept_q, cyc)), depts);   -- Science's 6 of 8 hosted is hidden (037)
 
   -- 3. A teacher with no department.
   insert into public.profiles (id, school_id, email, first_name, role)

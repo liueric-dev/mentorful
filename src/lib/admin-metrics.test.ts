@@ -53,32 +53,123 @@ test("no cycle to ask about", () => {
   assert.deepEqual(alignmentMetric(undefined, false), { value: "n/a", note: "no cycle" });
 });
 
-test("participation percents: hidden counts read 'fewer than 5'", () => {
+test("participation percents: hidden counts read as their reason", () => {
   assert.equal(participationPercent(32, 51), "63%");
   assert.equal(participationPercent(33, 51), "65%");
   assert.equal(participationPercent(14, 51), "27%");
   assert.equal(participationPercent(null, 51), "fewer than 5");
   assert.equal(participationPercent(null, 3), "fewer than 5");
   assert.equal(participationPercent(null, 0), "fewer than 5");
+  assert.equal(participationPercent(null, 8, "few"), "fewer than 5");
+  assert.equal(participationPercent(null, 8, "most"), "all but fewer than 5");
+  assert.equal(participationPercent(null, 12, "secondary"), "hidden");
   assert.equal(participationPercent(5, 0), "n/a");
 });
 
+// The demo cycle as 037 returns it (two departments of nine).
 const demoTotals = {
   teachers: 51,
   hosted: 32,
   visited: 33,
   debrief: 32,
   complete: 14,
+  hidden: {},
   visits: 33,
   departments: [
-    { department: "Arts", teachers: 5, hosted: null, visited: null, debrief: null, complete: null },
-    { department: "Math", teachers: 8, hosted: 6, visited: 5, debrief: 5, complete: null },
+    {
+      department: "Arts",
+      teachers: 5,
+      hosted: null,
+      visited: null,
+      debrief: null,
+      complete: null,
+      hidden: { hosted: "few", visited: "few", debrief: "few", complete: "few" },
+    },
+    {
+      department: "Math",
+      teachers: 8,
+      hosted: null,
+      visited: null,
+      debrief: null,
+      complete: null,
+      hidden: { hosted: "most", visited: "most", debrief: "most", complete: "few" },
+    },
   ],
 };
 
 test("completion totals of the right shape are kept as they are", () => {
   assert.deepEqual(parseCompletionTotals(demoTotals), demoTotals);
   assert.deepEqual(parseCompletionTotals({ ...demoTotals, departments: [] }), { ...demoTotals, departments: [] });
+});
+
+test("each band is read: few, most and secondary", () => {
+  const raw = {
+    teachers: 46,
+    hosted: 22,
+    visited: 22,
+    debrief: null,
+    complete: null,
+    hidden: { debrief: "most", complete: "few" },
+    visits: 22,
+    departments: [
+      { department: "Alpha", teachers: 12, hosted: 7, visited: 7, debrief: 7, complete: 7, hidden: {} },
+      {
+        department: "Epsilon",
+        teachers: 12,
+        hosted: null,
+        visited: 6,
+        debrief: 6,
+        complete: 6,
+        hidden: { hosted: "secondary" },
+      },
+      { department: "Gamma", teachers: 10, hosted: null, visited: 6, debrief: 6, complete: 6, hidden: { hosted: "few" } },
+    ],
+  };
+  const t = parseCompletionTotals(raw);
+  assert.ok(t);
+  assert.deepEqual(t.hidden, { debrief: "most", complete: "few" });
+  assert.equal(participationPercent(t.debrief, t.teachers, t.hidden.debrief), "all but fewer than 5");
+  assert.equal(participationPercent(t.complete, t.teachers, t.hidden.complete), "fewer than 5");
+  assert.equal(participationPercent(t.hosted, t.teachers, t.hidden.hosted), "48%");
+  const [alpha, epsilon, gamma] = t.departments;
+  assert.deepEqual(alpha.hidden, {});
+  assert.equal(participationPercent(epsilon.hosted, epsilon.teachers, epsilon.hidden.hosted), "hidden");
+  assert.equal(participationPercent(gamma.hosted, gamma.teachers, gamma.hidden.hosted), "fewer than 5");
+});
+
+test("no 'hidden' (029, before 037): every null reads 'fewer than 5'", () => {
+  const old = {
+    teachers: 51,
+    hosted: 32,
+    visited: 33,
+    debrief: 32,
+    complete: 14,
+    visits: 33,
+    departments: [{ department: "English", teachers: 8, hosted: 5, visited: 5, debrief: 5, complete: null }],
+  };
+  const t = parseCompletionTotals(old);
+  assert.ok(t);
+  assert.deepEqual(t.hidden, {});
+  assert.deepEqual(t.departments[0].hidden, { complete: "few" });
+  assert.equal(participationPercent(t.departments[0].complete, 8, t.departments[0].hidden.complete), "fewer than 5");
+});
+
+test("a null with no known reason reads 'hidden', never a band it may not be", () => {
+  const t = parseCompletionTotals({
+    ...demoTotals,
+    complete: null,
+    hidden: { complete: "tiny" },
+    departments: [{ ...demoTotals.departments[0], hidden: { hosted: "few" } }],
+  });
+  assert.ok(t);
+  assert.equal(t.hidden.complete, "secondary");
+  assert.equal(participationPercent(t.complete, 51, t.hidden.complete), "hidden");
+  assert.deepEqual(t.departments[0].hidden, {
+    hosted: "few",
+    visited: "secondary",
+    debrief: "secondary",
+    complete: "secondary",
+  });
 });
 
 test("completion totals of the wrong shape give null", () => {
@@ -89,6 +180,10 @@ test("completion totals of the wrong shape give null", () => {
   assert.equal(parseCompletionTotals({ ...demoTotals, hosted: "32" }), null);
   assert.equal(parseCompletionTotals({ ...demoTotals, complete: undefined }), null);
   assert.equal(parseCompletionTotals({ ...demoTotals, departments: null }), null);
+  assert.equal(parseCompletionTotals({ ...demoTotals, hidden: null }), null);
+  assert.equal(parseCompletionTotals({ ...demoTotals, hidden: ["hosted"] }), null);
+  // A number the database also says is hidden is contradictory.
+  assert.equal(parseCompletionTotals({ ...demoTotals, hidden: { hosted: "few" } }), null);
   assert.equal(
     parseCompletionTotals({ ...demoTotals, departments: [{ ...demoTotals.departments[0], department: null }] }),
     null,

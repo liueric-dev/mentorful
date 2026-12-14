@@ -408,7 +408,7 @@ select conname, pg_get_constraintdef(oid)
   submitted record (`logged_by`); visits = such pairings; department null is "Unassigned". Every count but `teachers`
   and `visits` is null under 5 (P1). `/admin` needs it for Participation and Visits ("n/a" without it). Adds a
   function only; safe to re-run; ends with a schema cache reload. `029_verify.sql` (rolled back; calls `reset_demo()`
-  first).
+  first). **Redefined by `037`**; do not re-run `029` after `037`.
 - `036_cycle_dates_check.sql` — **applied 2026-12-14 to this copy's project** (requirement C10; task 24). Adds `cycles_dates_check
   CHECK (starts_at is null or ends_at is null or ends_at > starts_at)` to `cycles`. Preflight: refuses, naming them,
   if any cycle already ends on or before its start (changes no rows; on live, apply right after `reset_demo()`, which
@@ -416,6 +416,19 @@ select conname, pg_get_constraintdef(oid)
   means nothing to do; `cycles_dates_check` with another definition stops it. Asserts exactly one such validated
   CHECK. `reset_demo()` is unaffected (the demo cycle runs 2025-09-01 to 2025-12-20). `/admin/cycles` maps the
   `23514` to the form's own message, and works before or after the script. `036_verify.sql` (rolled back).
+- `037_completion_complement.sql` — **WRITTEN, NOT YET APPLIED** (requirement P14, with P1; task 29). Redefines
+  `029`'s `completion_totals(p_cycle)` (same gate, counting rules, `SECURITY DEFINER`, `stable`, `authenticated`
+  only) so a count can't give one person away by complement or subtraction. Each of hosted, visited, debrief and
+  complete, school-wide and per department, is null when it is under 5 (`"few"`), when fewer than 5 are left out
+  (`"most"`; a group of under 10 is `"few"`), or, per measure, when exactly one department cell would otherwise be
+  hidden while the school's is shown: then the shown department cell with the smallest count (ties by name, collate
+  `"C"`) is hidden too (`"secondary"`). A `hidden` object next to the counts names the reason for each null (`{}`
+  when none). `teachers` and `visits` stay shown. Departments sort by name, collate `"C"`, "Unassigned" last. In the
+  demo every department has under 10 teachers, so every department cell is hidden (English, Math and Science's
+  hosted, visited and debrief as `"most"`); the school-wide figures are unchanged. `/admin` reads `hidden` and works
+  with `029`'s shape too (every null reads "fewer than 5"). Asserts its end state; safe to re-run; ends with a schema
+  cache reload. `037_verify.sql` (rolled back; calls `reset_demo()` first); `029_verify.sql`'s department figures
+  expect it.
 - `scripts/migrate-neon-to-supabase.ts` — **run 2026-09-07, deleted 2026-09-12** (Step 5; it imported `pg`). Step 3 data migration. Recoverable from git history at `2810363~1` if ever needed.
 - `scripts/step0_catalog.sql` is not in this repo — it was the read-only reconciliation used to establish what was actually live before 007. **Its lesson stands: this list is documentation, not truth.** 002 sat here marked applied for weeks while the database said otherwise. Verify against `pg_policies` / `pg_constraint` / `pg_trigger` before trusting any entry.
 
