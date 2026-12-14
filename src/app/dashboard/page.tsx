@@ -2,6 +2,7 @@ import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import SiteHeader from "@/components/SiteHeader";
 import CultureScanCard from "./CultureScanCard";
+import CycleStatusCard from "./CycleStatusCard";
 import LogConversationForm from "./LogConversationForm";
 import PairingRequests from "./PairingRequests";
 import ConversationJournal, { type JournalLog } from "./ConversationJournal";
@@ -14,6 +15,8 @@ import {
 } from "@/lib/domains";
 import { defaultStrategicTag } from "@/lib/strategic-tag";
 import { pickOpenSurvey } from "@/lib/survey-link";
+import { pickCurrentCycle } from "@/lib/cycles";
+import { cycleStatus, type StatusLog } from "@/lib/cycle-status";
 
 export const dynamic = "force-dynamic";
 
@@ -111,7 +114,7 @@ export default async function DashboardPage({
   // Pairings the caller is in. RLS restricts these to their own either way.
   const { data: pairingRows } = await supabase
     .from("pairings")
-    .select("id, host_id, visitor_id, domain, strategic_tag, cycle_id")
+    .select("id, host_id, visitor_id, domain, strategic_tag, cycle_id, status")
     .or(`host_id.eq.${me.id},visitor_id.eq.${me.id}`)
     .eq("status", "approved");
 
@@ -128,15 +131,27 @@ export default async function DashboardPage({
         .in("id", partnerIds)
     : { data: [] };
 
-  // V2: a log's strategic tag defaults to the pairing's tag, else its cycle's
-  // strategic priority (never the school's). Cycles are readable same-school.
-  const cycleIds = [...new Set(pairs.map((p) => p.cycle_id).filter(Boolean))];
-  const { data: cycleRows } = cycleIds.length
-    ? await supabase.from("cycles").select("id, strategic_priority").in("id", cycleIds)
+  // The school's cycles ("same school reads cycles"). V2: a log's strategic tag
+  // defaults to the pairing's tag, else its cycle's strategic priority (never
+  // the school's). T1: the current cycle, for the status card and the co-mentor
+  // list (a pairing's cycle is always in the pairing's school, 019).
+  const { data: cycleRows } = me.school_id
+    ? await supabase
+        .from("cycles")
+        .select("id, name, status, starts_at, ends_at, strategic_priority")
+        .eq("school_id", me.school_id)
     : { data: [] };
-  const cyclePriority = new Map(
-    (cycleRows ?? []).map((c) => [c.id as string, c.strategic_priority as string | null])
-  );
+  const cycles = (cycleRows ?? []) as {
+    id: string;
+    name: string;
+    status: string | null;
+    starts_at: string | null;
+    ends_at: string | null;
+    strategic_priority: string | null;
+  }[];
+  const cyclePriority = new Map(cycles.map((c) => [c.id, c.strategic_priority]));
+  const currentCycle = pickCurrentCycle(cycles);
+  const cyclePairs = currentCycle ? pairs.filter((p) => p.cycle_id === currentCycle.id) : [];
 
   const partners = new Map(
     (partnerRows ?? []).map((p) => [p.id, p as unknown as Profile])
@@ -156,12 +171,22 @@ export default async function DashboardPage({
   const { data: logRows } = await supabase
     .from("conversation_logs")
     .select(
-      "id, pairing_id, domain, strategic_tag, vision, strength_noted, more_frequently, less_frequently, resources, status, submitted_at, created_at, host_id, visitor_id, logged_by, strength_tags"
+      "id, pairing_id, cycle_id, domain, strategic_tag, vision, strength_noted, more_frequently, less_frequently, resources, status, submitted_at, created_at, host_id, visitor_id, logged_by, strength_tags"
     )
     .order("submitted_at", { ascending: false, nullsFirst: true })
     .order("created_at", { ascending: false });
 
   const logs = (logRows ?? []) as JournalLog[];
+
+  // T1: hosted, visited and debrief written in the current cycle (C5's rules).
+  const myCycleStatus = currentCycle
+    ? cycleStatus({
+        meId: me.id,
+        cycleId: currentCycle.id,
+        pairings: pairs,
+        logs: (logRows ?? []) as StatusLog[],
+      })
+    : null;
   // For the journal: co-mentors' names, and each pairing's domain (the edit
   // form's fallback for a draft saved without one, V11).
   const names = new Map([...partners].map(([id, p]) => [id, fullName(p)]));
@@ -187,6 +212,9 @@ export default async function DashboardPage({
           <p className="mono tch-eyebrow">Your dashboard</p>
           <h1>{fullName(me)}</h1>
         </header>
+
+        {/* T1: the teacher's own status in the current cycle (task 31). */}
+        <CycleStatusCard cycle={currentCycle} status={myCycleStatus} />
 
         <div className="tch-top">
           {/* ------------------------------------------------ profile card */}
@@ -231,14 +259,16 @@ export default async function DashboardPage({
           <section className="tch-card">
             <div className="tch-card-head">
               <h2>Your co-mentors</h2>
-              <span className="mono">{pairs.length} this cycle</span>
+              <span className="mono">
+                {cyclePairs.length} in {currentCycle?.name ?? "this cycle"}
+              </span>
             </div>
 
-            {pairs.length === 0 ? (
+            {cyclePairs.length === 0 ? (
               <p className="tch-empty">No pairings this cycle yet.</p>
             ) : (
               <ul className="tch-mentors">
-                {pairs.map((p) => {
+                {cyclePairs.map((p) => {
                   const partner = partners.get(p.host_id === me.id ? p.visitor_id : p.host_id);
                   const theirDomains = domainsForTags(partner?.strength_tags);
                   const shared = myDomains.filter((d) => theirDomains.includes(d));

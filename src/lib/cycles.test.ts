@@ -1,7 +1,14 @@
 // Run with `npm test` (Node's built-in test runner; no packages needed).
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { END_NOT_AFTER_START, cycleInsertMessage, endDateForLength, isDate, validateCycle } from "./cycles.ts";
+import {
+  END_NOT_AFTER_START,
+  cycleInsertMessage,
+  endDateForLength,
+  isDate,
+  pickCurrentCycle,
+  validateCycle,
+} from "./cycles.ts";
 
 test("a quarter is 9 weeks including the start day: start + 62 days", () => {
   // Monday 2026-01-05 to Sunday 2026-03-08.
@@ -120,4 +127,60 @@ test("other database errors are left to the generic message", () => {
   assert.equal(cycleInsertMessage({ code: "23505", message: "cycles_dates_check" }), null);
   assert.equal(cycleInsertMessage(null), null);
   assert.equal(cycleInsertMessage(undefined), null);
+});
+
+// pickCurrentCycle (task 31, T1; task 30 uses it on /admin).
+const cyc = (id: string, status: string | null, ends_at: string | null) => ({ id, status, ends_at });
+
+test("no cycles: no current cycle", () => {
+  assert.equal(pickCurrentCycle([]), null);
+});
+
+test("a single active cycle is the current one", () => {
+  const a = cyc("a", "active", "2025-12-20");
+  assert.equal(pickCurrentCycle([a]), a);
+});
+
+test("an active cycle beats a complete or upcoming one that ends later", () => {
+  const active = cyc("a", "active", "2025-12-20");
+  const later = cyc("b", "upcoming", "2026-06-01");
+  const done = cyc("c", "complete", "2026-03-01");
+  assert.equal(pickCurrentCycle([later, done, active]), active);
+});
+
+test("of two active cycles, the later end wins", () => {
+  const early = cyc("a", "active", "2025-12-20");
+  const late = cyc("b", "active", "2026-03-01");
+  assert.equal(pickCurrentCycle([early, late]), late);
+  assert.equal(pickCurrentCycle([late, early]), late);
+});
+
+test("with none active, the latest end wins whatever the status", () => {
+  const done = cyc("a", "complete", "2025-12-20");
+  const upcoming = cyc("b", "upcoming", "2026-03-01");
+  assert.equal(pickCurrentCycle([done, upcoming]), upcoming);
+  assert.equal(pickCurrentCycle([cyc("x", null, "2024-01-01"), done]), done);
+});
+
+test("a tie on the end date goes to the smaller id, in either input order", () => {
+  const a = cyc("16ddcc27", "active", "2025-12-20");
+  const b = cyc("d3300000", "active", "2025-12-20");
+  assert.equal(pickCurrentCycle([a, b]), a);
+  assert.equal(pickCurrentCycle([b, a]), a);
+});
+
+test("a missing end date sorts after every date; all missing, the smaller id", () => {
+  const open = cyc("a", "active", null);
+  const dated = cyc("b", "active", "2020-01-01");
+  assert.equal(pickCurrentCycle([open, dated]), dated);
+  const x = cyc("x", "complete", null);
+  const y = cyc("y", "complete", null);
+  assert.equal(pickCurrentCycle([y, x]), x);
+});
+
+test("the input array is left as it was", () => {
+  const list = [cyc("b", "complete", "2025-01-01"), cyc("a", "active", "2024-01-01"), cyc("c", "upcoming", "2026-01-01")];
+  const before = list.map((c) => c.id).join();
+  pickCurrentCycle(list);
+  assert.equal(list.map((c) => c.id).join(), before);
 });

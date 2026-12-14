@@ -1370,6 +1370,105 @@ button.demo {
   color: #4a443a;
 }
 
+/* --------------------------------------------- cycle status (T1, task 31) */
+/* The teacher's own hosted / visited / debrief ticks for the current cycle. */
+
+.tch-cycle-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  margin-bottom: 12px;
+}
+
+.tch-cycle h2 {
+  font-size: 19px;
+}
+
+.tch-cycle-head .mono {
+  color: var(--muted);
+}
+
+.tch-ticks {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.tch-tick {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  grid-template-rows: auto auto;
+  column-gap: 10px;
+  align-items: center;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  background: var(--paper);
+}
+
+.tch-tick-mark {
+  grid-row: 1 / span 2;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  border: 1.5px solid var(--muted);
+  position: relative;
+}
+
+.tch-tick.is-done {
+  border-color: var(--teal);
+  background: var(--teal-bg);
+}
+
+.tch-tick.is-done .tch-tick-mark {
+  border-color: var(--teal);
+  background: var(--teal);
+}
+
+/* The check: a rotated corner drawn in white inside the filled circle. */
+.tch-tick.is-done .tch-tick-mark::after {
+  content: "";
+  position: absolute;
+  left: 5.5px;
+  top: 2px;
+  width: 4px;
+  height: 8px;
+  border: solid #fff;
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
+}
+
+.tch-tick-label {
+  color: var(--ink);
+  font-size: 15px;
+}
+
+.tch-tick-state {
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.tch-tick.is-done .tch-tick-state {
+  color: var(--teal-dk);
+}
+
+.tch-cycle-done {
+  margin: 12px 0 0;
+  color: var(--teal-dk);
+  font-size: 14.5px;
+}
+
+@media (max-width: 640px) {
+  .tch-ticks {
+    grid-template-columns: 1fr;
+  }
+}
+
 /* ------------------------------------------------------ co-mentor cards */
 
 .tch-mentors {

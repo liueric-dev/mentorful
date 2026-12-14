@@ -130,3 +130,27 @@ export function validateCycle(fields: {
     },
   };
 }
+
+/** What `pickCurrentCycle` needs of a cycle row; any wider row type is passed through. */
+export type CurrentCycleCandidate = { id: string; status: string | null; ends_at: string | null };
+
+/** Later `ends_at` first, a missing one last; a tie goes to the smaller id, so input order never matters. */
+function latestEndFirst(a: CurrentCycleCandidate, b: CurrentCycleCandidate): number {
+  if (a.ends_at !== b.ends_at) {
+    if (a.ends_at === null) return 1;
+    if (b.ends_at === null) return -1;
+    // YYYY-MM-DD strings compare as dates.
+    return a.ends_at < b.ends_at ? 1 : -1;
+  }
+  return a.id < b.id ? -1 : a.id > b.id ? 1 : 0;
+}
+
+/**
+ * The school's current cycle (task 31, T1; also /admin's default, task 30): the `active` cycle with the latest
+ * `ends_at`, else the latest by `ends_at` whatever its status, else null. Doesn't change the array it is given.
+ */
+export function pickCurrentCycle<T extends CurrentCycleCandidate>(cycles: readonly T[]): T | null {
+  const active = cycles.filter((c) => c.status === "active");
+  const pool = active.length > 0 ? active : cycles;
+  return [...pool].sort(latestEndFirst)[0] ?? null;
+}
