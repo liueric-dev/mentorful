@@ -154,3 +154,53 @@ export function pickCurrentCycle<T extends CurrentCycleCandidate>(cycles: readon
   const pool = active.length > 0 ? active : cycles;
   return [...pool].sort(latestEndFirst)[0] ?? null;
 }
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/**
+ * The cycle `/admin` reports on (task 30, C2), from its `?cycle=` value and the school's cycles as read on the
+ * session client. A uuid that is the id of one of those cycles picks it; anything else (missing, repeated, not a
+ * uuid, another school's or a made-up id) gives the school's current cycle (`pickCurrentCycle`). The result is
+ * always one of `cycles`, so the page never sends an id it didn't read itself.
+ */
+export function cycleFromParam<T extends CurrentCycleCandidate>(
+  cycles: readonly T[],
+  param: string | string[] | undefined,
+): T | null {
+  if (typeof param === "string" && UUID.test(param)) {
+    const wanted = param.toLowerCase();
+    const match = cycles.find((c) => c.id.toLowerCase() === wanted);
+    if (match) return match;
+  }
+  return pickCurrentCycle(cycles);
+}
+
+/** The picker's order, newest first: later `ends_at` first (a missing one last), then later `starts_at`, then id. */
+export function cyclesNewestFirst<T extends CurrentCycleCandidate & { starts_at: string | null }>(
+  cycles: readonly T[],
+): T[] {
+  const later = (a: string | null, b: string | null) =>
+    a === b ? 0 : a === null ? 1 : b === null ? -1 : a < b ? 1 : -1;
+  return [...cycles].sort(
+    (a, b) => later(a.ends_at, b.ends_at) || later(a.starts_at, b.starts_at) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0),
+  );
+}
+
+/** A `YYYY-MM-DD` as "Sep 1, 2025", read as the date it says (UTC), never shifted by a time zone. */
+export function showCycleDate(value: string | null): string | null {
+  if (!value || !isDate(value)) return null;
+  return new Date(`${value}T00:00:00Z`).toLocaleDateString("en-US", {
+    timeZone: "UTC",
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+  });
+}
+
+/** A cycle's dates for the picker: "Sep 1, 2025 – Dec 20, 2025"; a missing date reads "no date"; none, "no dates". */
+export function cycleDateRange(starts: string | null, ends: string | null): string {
+  const s = showCycleDate(starts);
+  const e = showCycleDate(ends);
+  if (!s && !e) return "no dates";
+  return `${s ?? "no date"} – ${e ?? "no date"}`;
+}

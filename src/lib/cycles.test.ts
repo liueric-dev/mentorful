@@ -3,7 +3,10 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   END_NOT_AFTER_START,
+  cycleDateRange,
+  cycleFromParam,
   cycleInsertMessage,
+  cyclesNewestFirst,
   endDateForLength,
   isDate,
   pickCurrentCycle,
@@ -183,4 +186,54 @@ test("the input array is left as it was", () => {
   const before = list.map((c) => c.id).join();
   pickCurrentCycle(list);
   assert.equal(list.map((c) => c.id).join(), before);
+});
+
+// Task 30: the cycle /admin reports on.
+const fall = { id: "16ddcc27-4ccf-5879-8ede-2d13f22376a1", status: "active", starts_at: "2025-09-01", ends_at: "2025-12-20" };
+const spring = { id: "0a1b2c3d-0000-4000-8000-000000000002", status: "upcoming", starts_at: "2026-01-05", ends_at: "2026-03-08" };
+const old = { id: "0a1b2c3d-0000-4000-8000-000000000003", status: "complete", starts_at: "2025-01-06", ends_at: "2025-05-30" };
+const schoolCycles = [old, fall, spring];
+
+test("?cycle= naming one of the school's cycles picks it", () => {
+  assert.equal(cycleFromParam(schoolCycles, spring.id), spring);
+  assert.equal(cycleFromParam(schoolCycles, old.id), old);
+  assert.equal(cycleFromParam(schoolCycles, fall.id.toUpperCase()), fall);
+});
+
+test("anything else gives the current cycle (the active one, even when a later one exists)", () => {
+  for (const param of [
+    undefined,
+    "",
+    "fall",
+    "16ddcc27-4ccf-5879-8ede-2d13f22376a1' or 1=1",
+    "99999999-9999-4999-8999-999999999999",
+    [spring.id],
+    [spring.id, old.id],
+  ]) {
+    assert.equal(cycleFromParam(schoolCycles, param), fall, String(param));
+  }
+});
+
+test("no cycles: nothing to pick, whatever the parameter", () => {
+  assert.equal(cycleFromParam([], undefined), null);
+  assert.equal(cycleFromParam([], fall.id), null);
+});
+
+test("the picker lists cycles newest first, a missing end date last", () => {
+  const undated = { id: "0a1b2c3d-0000-4000-8000-000000000004", status: "upcoming", starts_at: null, ends_at: null };
+  const sameEnd = { ...old, id: "0a1b2c3d-0000-4000-8000-000000000005", starts_at: "2025-02-01" };
+  const input = [undated, old, fall, sameEnd, spring];
+  assert.deepEqual(
+    cyclesNewestFirst(input).map((c) => c.id),
+    [spring.id, fall.id, sameEnd.id, old.id, undated.id],
+  );
+  assert.deepEqual(input.map((c) => c.id), [undated.id, old.id, fall.id, sameEnd.id, spring.id]);
+});
+
+test("cycle dates read as written, never shifted", () => {
+  assert.equal(cycleDateRange("2025-09-01", "2025-12-20"), "Sep 1, 2025 – Dec 20, 2025");
+  assert.equal(cycleDateRange("2026-01-01", null), "Jan 1, 2026 – no date");
+  assert.equal(cycleDateRange(null, "2025-12-31"), "no date – Dec 31, 2025");
+  assert.equal(cycleDateRange(null, null), "no dates");
+  assert.equal(cycleDateRange("2025-02-30", null), "no dates");
 });

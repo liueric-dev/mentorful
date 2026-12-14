@@ -23,7 +23,7 @@ export default function AdminScanCard({ report }: { report: ReportLoad }) {
         <p className="adm-scan-state">{card.text}</p>
       )}
       <p className="adm-foot">
-        <Link href="/report">Open the report →</Link>
+        School-wide, not by cycle. <Link href="/report">Open the report →</Link>
       </p>
     </section>
   );

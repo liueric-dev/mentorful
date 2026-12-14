@@ -5,6 +5,7 @@ import SiteHeader from "@/components/SiteHeader";
 import FacultyMapClient from "./map/FacultyMapClient";
 import AdminScanCard from "./AdminScanCard";
 import { loadReportStats } from "@/lib/report/data";
+import { cycleDateRange, cycleFromParam, cyclesNewestFirst } from "@/lib/cycles";
 import {
   alignmentMetric,
   parseCompletionTotals,
@@ -39,8 +40,9 @@ export const metadata = { title: "Admin" };
  *
  * Panels deliberately absent:
  *  - "Absent today" — no attendance data exists anywhere in the schema.
- *  - Previous-cycle comparison — there is one cycle. `surveys.wave` exists for
- *    a future delta, but nothing has been re-measured yet.
+ *  - Previous-cycle comparison side by side. The lead picks one cycle at a
+ *    time instead (`?cycle=`, task 30, C2); every cycle-scoped number follows
+ *    the pick, and the roster, request and Culture Scan figures say they don't.
  */
 
 type Row = {
@@ -51,6 +53,15 @@ type Row = {
   teaching_style: string | null;
   archetype_id: string | null;
   strength_tags: unknown;
+};
+
+type CycleRow = {
+  id: string;
+  name: string;
+  status: string | null;
+  starts_at: string | null;
+  ends_at: string | null;
+  strategic_priority: string | null;
 };
 
 type Pair = {
@@ -70,7 +81,12 @@ function ranked(counts: Record<string, number>) {
   return Object.entries(counts).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
 }
 
-export default async function AdminDashboardPage() {
+export default async function AdminDashboardPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ cycle?: string | string[] }>;
+}) {
+  const { cycle: cycleParam } = await searchParams;
   const supabase = await createClient();
   const {
     data: { user },
@@ -111,16 +127,13 @@ export default async function AdminDashboardPage() {
 
   const schoolId = me.school_id;
 
-  const [{ data: school }, { data: cycle }, { data: people }, { data: logs }] =
+  const [{ data: school }, { data: cycleRows }, { data: people }] =
     await Promise.all([
       supabase.from("schools").select("name").eq("id", schoolId).maybeSingle(),
       supabase
         .from("cycles")
-        .select("id, name, status, ends_at, strategic_priority")
-        .eq("school_id", schoolId)
-        .order("ends_at", { ascending: false })
-        .limit(1)
-        .maybeSingle(),
+        .select("id, name, status, starts_at, ends_at, strategic_priority")
+        .eq("school_id", schoolId),
       // Colleagues through faculty_directory (031), not the profiles table.
       supabase
         .from("faculty_directory")
@@ -129,8 +142,13 @@ export default async function AdminDashboardPage() {
         .eq("is_demo", true)
         .order("department")
         .order("last_name"),
-      supabase.from("conversation_logs").select("id, domain").eq("school_id", schoolId),
     ]);
+
+  // C2: the cycle in the address if it is one of this school's, else the
+  // current one (task 31's rule). Only an id read back from the school's own
+  // cycles ever reaches a query.
+  const cycles = cyclesNewestFirst((cycleRows ?? []) as CycleRow[]);
+  const cycle = cycleFromParam(cycles, cycleParam);
 
   // C3: requests waiting for this lead, any cycle (task 16).
   const { count: pendingRequests } = await supabase
@@ -162,6 +180,12 @@ export default async function AdminDashboardPage() {
   const { data: logCountRpc } = cycle
     ? await supabase.rpc("conversation_log_count", { p_cycle: cycle.id })
     : await supabase.rpc("conversation_log_count", { p_cycle: null });
+  const { data: logs } =
+    typeof logCountRpc === "number"
+      ? { data: null }
+      : cycle
+        ? await supabase.from("conversation_logs").select("id").eq("school_id", schoolId).eq("cycle_id", cycle.id)
+        : await supabase.from("conversation_logs").select("id").eq("school_id", schoolId);
   const conversationCount =
     typeof logCountRpc === "number" ? logCountRpc : (logs ?? []).length;
 
@@ -259,10 +283,27 @@ export default async function AdminDashboardPage() {
               )}
               {cycle?.strategic_priority ? <> · {cycle.strategic_priority}</> : null}
             </p>
+            {cycle ? (
+              <form method="get" action="/admin" className="adm-cycle-pick">
+                <label>
+                  <span className="mono">Cycle</span>
+                  <select name="cycle" defaultValue={cycle.id} className="field">
+                    {cycles.map((c) => (
+                      <option key={c.id} value={c.id}>
+                        {c.name} · {c.status ?? "no status"} · {cycleDateRange(c.starts_at, c.ends_at)}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <button type="submit" className="btn btn-ghost btn-small">
+                  Show
+                </button>
+              </form>
+            ) : null}
             <p className="adm-links">
               <Link href="/admin/cycles">Cycles</Link>
               {" · "}
-              <Link href="/admin/pairings">Pairings · {pendingRequests ?? 0} waiting</Link>
+              <Link href="/admin/pairings">Pairings · {pendingRequests ?? 0} waiting (all cycles)</Link>
               {" · "}
               <Link href="/admin/people">People</Link>
               {" · "}
@@ -296,7 +337,7 @@ export default async function AdminDashboardPage() {
             note={
               cte === null
                 ? cteEmptyNote
-                : `efficacy · n=${cteN}${cteSynthetic ? " · demo" : ""}`
+                : `efficacy · n=${cteN}${cteSynthetic ? " · demo" : ""} · school-wide`
             }
           />
         </section>
@@ -375,7 +416,7 @@ export default async function AdminDashboardPage() {
           <div className="adm-card-head">
             <h2>Faculty network</h2>
             <span className="mono adm-count">
-              {mapUsers.length} people · {mapEdges.length} pairs
+              {mapUsers.length} people on the roster · {mapEdges.length} pairs in {cycle?.name ?? "no cycle"}
             </span>
           </div>
           <div className="adm-map">
@@ -402,7 +443,8 @@ export default async function AdminDashboardPage() {
               ))}
             </ul>
             <p className="adm-foot">
-              Each pair chose one domain to work in. No previous cycle to compare against yet.
+              Each pair chose one domain to work in.
+              {cycles.length === 1 ? " No previous cycle to compare against yet." : null}
             </p>
           </section>
 
@@ -410,7 +452,7 @@ export default async function AdminDashboardPage() {
           <section className="adm-card">
             <div className="adm-card-head">
               <h2>Strength domains</h2>
-              <span className="mono adm-count">set membership</span>
+              <span className="mono adm-count">set membership · roster</span>
             </div>
             <ul className="adm-bars">
               {STRENGTH_DOMAINS.map((d) => (
@@ -433,7 +475,7 @@ export default async function AdminDashboardPage() {
           <section className="adm-card">
             <div className="adm-card-head">
               <h2>By department</h2>
-              <span className="mono adm-count">{faculty.length} teachers</span>
+              <span className="mono adm-count">{faculty.length} on the roster</span>
             </div>
             <ul className="adm-bars">
               {ranked(deptCounts).map(([dept, n]) => (
@@ -446,7 +488,7 @@ export default async function AdminDashboardPage() {
           <section className="adm-card">
             <div className="adm-card-head">
               <h2>Teaching archetypes</h2>
-              <span className="mono adm-count">{faculty.length} teachers</span>
+              <span className="mono adm-count">{faculty.length} on the roster</span>
             </div>
             <ul className="adm-styles">
               {TEACHING_STYLES.map((s) => {
@@ -476,7 +518,9 @@ export default async function AdminDashboardPage() {
         <section className="adm-card">
           <div className="adm-card-head">
             <h2>Co-mentor pairs</h2>
-            <span className="mono adm-count">{pairs.length} pairs</span>
+            <span className="mono adm-count">
+              {pairs.length} pairs · {cycle?.name ?? "No cycle"}
+            </span>
           </div>
           <p className="adm-lede">
             Shared-focus peer coaching: each pair works a domain both are already strong in,

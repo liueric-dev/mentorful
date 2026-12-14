@@ -1958,3 +1958,34 @@ button.demo {
   word-break: break-all;
   font-size: 12px;
 }
+
+/* --------------------------------------------- cycle picker (C2, task 30) */
+
+/* /admin's header: the cycle every cycle-scoped number on the page is for. Works without JavaScript. */
+.adm-cycle-pick {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 10px;
+  margin: 14px 0 0;
+}
+
+.adm-cycle-pick label {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  flex: 0 1 auto;
+  min-width: 0;
+}
+
+.adm-cycle-pick .mono {
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.adm-cycle-pick select.field {
+  width: auto;
+  max-width: 100%;
+  padding: 7px 10px;
+  font-size: 14px;
+}
