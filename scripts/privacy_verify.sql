@@ -1,5 +1,6 @@
--- Privacy rules P1 to P9 (docs/REQUIREMENTS.md): the checks no numbered verify script makes. Changes nothing: one
--- transaction, rolled back. Run by `npm run test:db -- <port>` after the numbered verify scripts, or by hand:
+-- Privacy rules P1 to P9 and P12 (docs/REQUIREMENTS.md): the checks no numbered verify script makes. Changes
+-- nothing: one transaction, rolled back. Run by `npm run test:db -- <port>` after the numbered verify scripts, or
+-- by hand:
 --
 --   psql "<connection string>" -X -f scripts/privacy_verify.sql
 --
@@ -15,6 +16,8 @@
 --   P8  /report gated to the school lead: database half in 022_verify.sql (refusals); the page gate is app only
 --   P9  synthetic answers never mixed in: here (nobody can insert one; submit_survey() stores real ones only); the
 --       report's banner is app only
+--   P12 a visitor holds nothing beyond the survey, by catalogue: here (every table, view, sequence and function in
+--       public and graphql_public, directly or through PUBLIC; no USAGE on survey_private or demo_baseline)
 --
 -- Signs in as the first login, linked inside the transaction to the sample admin Morgan Reyes (as 018_verify does),
 -- and as anon. Fixtures (an open survey, a cycle with logs) are made as postgres and rolled back. Prints PASS or
@@ -32,12 +35,51 @@ declare
   p1_cycle uuid := gen_random_uuid();
   p1_pair  uuid := gen_random_uuid();
   who_now  text := '';
-  reqs     constant text[] := array['P1', 'P3', 'P7', 'P9'];
+  reqs     constant text[] := array['P1', 'P3', 'P7', 'P9', 'P12'];
   checks   jsonb := '{}';
   fails    jsonb := '{}';
   failed   text[] := '{}';
   nrows int;  outcome text;  ok boolean;  r text;  t record;
   answers  jsonb;
+  schemas  text[];  expected text[];  reach text[];  reach2 text[];  extra text[];  missing text[];  s text;
+  -- P12: every privilege anon holds on the tables, views, sequences and functions of the schemas in $1, as
+  -- 'schema.object:PRIVILEGE' (a function as 'schema.name(argtypes):EXECUTE', so a new overload counts on its own).
+  -- has_*_privilege counts grants to anon, to PUBLIC and to any role anon inherits from.
+  reach_sql constant text := $q$
+    select coalesce(array_agg(x order by x), '{}') from (
+      select format('%I.%I:%s', n.nspname, c.relname, p.priv)
+        from pg_class c
+        join pg_namespace n on n.oid = c.relnamespace
+        cross join unnest(array['SELECT', 'INSERT', 'UPDATE', 'DELETE', 'TRUNCATE', 'REFERENCES', 'TRIGGER']
+                          || case when current_setting('server_version_num')::int >= 170000
+                                  then array['MAINTAIN'] else '{}'::text[] end) p(priv)
+       where n.nspname = any($1) and c.relkind in ('r', 'p', 'v', 'm', 'f')
+         and has_table_privilege('anon', c.oid, p.priv)
+      union all
+      select format('%I.%I:%s(columns)', n.nspname, c.relname, p.priv)
+        from pg_class c
+        join pg_namespace n on n.oid = c.relnamespace
+        cross join unnest(array['SELECT', 'INSERT', 'UPDATE', 'REFERENCES']) p(priv)
+       where n.nspname = any($1) and c.relkind in ('r', 'p', 'v', 'm', 'f')
+         and not has_table_privilege('anon', c.oid, p.priv)
+         and has_any_column_privilege('anon', c.oid, p.priv)
+      union all
+      select format('%I.%I:%s', n.nspname, c.relname, p.priv)
+        from pg_class c
+        join pg_namespace n on n.oid = c.relnamespace
+        cross join unnest(array['USAGE', 'SELECT', 'UPDATE']) p(priv)
+       where n.nspname = any($1) and c.relkind = 'S'
+         and has_sequence_privilege('anon', c.oid, p.priv)
+      union all
+      select format('%I.%I(%s):EXECUTE', n.nspname, f.proname,
+                    (select string_agg(format_type(a.t, null), ',' order by a.o)
+                       from unnest(f.proargtypes::oid[]) with ordinality a(t, o)))
+        from pg_proc f
+        join pg_namespace n on n.oid = f.pronamespace
+       where n.nspname = any($1)
+         and has_function_privilege('anon', f.oid, 'EXECUTE')
+    ) r(x)
+  $q$;
 begin
   if me is null then raise exception 'privacy_verify: no auth user; sign in to the app once first'; end if;
 
@@ -198,6 +240,85 @@ begin
     end if;
   end loop;
   execute 'reset role';
+
+  -- P12: what anon holds, by catalogue, so a new object left open fails here without anyone listing it. Covers
+  -- public, graphql_public when it exists, and any schema the API is configured to expose on the authenticator
+  -- role (pgrst.db_schemas; not set on live). Run as postgres; has_*_privilege answers for anon.
+  schemas := array['public'];
+  if to_regnamespace('graphql_public') is not null then schemas := schemas || 'graphql_public'::text; end if;
+  for s in
+    select btrim(x)
+      from pg_db_role_setting d
+      cross join unnest(d.setconfig) c(cfg)
+      cross join unnest(string_to_array(substr(c.cfg, length('pgrst.db_schemas=') + 1), ',')) x
+     where d.setrole = to_regrole('authenticator') and c.cfg like 'pgrst.db_schemas=%'
+  loop
+    if s <> '' and not s = any(schemas) then schemas := schemas || s; end if;
+  end loop;
+  raise notice 'P12: schemas covered: %', array_to_string(schemas, ', ');
+
+  -- The expected set after 027: the survey's questions, and the three functions the survey page calls.
+  expected := array['public.submit_survey(uuid,text,jsonb):EXECUTE', 'public.survey_is_open(uuid):EXECUTE',
+                    'public.survey_items:SELECT', 'public.survey_link_for(text):EXECUTE'];
+  -- graphql_public.graphql() is Supabase's own entry point for the GraphQL endpoint, granted to anon by default.
+  -- pg_graphql is not installed on live, so it resolves nothing; installed, it would reach only what anon's grants
+  -- above allow. Expected only where the schema exists (live; not the local test database).
+  if 'graphql_public' = any(schemas) then
+    expected := expected || 'graphql_public.graphql(text,text,jsonb,jsonb):EXECUTE'::text;
+  end if;
+
+  execute reach_sql into reach using schemas;
+  extra   := array(select unnest(reach) except select unnest(expected) order by 1);
+  missing := array(select unnest(expected) except select unnest(reach) order by 1);
+  checks := jsonb_set(checks, '{P12}', to_jsonb(coalesce((checks ->> 'P12')::int, 0) + 1));
+  if cardinality(extra) = 0 and cardinality(missing) = 0 then
+    raise notice 'PASS  P12 anon   holds exactly the expected set: %', array_to_string(reach, ', ');
+  else
+    fails := jsonb_set(fails, '{P12}', to_jsonb(coalesce((fails ->> 'P12')::int, 0) + 1));
+    foreach s in array extra loop
+      raise notice 'FAIL  P12 anon   holds %, which is not in the expected set', s;
+    end loop;
+    foreach s in array missing loop
+      raise notice 'FAIL  P12 anon   lacks %, which the survey needs', s;
+    end loop;
+  end if;
+
+  -- P12: no USAGE on the schemas that hold the survey keys (027) and the demo snapshot (021).
+  foreach s in array array['survey_private', 'demo_baseline'] loop
+    checks := jsonb_set(checks, '{P12}', to_jsonb(coalesce((checks ->> 'P12')::int, 0) + 1));
+    if to_regnamespace(s) is null then
+      outcome := 'schema missing';
+    elsif has_schema_privilege('anon', s, 'USAGE') then
+      outcome := 'USAGE';
+    else
+      outcome := 'no USAGE';
+    end if;
+    if outcome = 'no USAGE' then
+      raise notice 'PASS  P12 anon   schema %: %', rpad(s, 25), outcome;
+    else
+      fails := jsonb_set(fails, '{P12}', to_jsonb(coalesce((fails ->> 'P12')::int, 0) + 1));
+      raise notice 'FAIL  P12 anon   schema %: % (expected no USAGE)', rpad(s, 25), outcome;
+    end if;
+  end loop;
+
+  -- P12 bites: open a scratch table to anon and a scratch function to PUBLIC, and the check must report exactly
+  -- those two, so it cannot pass vacuously. The transaction's rollback removes both; they are dropped here anyway.
+  create table public._p12_probe (x int);
+  grant select on public._p12_probe to anon;
+  create function public._p12_probe_fn() returns int language sql as 'select 1';
+  grant execute on function public._p12_probe_fn() to public;
+  execute reach_sql into reach2 using schemas;
+  drop function public._p12_probe_fn();
+  drop table public._p12_probe;
+  checks := jsonb_set(checks, '{P12}', to_jsonb(coalesce((checks ->> 'P12')::int, 0) + 1));
+  outcome := array_to_string(array(select x from (select unnest(reach2) except select unnest(reach)) d(x) order by x collate "C"), ', ');
+  if outcome = 'public._p12_probe:SELECT, public._p12_probe_fn():EXECUTE' then
+    raise notice 'PASS  P12 anon   the check reports a grant added to anon and one to PUBLIC: %', outcome;
+  else
+    fails := jsonb_set(fails, '{P12}', to_jsonb(coalesce((fails ->> 'P12')::int, 0) + 1));
+    raise notice 'FAIL  P12 anon   the check missed an added grant: reported [%], expected [%]', outcome,
+      'public._p12_probe:SELECT, public._p12_probe_fn():EXECUTE';
+  end if;
 
   foreach r in array reqs loop
     if fails ? r then

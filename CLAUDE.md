@@ -294,7 +294,9 @@ select conname, pg_get_constraintdef(oid)
   `017`'s eight plus `strategic_tag`. **Do not re-run `017` after `030`**: it revokes UPDATE and re-grants its own eight
   columns, dropping `strategic_tag`. The app's Edit needs `030` on live first. `030_verify.sql` (rolled back).
 - `privacy_verify.sql` — not a migration (task 10, requirement O5). The privacy checks no numbered verify makes (P1 for
-  conversation logs, P3, P7, P9), rolled back, with a map of where each of P1 to P9 is tested. `npm run test:db -- <port>`
+  conversation logs, P3, P7, P9, P12), rolled back, with a map of where each of P1 to P9 and P12 is tested. P12
+  (task 28) is a catalogue check: anon's privileges on everything in `public` and `graphql_public` must be exactly
+  the survey's (after `027`), so a new object left open fails it without being listed. `npm run test:db -- <port>`
   (`scripts/local-db.sh test`) builds a throwaway database, runs every `VERIFY` script and this one, then removes it;
   non-zero exit naming what failed, logs kept. Must pass before a task is finished (`docs/tasks/README.md` rule 10).
 - `033_roster_functions.sql` — **applied 2026-12-13 to this copy's project** (requirements A4, A10, A9; task 14). Three `SECURITY
