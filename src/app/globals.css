@@ -1998,3 +1998,52 @@ button.demo {
   padding: 7px 10px;
   font-size: 14px;
 }
+
+/* ------------------------------------------- launch and close a Culture Scan (S4, task 35) */
+
+/* /admin/survey: the launch form, "Close now" with its warning, and the demo's note in its place. */
+.svl-launch {
+  display: flex;
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 12px 16px;
+  padding: 0;
+}
+
+.svl-launch label {
+  flex: 0 1 220px;
+}
+
+.svl-launch .svl-hint,
+.svl-launch .tch-error,
+.svl-launch .adm-lede {
+  flex: 1 0 100%;
+  margin: 0;
+}
+
+.svl-close {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  margin: 0 0 14px;
+}
+
+.svl-close .tch-error {
+  flex: 1 0 100%;
+  margin: 0;
+}
+
+.svl-hint {
+  font-size: 13.5px;
+  color: var(--muted);
+}
+
+.svl-note {
+  margin: 0 0 14px;
+  padding: 8px 12px;
+  border-left: 3px solid var(--line);
+  font-size: 13.5px;
+  color: var(--muted);
+}

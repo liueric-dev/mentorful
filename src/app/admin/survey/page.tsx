@@ -4,7 +4,10 @@ import { createClient } from "@/lib/supabase/server";
 import SiteHeader from "@/components/SiteHeader";
 import { isSurveyClosed } from "@/lib/survey-status";
 import { isDemoSchool } from "@/lib/survey-send";
+import { DEMO_CLOSE_NOTE, nextWave, todayUtc } from "@/lib/survey-launch";
 import SendLinksForm from "./SendLinksForm";
+import LaunchSurveyForm from "./LaunchSurveyForm";
+import CloseSurveyForm from "./CloseSurveyForm";
 
 export const dynamic = "force-dynamic";
 
@@ -25,6 +28,11 @@ export const metadata = { title: "Culture Scan" };
  *
  * The demo school never emails: the button issues fresh links for the whole
  * roster every time and shows them on the page.
+ *
+ * The lead also starts the next wave and closes an open one here (requirement
+ * S4, task 35): launch_survey() and close_survey() (script 038). No survey of
+ * the demo school can be closed (the function refuses; the page says so in
+ * place of the button).
  */
 
 type Member = {
@@ -50,7 +58,8 @@ function fullName(m: Member) {
 
 function formatDate(iso: string | null) {
   if (!iso) return "no close date";
-  return new Date(iso).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
+  // UTC: a close date picked here closes at the end of that day, UTC (src/lib/survey-launch.ts).
+  return new Date(iso).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" });
 }
 
 export default async function AdminSurveyPage() {
@@ -125,6 +134,18 @@ export default async function AdminSurveyPage() {
           ) : null}
         </header>
 
+        {surveyError ? null : (
+          <section className="adm-card">
+            <div className="adm-card-head">
+              <h2>Start the next Culture Scan</h2>
+            </div>
+            <p className="adm-lede">
+              The same 26 questions as every wave, so the waves can be compared. Each person gets a new link for it.
+            </p>
+            <LaunchSurveyForm nextWave={nextWave(surveys)} minDate={todayUtc(now)} />
+          </section>
+        )}
+
         {surveyError ? (
           <p className="tch-error">Couldn’t load your school’s surveys.</p>
         ) : surveys.length === 0 ? (
@@ -180,6 +201,12 @@ export default async function AdminSurveyPage() {
                   </span>
                 )}
               </div>
+
+              {demo ? (
+                <p className="svl-note">{DEMO_CLOSE_NOTE}</p>
+              ) : (
+                <CloseSurveyForm surveyId={s.id} />
+              )}
 
               {rosterError || !sent ? (
                 <p className="tch-error">Couldn’t load the roster or who has a link.</p>

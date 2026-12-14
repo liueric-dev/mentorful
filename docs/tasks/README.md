@@ -185,6 +185,7 @@ change what the next one needs.
 9. **Demo snapshot.** If a task adds a column to `cycles`, `pairings`, `conversation_logs` or `profiles`, `reset_demo()`
    (script `021`) must be redefined and its snapshot retaken. The same goes for a task that lets a visitor write
    something the reset doesn't undo. In Wave 2, tasks 14 and 18 do both, and task 19 handles the reset for them; no
-   other Wave 2 task should need it. Stop and say so if one does.
+   other Wave 2 task should need it. Stop and say so if one does. Since Wave 4 (`038`), the snapshot is retaken by
+   re-running `035` (never `021`), then `027`, then `038`, right after a `reset_demo()`.
 10. **Finish.** Lint, `npm test`, `npm run build` and `npm run test:db -- <your Postgres port>` pass. UI changes are
    checked in a browser. Commit with `Task NN: ...` in the message.

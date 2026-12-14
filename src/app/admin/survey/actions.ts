@@ -5,6 +5,7 @@ import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { isSurveyId } from "@/lib/survey-link";
 import { deliverViaResend, isDemoSchool, originFromHeaders, sendLinks, type SendResult } from "@/lib/survey-send";
+import { closeErrorMessage, closesAtFromDate, launchErrorMessage } from "@/lib/survey-launch";
 
 export type SendLinksState = SendResult | { error: string } | null;
 
@@ -94,4 +95,72 @@ export async function sendSurveyLinks(_prev: SendLinksState, formData: FormData)
 
   revalidatePath("/admin/survey");
   return result;
+}
+
+export type LaunchSurveyState = { ok: true; wave: number | null } | { ok: false; error: string } | null;
+export type CloseSurveyState = { ok: true } | { ok: false; error: string } | null;
+
+/** The pages that show a school's surveys: what a launch or a close changes. */
+function revalidateSurveyPages() {
+  revalidatePath("/admin/survey");
+  revalidatePath("/admin");
+  revalidatePath("/report");
+  revalidatePath("/dashboard");
+}
+
+/** The caller's session client, if they are signed in as a lead of a school; otherwise why not. */
+async function leadSession() {
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) return { ok: false as const, error: "You need to be signed in." };
+  const { data: me } = await supabase
+    .from("profiles")
+    .select("school_id, role")
+    .eq("auth_user_id", user.id)
+    .maybeSingle();
+  if (me?.role !== "admin" || !me.school_id) return { ok: false as const, error: "Only a school lead can do this." };
+  return { ok: true as const, supabase };
+}
+
+/**
+ * "Start the next Culture Scan" (requirement S4, task 35). launch_survey() (script 038) checks the caller is a
+ * school lead and takes the next wave for their school; the role check here only fails early with a readable
+ * message. Runs on the SESSION client.
+ */
+export async function launchSurvey(_prev: LaunchSurveyState, formData: FormData): Promise<LaunchSurveyState> {
+  const session = await leadSession();
+  if (!session.ok) return { ok: false, error: session.error };
+  const { supabase } = session;
+
+  const closes = closesAtFromDate(formData.get("closes_on"), new Date());
+  if (!closes.ok) return closes;
+
+  const { data: id, error } = await supabase.rpc("launch_survey", { p_closes_at: closes.closesAt });
+  if (error || typeof id !== "string") {
+    return { ok: false, error: launchErrorMessage(error ?? { message: "no survey id came back" }) };
+  }
+  const { data: row } = await supabase.from("surveys").select("wave").eq("id", id).maybeSingle();
+
+  revalidateSurveyPages();
+  return { ok: true, wave: row?.wave ?? null };
+}
+
+/**
+ * "Close now" (requirement S4, task 35). close_survey() (script 038) refuses another school's survey, any
+ * survey of the demo school and one already closed; its refusal is shown as is. Runs on the SESSION client.
+ */
+export async function closeSurvey(_prev: CloseSurveyState, formData: FormData): Promise<CloseSurveyState> {
+  const surveyId = formData.get("survey");
+  if (!isSurveyId(surveyId)) return { ok: false, error: "That isn’t a survey." };
+
+  const session = await leadSession();
+  if (!session.ok) return { ok: false, error: session.error };
+
+  const { error } = await session.supabase.rpc("close_survey", { p_survey: surveyId });
+  if (error) return { ok: false, error: closeErrorMessage(error) };
+
+  revalidateSurveyPages();
+  return { ok: true };
 }
