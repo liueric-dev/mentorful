@@ -181,6 +181,12 @@ are functions only (no reset needed around them; applied after one so the live v
 `scripts/local-db.sh` from 41 and 42; `privacy_verify.sql` from 42 if needed; `globals.css` from 41 and 43 (own
 blocks).
 
+**Done** (2026-12-14). Live order was `042`, `044`, `045`, `043`, each right after `reset_demo()`. Decided while
+running it: when an alignment count is hidden, `/admin` says which side ("fewer than 5" or "all but fewer than 5",
+task 44); a debrief can't be dated before its visit (task 42, a CHECK and the form). Known (task 45): a teacher's
+request whose permission check runs while the lead is promoting that person can still land; the lead demotes,
+decides the request, then promotes again.
+
 ## How a wave runs
 
 One coordinator session runs a wave; the user does not manage a terminal per lane.
@@ -209,6 +215,7 @@ change what the next one needs.
 | 3 | Done 2026-12-14: see the Wave 3 table above | Decided Dec 2026: codes reach teachers by an emailed personal link (P4); the lead sees completion totals only (C5) |
 | 4 | Done 2026-12-14: see the Wave 4 table above | Decided 2026-12-14: D4 and P13 deferred (cautious defaults), P14 tightened, T2's themes deferred |
 | 5 | Done 2026-12-14: see the Wave 5 table above. The snapshot retake planned here was not needed: waves 3-4 added no column to the snapshot tables, and `038` retook it | Decided 2026-12-14: faculty = teachers; the demo gets two earlier cycles; D6 on a test page |
+| 6 | Done 2026-12-14: see the Wave 6 table above | Decided 2026-12-14: themes from fixed labels only; PD credit as a pipeline with no sponsor; P17 and C12 fixed |
 | When a real school signs on | O8: the second Supabase project and deployment, a setting that turns demo features off, a structure-only seed, and a check that both databases are on the same migrations | a real school |
 
 **Script numbers after Wave 5:** Wave 3 uses `027` (B), `028`-`029` (C) and `036` (C); Wave 4 uses `037` (C), `038`

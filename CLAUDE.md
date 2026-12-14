@@ -177,6 +177,25 @@ scripts applied). Add to it when something happens outside the code. Project ref
   pairings. Task 39 timed the live map once as the demo lead (861 ms, read only). Each check ended with `reset_demo()`;
   the state is now 3 cycles / 78 pairings / 77 logs / 53 profiles, 2496 synthetic answers, 0 real, 0 invitations.
 
+- **Wave 6 scripts applied** 2026-12-14 with `psql` (direct connection, password from `.env.local`), in this order,
+  each right after `reset_demo()`: `042`, `044`, `045`, `043`. Before each, a read-only check of the state (3 / 78 /
+  77 / 53, 0 real answers, 0 invitations), and live's `prosrc` for every function a script redefines compared with
+  the script that defined it (`028`, `009`, `033`, `038`: identical md5 and length; `reset_demo()`'s
+  `cfdcc862…`, as `043` pins). After each, every verify applied so far (finally `015`-`045` and `privacy_verify`) passed
+  against live from the merged scripts, rolled back. Over the API `anon` gets `42501` on `school_themes`,
+  `strategic_alignment`, `concern_domain_counts`, `set_member_role`, `professional_learning_totals` and
+  `activity_times`. `042` tagged the 77 sample records (public and snapshot); `043` added 77 sample times (public and
+  `demo_baseline.activity_times`). Browser checks on the live site as the demo accounts: the teacher's and the
+  lead's dashboards show "What our school is noticing" (Fall 2025: six strengths, Celebrations "fewer than 5");
+  `/admin`'s alignment unchanged (10 of 33, 13 of 26, 7 of 18); making Owen Perez a lead while he had a pending
+  request (made as the demo teacher) said "Owen Perez has a pending pairing request. Approve or reject it first.",
+  and worked after rejecting it; a logged visit refused a debrief before the visit (text kept), saved its times,
+  took an edit and, once submitted, kept them with no Edit; `/dashboard/learning` lists Priya's three records (2024-25
+  1.5 hours, 2025-26 1.3), the CSV has the BOM and CRLF, the print view works, the dashboard card says "1.3 hours in
+  2025-26", and `/admin`'s Professional learning card reads 33 / 64.8 / 51, 26 / 49.9 / 40 and 18 / 34.8 / 28 with
+  the picker. Each check that wrote ended with `reset_demo()`; the state is 3 cycles / 78 pairings / 77 logs (77
+  tagged, 77 with times) / 53 profiles, 2496 synthetic answers, 0 real, 0 invitations.
+
 **Open:** "Build first" is done (M4 and O6 by the nightly reset); the pre-pilot gate above. **Setup finished 2026-12-13**.
 `SUPABASE_DB_PASSWORD` is in `.env.local` again (put back by the developer for the Wave 1 scripts, 2026-12-13).
 
@@ -506,7 +525,7 @@ select conname, pg_get_constraintdef(oid)
   Changes no policy or grant on `surveys` (asserted). Apply right after `reset_demo()`, once task 34's demo data is on
   live. **Re-running it retakes the snapshot**; only right after a reset. To retake the whole demo snapshot: `035`
   (never `021`), then `027`, then `038`. Ends with a schema cache reload. `038_verify.sql` (rolled back). The app's
-  `/admin/survey` needs it ("isn't set up on this site yet" without it).
+  `/admin/survey` needs it ("isn't set up on this site yet" without it). **`reset_demo()` is redefined by `043`** (`038`'s body plus restoring the demo's activity times); after `043`, re-running `038` fails its own check and changes nothing.
 - `040_faculty_teachers.sql` — **applied 2026-12-14 to this copy's project** (requirements C11, D8; task 37). Faculty = profiles with
   `role = 'teacher'`; school leads are never paired and are not on the map or in `/admin`'s faculty cards.
   Preflight: refuses, naming them, if any pairing in any school has a host or visitor who is not a teacher (changes no
@@ -516,7 +535,7 @@ select conname, pg_get_constraintdef(oid)
   the people count `... where p.id in (host_id, visitor_id) and p.role = 'teacher') = 2`. Asserts the view's ten
   columns, its options and privileges, and exactly those three policies each counting two teachers; safe to re-run;
   ends with a schema cache reload. C12: a pairing whose person is later made a lead can't be approved, rejected or
-  changed; since `045` (written, not yet applied) `set_member_role()` refuses to make a lead of someone in a pending
+  changed; since `045` (applied 2026-12-14) `set_member_role()` refuses to make a lead of someone in a pending
   pairing, so a request can't get stuck that way. **Do not re-run `031` after `040`**: its `create or replace view` can't drop `role`,
   so it fails and changes nothing. `040_verify.sql` (rolled back); `031_verify.sql` passes before and after. The app
   needs it on live first: the map, `/admin`'s faculty cards and the pairing form read `faculty_directory.role`.
@@ -534,7 +553,7 @@ select conname, pg_get_constraintdef(oid)
   else is refused. Asserts the end state, including those totals. **After `041`, re-running `035` fails its
   preflight and changes nothing**, so the snapshot can no longer be retaken with `035`, `027`, `038`; a retake needs a
   new script. `021_verify`, `035_verify` and `036_verify` expect the three cycles. `041_verify.sql` (rolled back).
-- `042_school_themes.sql` — **WRITTEN, NOT YET APPLIED** (requirement T2, themes; task 41). Apply on live after `041`,
+- `042_school_themes.sql` — **applied 2026-12-14 to this copy's project** (requirement T2, themes; task 41). Apply on live after `041`,
   right after a `reset_demo()`; passes whether or not `043` is applied. Adds `public.school_themes(p_cycle)`
   (`SECURITY DEFINER`, `stable`, `authenticated` only; `42501` unless the caller has a profile in the cycle's school,
   teachers and leads alike; a missing cycle gets the same error): jsonb `{submitted, strengths: [{tag, count}],
@@ -554,7 +573,7 @@ select conname, pg_get_constraintdef(oid)
   re-run (`041` still passes after it); ends with a schema cache reload. `035_verify` now expects the snapshot's
   tagged count (not none). `042_verify.sql` (rolled back). `/dashboard`'s "What our school is noticing" card needs it
   (shows nothing without it).
-- `044_alignment_hiding.sql` — **WRITTEN, NOT YET APPLIED** (requirements P17, P1; task 44). Functions only; no
+- `044_alignment_hiding.sql` — **applied 2026-12-14 to this copy's project** (requirements P17, P1; task 44). Functions only; no
   reset needed around it (apply after one so the live verifies see the baseline). Redefines `028`'s
   `strategic_alignment(p_cycle)` (same gate, counting rules, `SECURITY DEFINER`, `stable`, `authenticated` only): as
   `completion_totals()` does since `037`, `aligned` is null when it is under 5 (`"few"`, zero included) or fewer than
@@ -567,7 +586,7 @@ select conname, pg_get_constraintdef(oid)
   re-run `028` or `009` after it.** The demo's figures are unchanged (7 of 18, 13 of 26, 10 of 33). `/admin` reads
   `hidden` ("fewer than 5", "all but fewer than 5"). `044_verify.sql` (rolled back; calls `reset_demo()` first);
   `028_verify.sql`, `041_verify.sql` and `privacy_verify.sql` expect it.
-- `045_promote_with_pending.sql` — **WRITTEN, NOT YET APPLIED** (requirement C12; task 45). Functions only; no reset
+- `045_promote_with_pending.sql` — **applied 2026-12-14 to this copy's project** (requirement C12; task 45). Functions only; no reset
   needed around it (apply after one so the live verifies see the baseline). Redefines `033`'s
   `set_member_role(p_profile, p_role)` with the same gates, codes and messages, plus: making someone a lead (`admin`)
   is refused with `22023` "*First Last* has a pending pairing request. Approve or reject it first." while they are
@@ -581,7 +600,7 @@ select conname, pg_get_constraintdef(oid)
   `/admin/people` shows the message through `rosterErrorMessage`. `045_verify.sql` (rolled back; calls
   `reset_demo()` first); `033_verify` (its seed teacher has no pending request), `035_verify` (rejects the demo
   teacher's second request before promoting her) and `040_verify` (C12 case set below the function) pass with it.
-- `043_activity_times.sql` — **WRITTEN, NOT YET APPLIED** (requirements H1, H3, H5; task 42). **Redefines
+- `043_activity_times.sql` — **applied 2026-12-14 to this copy's project** (requirements H1, H3, H5; task 42). **Redefines
   `reset_demo()`.** Apply on live right after a `reset_demo()`, after `041` (and before or after `042`: it passes
   either way). Preflight: the demo school at its seed state after `041` (3 cycles, 78 pairings, 77 records, all
   submitted, no pairing not approved, 53 profiles, the two seed admins, the snapshot holding 3 / 78 / 77, public's
