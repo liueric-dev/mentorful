@@ -113,6 +113,11 @@ surveys a visitor launched). After `038`, retaking the demo snapshot means re-ru
 `scripts/seed-synthetic-culture-scan.ts` and `scripts/local-db.sh` from 34; `src/app/admin/survey/page.tsx` from 35;
 `src/app/report/page.tsx` and `src/lib/report/csv.ts` from 36; `globals.css` from 30, 31, 32, 35 and 36 (own blocks).
 
+**Done** (2026-12-14). Live order was `037`, task 34's demo data (`demo:setup`, then `synthetic:follow-up`), `039`,
+then `reset_demo()` and `038`. Decided while running it: no survey of the demo school can be closed (task 35's spec
+was changed before the wave started); the demo lead's department table shows bands only (accepted); a visitor's
+launched wave takes over the demo teacher's card until the reset (S13, accepted).
+
 ## How a wave runs
 
 One coordinator session runs a wave; the user does not manage a terminal per lane.
@@ -139,7 +144,7 @@ change what the next one needs.
 |---|---|---|
 | 2 | Specs written: see the Wave 2 table above | Decided Dec 2026: invites send no email |
 | 3 | Done 2026-12-14: see the Wave 3 table above | Decided Dec 2026: codes reach teachers by an emailed personal link (P4); the lead sees completion totals only (C5) |
-| 4 | Specs written: see the Wave 4 table above | Decided 2026-12-14: D4 and P13 deferred (cautious defaults), P14 tightened, T2's themes deferred |
+| 4 | Done 2026-12-14: see the Wave 4 table above | Decided 2026-12-14: D4 and P13 deferred (cautious defaults), P14 tightened, T2's themes deferred |
 | 5 | Retake the demo snapshot if waves 3-4 changed the demo's tables (task 19's `035` covers Wave 2; retake by re-running `035`, never `021`, then `027`, then `038`) · M1 (three cycles of demo data) · D6 (map loads a 100-teacher school in under 3 seconds) | M1: decide whether the demo needs three cycles |
 | When a real school signs on | O8: the second Supabase project and deployment, a setting that turns demo features off, a structure-only seed, and a check that both databases are on the same migrations | a real school |
 

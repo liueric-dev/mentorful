@@ -144,6 +144,23 @@ scripts applied). Add to it when something happens outside the code. Project ref
   (expected for a deleted invitation); the developer accepted the test without a re-run. Opening a link from a real
   inbox is therefore not checked end to end; the same link format was (the demo links above, on the live site).
 
+- **Wave 4 applied** 2026-12-14 with `psql` (direct connection, password from `.env.local`), in this order: `037`;
+  task 34's demo data (`npm run demo:setup`, then `npm run synthetic:follow-up`: wave 2 closed with 46 synthetic
+  respondents, 1196 answers, read-back means 3.612 / 4.708 / 4.471 / 4.583; the open survey `…0301` moved to wave 3);
+  `039`; then `reset_demo()` and `038` straight away. Before `039`, live's `culture_scan_aggregate()` body was checked
+  equal to `023`'s. After each, the verify scripts for everything applied so far (finally `015`-`039` and
+  `privacy_verify`) passed against live, rolled back. `039_verify` first failed on live because it expected 50
+  respondents where the latest released survey was now wave 2 (46); the test was fixed to read n from the survey,
+  then passed. Over the API `anon` gets `42501` on `completion_totals`, `school_culture_scan`, `launch_survey` and
+  `close_survey`. Browser checks on the live site: the demo lead's participation table shows English, Math and
+  Science's hosted, visited and debrief as "all but fewer than 5" and the rest "fewer than 5" (school-wide 63% hosted);
+  the cycle picker falls back to Fall 2025 for a made-up `?cycle=`; `/admin`'s and the demo teacher's Culture Scan
+  cards and `/report` show wave 2 (4.6 / 3.6 / 4.7 / 4.5, n 46), with a 7-slide deck whose "Since wave 1" slide reads
+  structural up and the rest within noise; the landing card opens wave 3 with a code; as the demo lead,
+  `/admin/survey` started a wave 4 and offered no close (the demo note instead). Checks that wrote (two records as
+  the demo teacher, a test cycle, the wave 4) were undone by `reset_demo()` (the last returned `surveys_deleted` 1),
+  and the state is 1 / 34 / 33 / 53, 2496 synthetic answers (1300 + 1196), 0 real, 0 invitations.
+
 **Open:** "Build first" is done (M4 and O6 by the nightly reset); the pre-pilot gate above. **Setup finished 2026-12-13**.
 `SUPABASE_DB_PASSWORD` is in `.env.local` again (put back by the developer for the Wave 1 scripts, 2026-12-13).
 
@@ -421,7 +438,7 @@ select conname, pg_get_constraintdef(oid)
   means nothing to do; `cycles_dates_check` with another definition stops it. Asserts exactly one such validated
   CHECK. `reset_demo()` is unaffected (the demo cycle runs 2025-09-01 to 2025-12-20). `/admin/cycles` maps the
   `23514` to the form's own message, and works before or after the script. `036_verify.sql` (rolled back).
-- `037_completion_complement.sql` — **WRITTEN, NOT YET APPLIED** (requirement P14, with P1; task 29). Redefines
+- `037_completion_complement.sql` — **applied 2026-12-14 to this copy's project** (requirement P14, with P1; task 29). Redefines
   `029`'s `completion_totals(p_cycle)` (same gate, counting rules, `SECURITY DEFINER`, `stable`, `authenticated`
   only) so a count can't give one person away by complement or subtraction. Each of hosted, visited, debrief and
   complete, school-wide and per department, is null when it is under 5 (`"few"`), when fewer than 5 are left out
@@ -434,7 +451,7 @@ select conname, pg_get_constraintdef(oid)
   with `029`'s shape too (every null reads "fewer than 5"). Asserts its end state; safe to re-run; ends with a schema
   cache reload. `037_verify.sql` (rolled back; calls `reset_demo()` first); `029_verify.sql`'s department figures
   expect it.
-- `039_school_culture_scan.sql` — **WRITTEN, NOT YET APPLIED** (requirement T2; task 33). Teachers see the four
+- `039_school_culture_scan.sql` — **applied 2026-12-14 to this copy's project** (requirement T2; task 33). Teachers see the four
   dimension means of their school's latest released survey. Moves the body of `023`'s `culture_scan_aggregate()` after
   its gate, word for word (school passed in), into `survey_private.culture_scan_result(survey, school)` (nobody but
   its owner may execute it; `survey_private` has no API USAGE), and redefines `culture_scan_aggregate()` as `023`'s
@@ -447,7 +464,7 @@ select conname, pg_get_constraintdef(oid)
   Re-running `027` after it still passes (its `survey_private` check covers every function there, by privilege, not
   name). `/dashboard` calls it on the session client and shows nothing without it. `039_verify.sql` (rolled back;
   pins no survey, so it passes before and after task 34's follow-up wave).
-- `038_launch_close_survey.sql` — **WRITTEN, NOT YET APPLIED** (requirement S4, part 2; README rule 9; task 35).
+- `038_launch_close_survey.sql` — **applied 2026-12-14 to this copy's project** (requirement S4, part 2; README rule 9; task 35).
   Before it `authenticated` had no write path to `surveys` (`016` dropped the seed's "admins can manage surveys";
   the only policy is "school members can read surveys"; Supabase's default INSERT/UPDATE/DELETE grants remain, so a
   direct insert is refused by RLS and an update or delete matches nothing). Adds two `SECURITY DEFINER` functions,
