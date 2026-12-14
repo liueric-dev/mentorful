@@ -77,7 +77,7 @@ change what the next one needs.
 | 2 | Specs written: see the Wave 2 table above | Decided Dec 2026: invites send no email |
 | 3 | P4 (one-time survey codes, replacing `003`/`004`) · C5 (completion, the rule decided in REQUIREMENTS) · D3 (alignment percent; `/admin` shows the cycle's priority) · S5 (CSV export, through the aggregate) | P4: decide how codes are handed out |
 | 4 | T1, D1, D4, C2 (completion on both dashboards, the cycle filter) · D2, T2 (Culture Scan score on the dashboards) · S4 (survey templates, baseline vs follow-up) | S4: two closed surveys to compare in the demo |
-| 5 | Retake the demo snapshot if waves 3-4 changed the demo's tables (task 19 covers Wave 2) · M1 (three cycles of demo data) · D6 (map loads a 100-teacher school in under 3 seconds) | M1: decide whether the demo needs three cycles |
+| 5 | Retake the demo snapshot if waves 3-4 changed the demo's tables (task 19's `035` covers Wave 2; retake by re-running `035`, never `021`) · M1 (three cycles of demo data) · D6 (map loads a 100-teacher school in under 3 seconds) | M1: decide whether the demo needs three cycles |
 | When a real school signs on | O8: the second Supabase project and deployment, a setting that turns demo features off, a structure-only seed, and a check that both databases are on the same migrations | a real school |
 
 **Script numbers after Wave 2:** still reserved and unused: `024` A, `027` B, `028`-`029` C. Wave 2 assigned `033`-`035`;

@@ -29,12 +29,15 @@
  *    the report shows; wave 2 added, open, for visitors. --remove puts wave 1
  *    back as the seed has it (draft, no close date) and deletes wave 2 with its
  *    answers. scripts/local-db.sh's demo_surveys() writes the same locally.
+ *  - the seed cycle, Fall 2025, set to status `active` (task 19), so a demo teacher's
+ *    pairing request (C3) lands in the cycle /admin, the map and the dashboard show.
+ *    `--remove` puts it back to `complete`, as the seed has it.
  *
  * Names, emails and profile ids come from src/lib/demo.ts, which the app reads too.
  *
- * The nightly reset (scripts/021_demo_reset.sql) restores the demo school from a snapshot of these rows
- * plus the seed. If you change what this script writes, run the reset, then re-run 021 to retake the
- * snapshot (and update the counts its preflight expects), or the reset will undo your change.
+ * The nightly reset (scripts/021_demo_reset.sql, redefined by 035) restores the demo school from a snapshot
+ * of these rows plus the seed. If you change what this script writes, run the reset, then re-run 035 (never
+ * 021) to retake the snapshot (and update the counts its preflight expects), or the reset will undo your change.
  */
 
 import { createClient } from "@supabase/supabase-js";
@@ -46,7 +49,7 @@ import {
   type DemoRole,
 } from "../src/lib/demo.ts";
 
-// The seed's only cycle, Fall 2025 (complete). See db/mentorful_seed.sql.
+// The seed's only cycle, Fall 2025: `complete` in the seed, `active` once set up. See db/mentorful_seed.sql.
 const CYCLE_ID = "16ddcc27-4ccf-5879-8ede-2d13f22376a1";
 const STRATEGIC_TAG = "AI Adoption";
 
@@ -224,6 +227,8 @@ async function report(db: Db) {
   const pairings = rows("pairings read", await db.from("pairings").select("id").in("id", [PAIRING_HOSTS, PAIRING_VISITS]));
   const logs = rows("logs read", await db.from("conversation_logs").select("id").eq("id", LOG_ID));
   console.log(`  pairings: ${pairings.length}/2   seeded log: ${logs.length}/1`);
+  const cycle = check("cycle read", await db.from("cycles").select("status").eq("id", CYCLE_ID).maybeSingle());
+  console.log(`  seed cycle status: ${cycle?.status ?? "missing"}`);
 
   const surveys = rows(
     "surveys read",
@@ -319,6 +324,8 @@ async function setup(db: Db) {
   console.log("  closed survey wave 1");
   check("wave 2 upsert", await db.from("surveys").upsert(WAVE2, { onConflict: "id" }));
   console.log("  upserted survey wave 2 (open)");
+  check("cycle update", await db.from("cycles").update({ status: "active" }).eq("id", CYCLE_ID));
+  console.log("  set the seed cycle to active");
 }
 
 async function remove(db: Db) {
@@ -375,6 +382,9 @@ async function remove(db: Db) {
   const profiles = rows("profiles delete", await db.from("profiles").delete().in("id", ids).select("id"));
   console.log(`  deleted ${profiles.length} profile(s)`);
 
+  check("cycle update", await db.from("cycles").update({ status: "complete" }).eq("id", CYCLE_ID));
+  console.log("  set the seed cycle back to complete");
+
   for (const a of [LEAD, TEACHER]) {
     const user = await findAuthUser(db, a.email);
     if (!user) continue;
@@ -402,6 +412,7 @@ async function main() {
     console.log(`  pairings:   ${TEACHER.firstName} hosts Jack Martin; ${TEACHER.firstName} visits Grace Clark (approved, Fall 2025)`);
     console.log("  log:        1 submitted, by Grace Clark, on the second pairing");
     console.log("  surveys:    wave 1 closed (closes_at = its created_at); wave 2 open, on a fixed id");
+    console.log("  cycle:      Fall 2025 set to active");
     await preflight(db);
     console.log("\nPreflight passed. Nothing written.");
     return;

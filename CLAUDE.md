@@ -224,7 +224,8 @@ select conname, pg_get_constraintdef(oid)
   logs from it, restores the demo profiles, and deletes the school's invites and `synthetic = false` survey answers, in
   one transaction. Refuses to snapshot unless the school is in its seed state. **Re-running it retakes the snapshot**, so
   only re-run right after a reset. Called nightly by `/api/cron/reset-demo`. `021_verify.sql` tests it (a bad night,
-  including deleting the cycle; rolled back).
+  including deleting the cycle; rolled back). **Superseded by `035`: do not re-run `021` after `035`** (it would drop
+  the roster snapshot and redefine the reset without it); re-run `035` instead.
 - `025_score_in_database.sql` — **applied 2026-12-13 to this copy's project** (requirement S7). A `BEFORE INSERT OR UPDATE` trigger on
   `survey_responses` (`survey_responses_score`, function `score_survey_response()`, `SECURITY DEFINER`, nobody may call
   it directly) sets `scored_value = scale_min + scale_max - raw_value` for a reverse question and `raw_value` otherwise,
@@ -290,6 +291,17 @@ select conname, pg_get_constraintdef(oid)
   re-running `030` fails its exact-list check (changes nothing). **Does not touch `reset_demo()`**: `021_verify` fails
   until task 19's `035` retakes the snapshot (the reset itself still runs; restored logs have null tags). The dashboard
   selects the column, so `034` must be on live before the code, or the journal comes back empty.
+- `035_demo_reset_wave2.sql` — **WRITTEN, NOT YET APPLIED** (requirement M4, README rule 9; task 19). The nightly reset
+  covers Wave 2's writes. Preflight: `021`'s seed-state checks plus 53 profiles in the demo school, the two seed admins
+  (Morgan Reyes, Imani Ellis), no `strength_tags`, and every row equal to the current snapshot (cycle status and
+  `strength_tags` aside). Sets the demo cycle (Fall 2025) to `active` (task 16's requests land in it), re-takes
+  `demo_baseline`'s cycles, pairings and logs wholesale (so `strength_tags` is in), and adds `demo_baseline.roster`
+  (id, role, names, department, email of the school's 53 profiles). Redefines `reset_demo()`: also restores
+  `strength_tags`, deletes profiles of the school not in the roster (a visitor's `add_to_roster` rows, claimed or not;
+  no auth user is deleted), and puts every roster row's role, names, department and email back; returns
+  `profiles_deleted` too. `auth_user_id` and `updated_at` are not restored. Apply after `033` and `034`, the same day,
+  right after calling `reset_demo()` and removing any test roster rows. **Re-running it retakes the snapshot**; only
+  right after a reset. `035_verify.sql` (a bad night through the app's rules; rolled back), then `021_verify.sql`.
 - `scripts/migrate-neon-to-supabase.ts` — **run 2026-09-07, deleted 2026-09-12** (Step 5; it imported `pg`). Step 3 data migration. Recoverable from git history at `2810363~1` if ever needed.
 - `scripts/step0_catalog.sql` is not in this repo — it was the read-only reconciliation used to establish what was actually live before 007. **Its lesson stands: this list is documentation, not truth.** 002 sat here marked applied for weeks while the database said otherwise. Verify against `pg_policies` / `pg_constraint` / `pg_trigger` before trusting any entry.
 

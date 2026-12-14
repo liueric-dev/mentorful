@@ -5,10 +5,11 @@ import { isAuthorizedCron } from "@/lib/cron-auth";
 /**
  * The nightly demo reset (M4), run by Vercel cron (vercel.json).
  *
- * Calls public.reset_demo() (scripts/021_demo_reset.sql), which puts the demo
- * school back to its seed state in one transaction: cycles, pairings and logs
- * rebuilt from a snapshot, the demo accounts' profile edits undone, invites and
- * real survey answers removed. It is a daily write, which also keeps the free
+ * Calls public.reset_demo() (scripts/021_demo_reset.sql, widened by 035), which
+ * puts the demo school back to its seed state in one transaction: cycles,
+ * pairings and logs rebuilt from a snapshot, roster rows a visitor added
+ * deleted and roles put back, the demo accounts' profile edits undone, invites
+ * and real survey answers removed. It is a daily write, which also keeps the free
  * Supabase project from pausing (O6).
  *
  * Only Vercel's scheduler may call it: see isAuthorizedCron. The function is

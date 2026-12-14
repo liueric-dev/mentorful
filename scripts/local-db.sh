@@ -234,6 +234,9 @@ insert into public.conversation_logs (id, school_id, pairing_id, cycle_id, host_
    'Less: long emails that bury the one thing a family can do at home.',
    'Support: share the note template with the department and try it with two families each.',
    true, 'submitted', '2025-10-21T20:10:00Z', '2025-10-21T20:10:00Z');
+
+-- The seed cycle is active on the demo (task 19), so a teacher's pairing request lands in it.
+update public.cycles set status = 'active' where id = '16ddcc27-4ccf-5879-8ede-2d13f22376a1';
 SQL
 }
 

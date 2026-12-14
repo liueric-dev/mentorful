@@ -20,6 +20,10 @@
 --
 -- Re-running it re-takes the snapshot, so only re-run after a reset, and update the counts in step 1 if
 -- the seed or the demo setup changed on purpose. Called nightly by src/app/api/cron/reset-demo/route.ts.
+--
+-- SUPERSEDED BY 035 (task 19): do NOT re-run this script after 035. It would drop demo_baseline.roster and
+-- redefine reset_demo() without the roster and conversation_logs.strength_tags. To retake the snapshot,
+-- re-run 035 instead (right after a reset).
 -- Test: scripts/021_verify.sql (rolled back; changes nothing).
 
 begin;
