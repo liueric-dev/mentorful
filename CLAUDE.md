@@ -71,8 +71,8 @@ scripts applied). Add to it when something happens outside the code. Project ref
   temporary file outside the repo and deleted afterwards). First a read-only check: state 1 / 34 / 33, no visitor edits,
   columns as `021` lists them. After: `021_verify` and `015`-`019_verify` pass (rolled back), counts unchanged. Over the
   API the service key calls `reset_demo` (200) and the anon key gets 42501. Local end to end: a draft logged as the demo
-  teacher was gone after calling `/api/cron/reset-demo` with the secret. **`CRON_SECRET`** (a random 64-hex value) goes in
-  Vercel for Production, set by the developer; the route refuses every call without it.
+  teacher was gone after calling `/api/cron/reset-demo` with the secret. **`CRON_SECRET`** (a random 64-hex value) set in
+  Vercel for Production by the developer, 2026-12-13; the route refuses every call without it.
 
 **Open:** "Build first" is done (M4 and O6 by the nightly reset); the pre-pilot gate above. **Setup finished 2026-12-13**; `SUPABASE_DB_PASSWORD` has been removed from `.env.local`, so
 database work by `psql` needs it supplied again.
