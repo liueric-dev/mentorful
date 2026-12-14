@@ -23,11 +23,12 @@ export const metadata = { title: "Admin" };
  * Leadership dashboard.
  *
  * Every faculty read runs on the caller's SESSION client (anon key + cookies),
- * so 009/011's policies scope the page to the reader's own school. The one
- * exception is the CTE score, which comes from the report engine's service-key
- * path — `survey_responses` has no SELECT policy by design, and that module is
- * the established boundary: it returns dimension-level aggregates only, never
- * rows. Do not widen that pattern to anything else on this page.
+ * so 009/011's policies scope the page to the reader's own school. That
+ * includes the CTE score: it comes from the report engine (loadReportStats),
+ * which calls `culture_scan_aggregate()` on the same session for this school's
+ * survey and gets dimension-level totals only, never rows, and only once the
+ * database releases them (scripts 022, 023). `survey_responses` has no SELECT
+ * policy by design; never read it from this page.
  *
  * Panels deliberately absent:
  *  - "Absent today" — no attendance data exists anywhere in the schema.
@@ -163,7 +164,7 @@ export default async function AdminDashboardPage() {
   const domainsLogged = Object.values(domainCounts).filter((n) => n > 0).length;
 
   // CTE = the Culture Scan's efficacy dimension. Server-only, aggregate-only.
-  const report = await loadReportStats();
+  const report = await loadReportStats(schoolId);
   const cte =
     report.status === "ok" ? report.stats.dimensions.efficacy.mean : null;
   const cteN = report.status === "ok" ? report.stats.n : null;

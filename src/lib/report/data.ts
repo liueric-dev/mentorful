@@ -1,6 +1,9 @@
 /**
  * Server-only data access for the Culture Scan report.
  *
+ * Which survey: the signed-in lead's own school's, read on the session client and chosen by chooseReportSurvey
+ * (load.ts). No environment variable is involved (S12).
+ *
  * The report reads totals, never answers (P6). `public.culture_scan_aggregate(survey)` (script 022) runs in
  * the database and returns respondent counts, per-dimension means and SDs, and the covariance of dimension
  * scores; survey_responses itself stays unreadable to everyone but the service role. The call goes through the
@@ -18,7 +21,7 @@
  */
 
 import { createClient } from "@/lib/supabase/server";
-import { reportLoadFromAggregate, type ReportLoad } from "./load.ts";
+import { chooseReportSurvey, reportLoadFromAggregate, type ReportLoad, type SurveyRow } from "./load.ts";
 
 export type { ReportLoad };
 
@@ -30,20 +33,26 @@ if (typeof window !== "undefined") {
 }
 
 /**
- * Loads the aggregate for the Culture Scan survey. Returns ReportStats only —
- * never raw rows. The page checks that a school admin is signed in before calling this.
+ * Loads the aggregate for the lead's school's Culture Scan (S12): the latest closed survey, or the latest open
+ * one while none has closed (chooseReportSurvey). Returns totals only, never raw rows. The page checks that a
+ * school admin is signed in before calling this; `schoolId` is that admin's own `profiles.school_id`.
  */
-export async function loadReportStats(): Promise<ReportLoad> {
-  const surveyId = process.env.NEXT_PUBLIC_CULTURE_SCAN_SURVEY_ID;
-  if (!surveyId) {
-    return {
-      status: "misconfigured",
-      message: "Missing NEXT_PUBLIC_CULTURE_SCAN_SURVEY_ID in .env.local.",
-    };
-  }
+export async function loadReportStats(schoolId: string | null): Promise<ReportLoad> {
+  if (!schoolId) return { status: "no-survey" };
 
   const supabase = await createClient();
-  const { data, error } = await supabase.rpc("culture_scan_aggregate", { p_survey: surveyId });
+  // "school members can read surveys" already limits this to the reader's school.
+  const { data: surveys, error: surveysError } = await supabase
+    .from("surveys")
+    .select("id, name, wave, status, closes_at, created_at")
+    .eq("school_id", schoolId);
+  if (surveysError) throw new Error(`Reading the school's surveys failed: ${surveysError.message}`);
+
+  const chosen = chooseReportSurvey((surveys ?? []) as SurveyRow[], new Date());
+  if (!chosen) return { status: "no-survey" };
+  const survey = { id: chosen.id, name: chosen.name, wave: chosen.wave };
+
+  const { data, error } = await supabase.rpc("culture_scan_aggregate", { p_survey: survey.id });
 
   if (error?.code === "PGRST202") {
     // "Not in the API's schema cache", not "does not exist": see CLAUDE.md on PGRST202.
@@ -59,11 +68,11 @@ export async function loadReportStats(): Promise<ReportLoad> {
     return {
       status: "misconfigured",
       message:
-        "The database refused the report: the survey in NEXT_PUBLIC_CULTURE_SCAN_SURVEY_ID is not a survey " +
-        "of your school, or your account is not a school admin.",
+        "The database refused the report: your account is not a school admin, or the survey is not one of " +
+        "your school's.",
     };
   }
   if (error) throw new Error(`culture_scan_aggregate failed: ${error.message}`);
 
-  return reportLoadFromAggregate(data, surveyId);
+  return reportLoadFromAggregate(data, survey);
 }

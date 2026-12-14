@@ -8,28 +8,67 @@
  */
 
 import { reportStatsFromAggregate, type CultureScanAggregate, type ReportStats } from "./stats.ts";
+import { isSurveyClosed, type SurveyCloseFields } from "../survey-status.ts";
+
+/** The survey a report is about, as the page names it. */
+export type ReportSurvey = { id: string; name: string; wave: number | null };
+
+/** A row of `surveys` as the report reads it (session client, the lead's own school). */
+export type SurveyRow = ReportSurvey & SurveyCloseFields & { created_at: string | null };
 
 export type ReportLoad =
-  | { status: "ok"; stats: ReportStats; surveyId: string; includesSynthetic: boolean }
-  | { status: "open"; surveyId: string; n: number }
-  | { status: "below-floor"; surveyId: string; n: number; floor: number }
+  | { status: "ok"; stats: ReportStats; survey: ReportSurvey; includesSynthetic: boolean }
+  | { status: "open"; survey: ReportSurvey; n: number }
+  | { status: "below-floor"; survey: ReportSurvey; n: number; floor: number }
+  | { status: "no-survey" }
   | { status: "misconfigured"; message: string };
 
+/** Descending order with empty values last. */
+function desc(a: number | null, b: number | null): number {
+  if (a === b) return 0;
+  if (a === null) return 1;
+  if (b === null) return -1;
+  return b - a;
+}
+
+const time = (t: string | null) => (t === null ? null : Date.parse(t));
+
+/** Newest first: by wave, then close date, then creation. */
+function newestFirst(a: SurveyRow, b: SurveyRow): number {
+  return desc(a.wave, b.wave) || desc(time(a.closes_at), time(b.closes_at)) || desc(time(a.created_at), time(b.created_at));
+}
+
+/**
+ * Which of the school's surveys the report is about (S12): the latest closed one, by the database's definition
+ * of closed (src/lib/survey-status.ts, script 023). If none has closed, the latest open one, so the page can say
+ * how many have answered so far. Null when the school has no survey.
+ */
+export function chooseReportSurvey(surveys: SurveyRow[], now: Date): SurveyRow | null {
+  const closed = surveys.filter((s) => isSurveyClosed(s, now)).sort(newestFirst);
+  if (closed.length) return closed[0];
+  return [...surveys].sort(newestFirst)[0] ?? null;
+}
+
+/** "School Culture Scan · wave 1", or the name alone when the survey has no wave. */
+export function surveyLabel(survey: ReportSurvey): string {
+  return survey.wave === null ? survey.name : `${survey.name} · wave ${survey.wave}`;
+}
+
 /** Maps the database's answer to a page state. Never throws for an open or below-floor answer, at any n. */
-export function reportLoadFromAggregate(data: unknown, surveyId: string): ReportLoad {
+export function reportLoadFromAggregate(data: unknown, survey: ReportSurvey): ReportLoad {
   const agg = (data ?? {}) as Partial<CultureScanAggregate>;
 
   switch (agg.status) {
     case "open":
-      return { status: "open", surveyId, n: agg.n ?? 0 };
+      return { status: "open", survey, n: agg.n ?? 0 };
     case "below-floor":
-      return { status: "below-floor", surveyId, n: agg.n ?? 0, floor: agg.floor ?? 0 };
+      return { status: "below-floor", survey, n: agg.n ?? 0, floor: agg.floor ?? 0 };
     case "released": {
       const full = agg as CultureScanAggregate;
       return {
         status: "ok",
         stats: reportStatsFromAggregate(full),
-        surveyId,
+        survey,
         includesSynthetic: full.synthetic_n > 0,
       };
     }

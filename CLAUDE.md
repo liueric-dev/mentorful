@@ -597,7 +597,7 @@ If a single "domain" or "dimension" field is ever asked to hold both, that is th
 
 `SUPABASE_SERVICE_ROLE_KEY` must never be given a `NEXT_PUBLIC_` prefix and must never be imported into client code — it can read every row of `survey_responses` and would break the anonymity guarantee the whole instrument rests on. It's used by `scripts/seed-synthetic-culture-scan.ts`, demo sign-in (`src/app/demo/actions.ts`) and the nightly reset (`/api/cron/reset-demo`). The report does not use it (task 04, script `022`).
 
-The two `CULTURE_SCAN_*` vars are a stopgap until the app can resolve survey/school from routing or user membership. They're `NEXT_PUBLIC_` because the browser client reads them at submit time.
+The two `CULTURE_SCAN_*` vars are a stopgap until the app can resolve survey/school from routing or user membership. They're `NEXT_PUBLIC_` because the browser client reads them at submit time. The report no longer reads them (task 12, S12): it picks the signed-in lead's own school's latest closed survey. Only the survey page still does, until task 15.
 
 ## Conventions
 

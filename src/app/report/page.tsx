@@ -1,6 +1,7 @@
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { loadReportStats } from "@/lib/report/data";
+import { surveyLabel } from "@/lib/report/load";
 import { buildFindings } from "@/lib/report/findings";
 import { SLIDE_COUNT } from "@/lib/report/deck";
 import { DeckToolbar, SlideActions } from "./DeckExport";
@@ -43,12 +44,12 @@ export default async function ReportPage() {
 
   const { data: me } = await supabase
     .from("profiles")
-    .select("role")
+    .select("role, school_id")
     .eq("auth_user_id", user.id)
     .maybeSingle();
   if (me?.role !== "admin") redirect("/dashboard?notice=report-admin-only");
 
-  const load = await loadReportStats();
+  const load = await loadReportStats(me.school_id);
 
   if (load.status === "misconfigured") {
     return (
@@ -62,12 +63,25 @@ export default async function ReportPage() {
     );
   }
 
+  if (load.status === "no-survey") {
+    return (
+      <>
+        <SiteHeader />
+        <main style={page}>
+          <h1>Culture Scan report</h1>
+          <p>Your school has no Culture Scan yet.</p>
+        </main>
+      </>
+    );
+  }
+
   if (load.status === "open") {
     return (
       <>
         <SiteHeader />
         <main style={page}>
           <h1>Culture Scan report</h1>
+          <p style={{ color: "#52514e" }}>{surveyLabel(load.survey)}</p>
           <p>
             {load.n} {load.n === 1 ? "response" : "responses"} so far. Results are released after the
             survey closes.
@@ -83,6 +97,7 @@ export default async function ReportPage() {
         <SiteHeader />
         <main style={page}>
           <h1>Culture Scan report</h1>
+          <p style={{ color: "#52514e" }}>{surveyLabel(load.survey)}</p>
           <p>
             The survey closed with {load.n} {load.n === 1 ? "response" : "responses"}, below this
             school&rsquo;s floor of {load.floor}. The floor is 30 responses or 60% of the faculty,
@@ -97,7 +112,8 @@ export default async function ReportPage() {
   const { stats } = load;
   const findings = buildFindings(stats);
   const synthetic = load.includesSynthetic;
-  const footerLeft = `School Culture Scan · wave 1 · ${stats.n} respondents`;
+  const label = surveyLabel(load.survey);
+  const footerLeft = `${label} · ${stats.n} respondents`;
 
   const slides = [
     {
@@ -165,9 +181,10 @@ export default async function ReportPage() {
     <>
       <SiteHeader />
       <main style={page}>
-        <h1 style={{ marginBottom: 4 }}>School Culture Scan</h1>
+        <h1 style={{ marginBottom: 4 }}>{load.survey.name}</h1>
         <p style={{ marginTop: 0, color: "#52514e" }}>
-          {stats.n} respondents · {stats.itemTotal} items · wave 1 · {SLIDE_COUNT} slides, 16:9
+          {stats.n} respondents · {stats.itemTotal} items
+          {load.survey.wave !== null ? ` · wave ${load.survey.wave}` : ""} · {SLIDE_COUNT} slides, 16:9
         </p>
 
         {synthetic && (
