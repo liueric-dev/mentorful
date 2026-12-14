@@ -38,22 +38,25 @@ order listed.
    Start the dev server with `npx next dev -p <port>`. Stop it before `npm run build` (the build fails while it runs).
 3. **Script numbers are reserved.** A=`022`-`024`, B=`025`-`027`, C=`028`-`029`, D=`030`, E=`031`-`032`. Use only your
    task's number.
-4. **Never touch the live database.** Test a script on a throwaway local Postgres. The recipe: start Homebrew PG16 on your
-   port, add the Supabase stand-ins (roles `anon`, `authenticated`, `service_role`, `authenticator`; an `auth` schema with
-   `auth.users` and `auth.uid()`), load `db/mentorful_seed.sql` (strip the `transaction_timeout` line), apply `014`-`021`,
-   add the demo rows that `scripts/setup-demo-accounts.ts` writes, then your script and its `_verify.sql`, then re-run
-   `015`-`021`'s verify scripts. The coordinator applies scripts to the live project, one at a time, with the database
-   password.
-5. **The database goes in before the code.** If your code needs your script, say so in the commit message. The
-   coordinator applies the script to live before merging the branch.
-6. **Shared files.** `src/app/admin/page.tsx` belongs to Lane C, `src/app/dashboard/page.tsx` to Lane D. Other tasks
+4. **Never touch the live database.** Test a script on a throwaway local Postgres:
+   `scripts/local-db.sh up <your port>` builds one that matches live (Supabase stand-ins, the seed, every applied script,
+   the demo rows) and runs the existing verify scripts. Then apply your script and its `_verify.sql` with
+   `psql "$(scripts/local-db.sh url <port>)" -X -f ...`, and re-run the earlier verify scripts. `scripts/local-db.sh down
+   <port>` removes it. The coordinator applies scripts to the live project, one at a time, with the database password,
+   and adds each to `APPLIED` in `scripts/local-db.sh`.
+5. **Browser checks** use Playwright (a dev dependency; its Chromium is installed on this machine).
+6. **The database goes in before the code.** If your code needs your script, say so in the commit message. The
+   coordinator applies the script to live before merging the branch. The app talks to Supabase's API, which a local
+   Postgres can't stand in for, so the browser check of such a task happens after the script is on live: test the
+   database side locally, and leave the browser check for that step.
+7. **Shared files.** `src/app/admin/page.tsx` belongs to Lane C, `src/app/dashboard/page.tsx` to Lane D. Other tasks
    may make the small edits their spec names there (a query, a notice), nothing structural. Add CSS as its own block
    in `globals.css` with the Edit tool, never `cat >>`.
-7. **Docs in the same commit.** Flip your rows' Status in `docs/REQUIREMENTS.md`, editing only those rows. A new script
+8. **Docs in the same commit.** Flip your rows' Status in `docs/REQUIREMENTS.md`, editing only those rows. A new script
    gets an entry in CLAUDE.md's script list marked **WRITTEN, NOT YET APPLIED**. The coordinator updates it, and the
    setup record, after applying it.
-8. **Demo snapshot.** If a task adds a column to `cycles`, `pairings`, `conversation_logs` or `profiles`, `reset_demo()`
+9. **Demo snapshot.** If a task adds a column to `cycles`, `pairings`, `conversation_logs` or `profiles`, `reset_demo()`
    (script `021`) must be redefined and its snapshot retaken. No Wave 1 task should need this; stop and say so if
    one does.
-9. **Finish.** Lint, `npm test` and `npm run build` pass. UI changes are checked in a browser. Commit with
+10. **Finish.** Lint, `npm test` and `npm run build` pass. UI changes are checked in a browser. Commit with
    `Task NN: ...` in the message.
