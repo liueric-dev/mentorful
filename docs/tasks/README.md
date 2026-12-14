@@ -83,6 +83,36 @@ from 27; `globals.css` from 23 and 26 (own blocks).
 **Done** (2026-12-14). Live order was `028`, `029`, `036`, `027` (right before task 20's push); task 21's send key
 stored after `027`; its real-email test sent one email, which arrived (setup record in CLAUDE.md).
 
+## Wave 4
+
+| Task | Requirement | Lane | Session | Script | Depends on |
+|---|---|---|---|---|---|
+| [29](29-complement-hiding.md) | Completion totals don't give one person away by subtraction (P14) | C | 1 | `037` | none |
+| [30](30-admin-cycle-picker.md) | A cycle picker on `/admin` (C2) | C | 1 | none | 29; 31 merged |
+| [31](31-teacher-cycle-status.md) | A teacher sees their own cycle status (T1) | D | 4 | none | none |
+| [32](32-admin-scan-card.md) | The Culture Scan scores on `/admin` (D2) | A | 2 | none | none |
+| [33](33-teacher-scan-card.md) | Teachers see their school's Culture Scan scores (T2, themes deferred) | D | 4 | `039` | 31; 32 merged |
+| [34](34-demo-follow-up-wave.md) | The demo gets a closed follow-up wave (S4, part 1) | B | 3 | none (demo data) | none |
+| [35](35-launch-close-survey.md) | The lead launches and closes a Culture Scan (S4, part 2) | B | 3 | `038` | 34 on live |
+| [36](36-wave-comparison.md) | Compare baseline and follow-up on `/report` (S4, part 3) | A | 2 | none | 32; 34 on live |
+
+Each session runs its tasks in the order listed. **Decided 2026-12-14 for this wave:** the lead sees completion totals
+only (D4 deferred); one survey link per person, no resend (P13 deferred); counts whose complement is under 5 are hidden
+too, with secondary suppression (P14, task 29); teachers see the released school-wide means, and themes from records
+are deferred (T2); no composite Culture Scan score (D2); the frozen instrument is the only survey template (S4).
+
+**Applying on live:** `037` and `039` are independent. Task 34's demo data (`npm run demo:setup`, then the follow-up
+seeder) goes on before task 35, and `038` right after a `reset_demo()`, since it snapshots the demo's surveys.
+
+**Rule 9 in Wave 4:** only task 35 needs it (`038` snapshots the demo's surveys and redefines `reset_demo()` to remove
+surveys a visitor launched). After `038`, retaking the demo snapshot means re-running `035`, then `027`, then `038`.
+
+**Shared files in Wave 4:** `src/app/admin/page.tsx` (Lane C: 29, 30) gets one card from 32;
+`src/app/dashboard/page.tsx` (Lane D: 31, 33); `src/lib/cycles.ts` from 31 (read by 30);
+`src/components/CultureScanScores.tsx` from 32 (read by 33); `src/lib/demo.ts`, `scripts/setup-demo-accounts.ts`,
+`scripts/seed-synthetic-culture-scan.ts` and `scripts/local-db.sh` from 34; `src/app/admin/survey/page.tsx` from 35;
+`src/app/report/page.tsx` and `src/lib/report/csv.ts` from 36; `globals.css` from 30, 31, 32, 35 and 36 (own blocks).
+
 ## How a wave runs
 
 One coordinator session runs a wave; the user does not manage a terminal per lane.
@@ -109,12 +139,12 @@ change what the next one needs.
 |---|---|---|
 | 2 | Specs written: see the Wave 2 table above | Decided Dec 2026: invites send no email |
 | 3 | Done 2026-12-14: see the Wave 3 table above | Decided Dec 2026: codes reach teachers by an emailed personal link (P4); the lead sees completion totals only (C5) |
-| 4 | T1, C2 (a teacher's own completion, the cycle filter) · D2, T2 (Culture Scan score on the dashboards) · S4 (survey templates, baseline vs follow-up) · D4 only if the client wants per-teacher completion | S4: two closed surveys to compare in the demo. D4, P13, P14: the client's answers |
-| 5 | Retake the demo snapshot if waves 3-4 changed the demo's tables (task 19's `035` covers Wave 2; retake by re-running `035`, never `021`, then `027`) · M1 (three cycles of demo data) · D6 (map loads a 100-teacher school in under 3 seconds) | M1: decide whether the demo needs three cycles |
+| 4 | Specs written: see the Wave 4 table above | Decided 2026-12-14: D4 and P13 deferred (cautious defaults), P14 tightened, T2's themes deferred |
+| 5 | Retake the demo snapshot if waves 3-4 changed the demo's tables (task 19's `035` covers Wave 2; retake by re-running `035`, never `021`, then `027`, then `038`) · M1 (three cycles of demo data) · D6 (map loads a 100-teacher school in under 3 seconds) | M1: decide whether the demo needs three cycles |
 | When a real school signs on | O8: the second Supabase project and deployment, a setting that turns demo features off, a structure-only seed, and a check that both databases are on the same migrations | a real school |
 
-**Script numbers after Wave 3:** Wave 3 uses `027` (B), `028`-`029` (C) and `036` (C). Still reserved and unused: `024`
-A. New ones start at `037`.
+**Script numbers after Wave 4:** Wave 3 uses `027` (B), `028`-`029` (C) and `036` (C); Wave 4 uses `037` (C), `038`
+(B) and `039` (D). Still reserved and unused: `024` A. New ones start at `040`.
 
 ## Rules for every lane
 
@@ -134,7 +164,7 @@ A. New ones start at `037`.
    Start the dev server with `npx next dev -p <port>`. Stop it before `npm run build` (the build fails while it runs).
 3. **Script numbers are reserved.** Wave 1: A=`022`-`024`, B=`025`-`027`, C=`028`-`029`, D=`030`, E=`031`-`032`. Wave 2
    uses `023` (A), `026` (B), `030` (D), `033` (E), `034` (D), `035` (F). Wave 3 uses `027` (B), `028`-`029` and
-   `036` (C). Use only your task's number.
+   `036` (C). Wave 4 uses `037` (C), `038` (B), `039` (D). Use only your task's number.
 4. **Never touch the live database.** Test a script on a throwaway local Postgres:
    `scripts/local-db.sh up <your port>` builds one that matches live (Supabase stand-ins, the seed, every applied script,
    the demo rows) and runs the existing verify scripts. Then apply your script and its `_verify.sql` with
