@@ -6,12 +6,12 @@
  * ReportStats, and only the aggregate crosses into the render layer. Individual
  * responses must never reach a client component.
  *
- * The service key is read from SUPABASE_SERVICE_ROLE_KEY (deliberately not
- * NEXT_PUBLIC_, so Next never inlines it into a client bundle). The guard below
- * is a second line of defence in case someone imports this from "use client".
+ * The service key is read in one place, `src/lib/supabase/admin.ts` (deliberately
+ * not NEXT_PUBLIC_, so Next never inlines it into a client bundle). The guard
+ * below is a second line of defence in case someone imports this from "use client".
  */
 
-import { createClient } from "@supabase/supabase-js";
+import { createAdminClient } from "@/lib/supabase/admin";
 import {
   DIMENSIONS,
   computeReportStats,
@@ -48,11 +48,7 @@ export type ReportLoad =
   | { status: "below-floor"; surveyId: string; n: number; floor: number }
   | { status: "misconfigured"; message: string };
 
-function serviceClient(url: string, key: string) {
-  return createClient(url, key, { auth: { persistSession: false } });
-}
-
-type Db = ReturnType<typeof serviceClient>;
+type Db = NonNullable<ReturnType<typeof createAdminClient>>;
 
 async function fetchItems(db: Db): Promise<ReportItem[]> {
   // active = true is sufficient on its own: scripts/005 enforces that all active
@@ -103,11 +99,10 @@ async function fetchResponses(db: Db, surveyId: string): Promise<ResponseRow[]> 
  * never raw rows.
  */
 export async function loadReportStats(): Promise<ReportLoad> {
-  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  const db = createAdminClient();
   const surveyId = process.env.NEXT_PUBLIC_CULTURE_SCAN_SURVEY_ID;
 
-  if (!url || !key) {
+  if (!db) {
     return {
       status: "misconfigured",
       message:
@@ -121,7 +116,6 @@ export async function loadReportStats(): Promise<ReportLoad> {
     };
   }
 
-  const db = serviceClient(url, key);
   const [items, rows] = await Promise.all([fetchItems(db), fetchResponses(db, surveyId)]);
 
   if (rows.length === 0) return { status: "no-data", surveyId };

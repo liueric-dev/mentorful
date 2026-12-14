@@ -29,7 +29,7 @@ scripts applied). Add to it when something happens outside the code. Project ref
   No `.env` is needed.
 - **Logins:** two, both the developer's: one linked to the sample admin Morgan Reyes, one (a `+teacher` address) to the
   sample teacher Amelia Chen (English; visits Lucas Brown; sees 1 pairing and 1 log, not an admin). A login links to
-  exactly one profile, so the demo login (M1) will need these two profiles freed or two others set aside.
+  exactly one profile, so the demo login (M1) uses two profiles of its own (below).
 - **Privacy checks (`docs/SETUP.md` step 6) passed:** as the admin, 0 conversation logs, `conversation_log_count` 32, 0 survey
   responses; signed out, 26 survey items, 0 profiles, and the count function refused.
 - **Deployed** at **https://mentorful.etotheric.com** (2026-12-13): new Vercel project `mentorful` (Hobby), connected to
@@ -56,7 +56,18 @@ scripts applied). Add to it when something happens outside the code. Project ref
   the notice; the admin sees the map (50 nodes, 32 edges) and `/admin` (32 conversations via `conversation_log_count`).
   The database password was supplied for this in a temporary file outside the repo and deleted afterwards.
 
-**Open:** demo mode next in "Build first" (M1, M3, then M4, O6); the pre-pilot gate above. **Setup finished 2026-12-13**; `SUPABASE_DB_PASSWORD` has been removed from `.env.local`, so
+- **Demo accounts added** 2026-12-13 (M1, M3) with `npm run demo:setup` (`scripts/setup-demo-accounts.ts`, dry run
+  first, run twice to confirm it converges). Two auth users with **no password**, email confirmed, `app_metadata.demo_role`
+  set: `lead@demo.etotheric.com` and `teacher@demo.etotheric.com` (the `demo.etotheric.com` subdomain has no mailbox, on
+  purpose). Two profiles on fixed ids `d3300000-…-000000000001` (Imani Ellis, admin, `is_demo = false`) and `…0002` (Priya
+  Shah, Science teacher, `is_demo = true`); two approved pairings (`…0101`, `…0102`: Priya hosts Jack Martin, visits Grace
+  Clark, Fall 2025) and one submitted log (`…0201`, by Grace). Counts went profiles 51 → 53, pairings 32 → 34,
+  conversation logs 32 → 33; the admin dashboard and map now show 51 people and 34 pairs. `npm run demo:remove` deletes all
+  of it plus anything written by or about the two demo profiles since. No new env var: sign-in uses the service key already
+  set. **To check in the dashboard:** Authentication → Providers → Email → "Secure email change" must stay on; it is what
+  stops a visitor moving a demo account to their own address.
+
+**Open:** demo mode next in "Build first" (M4, O6); the pre-pilot gate above. **Setup finished 2026-12-13**; `SUPABASE_DB_PASSWORD` has been removed from `.env.local`, so
 database work by `psql` needs it supplied again.
 
 Next.js 16 (App Router, Turbopack) + React 19 + TypeScript. The app is the repo root (it was `apps/web` in the original monorepo layout; paths below are relative to the root).

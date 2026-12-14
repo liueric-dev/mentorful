@@ -14,6 +14,9 @@
     "items": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/seed-culture-scan-items.ts",
     "items:dry": "npm run items -- --dry-run",
     "items:verify": "npm run items -- --verify",
+    "demo:setup": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/setup-demo-accounts.ts",
+    "demo:setup:dry": "npm run demo:setup -- --dry-run",
+    "demo:remove": "npm run demo:setup -- --remove",
     "test": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test 'src/**/*.test.ts'"
   },
   "dependencies": {

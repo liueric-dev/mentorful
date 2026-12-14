@@ -1,5 +1,6 @@
 import Link from "next/link";
 import SiteHeader from "@/components/SiteHeader";
+import { startDemo } from "@/app/demo/actions";
 
 /**
  * Landing screen, ported from the app-screens prototype.
@@ -7,18 +8,30 @@ import SiteHeader from "@/components/SiteHeader";
  * The prototype repeated the logo inside the navy hero; here the shared
  * SiteHeader sits above it instead, so the mark isn't rendered twice.
  *
- * Card order and copy follow the prototype. All four demo routes that the old
- * "Demo routes" list linked to are preserved.
+ * The demo section leads with the two "Try as" buttons (M1), which sign the
+ * visitor in to a demo account with nothing to type. The Faculty map and
+ * Dashboard cards they replace only led to a sign-in wall. The two cards that
+ * remain work without an account.
  */
 
 const DEMOS = [
   { href: "/survey", title: "Culture Scan", blurb: "Take the survey a teacher takes." },
   { href: "/report", title: "Scan report", blurb: "The six slides a school gets back." },
-  { href: "/admin/map", title: "Faculty map", blurb: "A staff network, drawn from data." },
-  { href: "/dashboard", title: "Dashboard", blurb: "What a teacher sees day to day." },
 ];
 
-export default function Home() {
+/** Messages the demo actions can send a visitor back here with, as ?demo=<key>. */
+const DEMO_NOTICES: Record<string, string> = {
+  unavailable: "The demo couldn't start just now. Try again in a minute.",
+};
+
+export default async function Home({
+  searchParams,
+}: {
+  searchParams: Promise<{ demo?: string | string[] }>;
+}) {
+  const { demo } = await searchParams;
+  const notice = typeof demo === "string" ? DEMO_NOTICES[demo] : undefined;
+
   return (
     <>
       <SiteHeader />
@@ -51,8 +64,28 @@ export default function Home() {
         </p>
         <h2 style={{ fontSize: 21, marginBottom: 6 }}>Look around without an account</h2>
         <p style={{ fontSize: 15.5, color: "#6B6459", maxWidth: 560 }}>
-          Everything below runs on synthetic data. No real school responses.
+          Step into a simulated school as its lead or one of its teachers. Everything runs on
+          synthetic data. No real school responses.
         </p>
+        {notice ? (
+          <p className="tch-notice" role="status">
+            {notice}
+          </p>
+        ) : null}
+        <div className="demo-try">
+          <form action={startDemo}>
+            <input type="hidden" name="role" value="lead" />
+            <button type="submit" className="btn">
+              Try as school lead
+            </button>
+          </form>
+          <form action={startDemo}>
+            <input type="hidden" name="role" value="teacher" />
+            <button type="submit" className="btn btn-ghost">
+              Try as teacher
+            </button>
+          </form>
+        </div>
         <div className="demo-row">
           {DEMOS.map((d) => (
             <Link key={d.href} className="demo" href={d.href}>

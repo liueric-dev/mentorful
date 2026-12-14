@@ -1,0 +1,64 @@
+"use server";
+
+import { redirect } from "next/navigation";
+import { createClient } from "@/lib/supabase/server";
+import { createAdminClient } from "@/lib/supabase/admin";
+import { DEMO_ACCOUNTS, isDemoRole } from "@/lib/demo";
+
+/**
+ * Demo sign-in and sign-out (requirements M1, M3).
+ *
+ * startDemo mints a one-time sign-in token for a demo account with the service
+ * key (generateLink sends no email when called from the admin API) and redeems it
+ * on the visitor's session client, which writes the session cookies. The demo
+ * accounts have no password, so there is nothing a visitor can change that would
+ * stop the next visitor getting in. Switching roles is the same call, since
+ * redeeming a token replaces the current session.
+ *
+ * The role comes from a form field, so it is checked against the two known roles
+ * before it is used: the email is looked up from src/lib/demo.ts and never taken
+ * from the request.
+ */
+export async function startDemo(formData: FormData): Promise<void> {
+  const role = formData.get("role");
+  if (!isDemoRole(role)) redirect("/?demo=unavailable");
+  const account = DEMO_ACCOUNTS[role];
+
+  const admin = createAdminClient();
+  if (!admin) redirect("/?demo=unavailable");
+
+  const { data: link, error: linkError } = await admin.auth.admin.generateLink({
+    type: "magiclink",
+    email: account.email,
+  });
+  const tokenHash = link?.properties?.hashed_token;
+  if (linkError || !tokenHash) {
+    console.error("[demo] generateLink failed:", linkError?.message ?? "no token");
+    redirect("/?demo=unavailable");
+  }
+
+  const supabase = await createClient();
+  const { error: verifyError } = await supabase.auth.verifyOtp({
+    type: "email",
+    token_hash: tokenHash,
+  });
+  if (verifyError) {
+    console.error("[demo] verifyOtp failed:", verifyError.message);
+    redirect("/?demo=unavailable");
+  }
+
+  redirect(account.landing);
+}
+
+/**
+ * Leaves the demo by signing out this browser only.
+ *
+ * scope: 'local' is load-bearing. The default, 'global', revokes every session
+ * on the account, and every visitor shares the same account, so it would sign
+ * out everyone else in the demo at that moment.
+ */
+export async function leaveDemo(): Promise<void> {
+  const supabase = await createClient();
+  await supabase.auth.signOut({ scope: "local" });
+  redirect("/");
+}

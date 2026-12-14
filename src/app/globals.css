@@ -211,11 +211,25 @@ h3 {
   padding-bottom: 70px;
 }
 
+/* The two "Try as" buttons (M1). Forms, so each is its own flex item. */
+.demo-try {
+  display: flex;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-top: 22px;
+}
+
+.demo-try form {
+  margin: 0;
+}
+
+/* Two cards since M1 replaced the map and dashboard cards with the buttons above. */
 .demo-row {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(2, 1fr);
+  max-width: 640px;
   gap: 14px;
-  margin-top: 26px;
+  margin-top: 22px;
 }
 
 .demo {
@@ -242,6 +256,73 @@ h3 {
 .demo span {
   font-size: 13.5px;
   color: #6b6459;
+}
+
+/* ---------------------------------------------------------- demo banner */
+
+/* Shown above every page while signed in to a demo account (M3). Amber, like
+   the report's synthetic-data notice, so "this is not real" reads the same way
+   everywhere. */
+.demo-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 18px;
+  flex-wrap: wrap;
+  margin: 0 -28px;
+  padding: 9px 28px;
+  background: var(--amber-bg);
+  border-bottom: 1px solid rgba(200, 80, 10, 0.25);
+  font-size: 14px;
+  color: var(--ink);
+}
+
+.demo-banner__text {
+  margin: 0;
+}
+
+.demo-banner__tag {
+  display: inline-block;
+  margin-right: 8px;
+  padding: 1px 6px;
+  border-radius: 3px;
+  background: var(--amber);
+  color: #fff;
+  font-size: 11px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.demo-banner__actions {
+  display: flex;
+  gap: 8px;
+}
+
+.demo-banner__actions form {
+  margin: 0;
+}
+
+.demo-banner__btn {
+  background: var(--card);
+  color: var(--amber);
+  border: 1px solid rgba(200, 80, 10, 0.45);
+  border-radius: 4px;
+  padding: 5px 12px;
+  font-family: var(--font-sans), sans-serif;
+  font-size: 13.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.demo-banner__btn:hover {
+  background: #fff;
+  border-color: var(--amber);
+}
+
+.demo-banner__btn--quiet {
+  background: transparent;
+  color: var(--ink);
+  border-color: var(--line);
 }
 
 /* ---------------------------------------------------------------- auth */

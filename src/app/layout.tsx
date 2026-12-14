@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Lora, Public_Sans, JetBrains_Mono } from "next/font/google";
 import "./globals.css";
+import DemoBanner from "@/components/DemoBanner";
 
 // Type system ported from the app-screens prototype: Lora for headings and the
 // wordmark, Public Sans for body, JetBrains Mono for small uppercase labels.
@@ -47,6 +48,8 @@ export default function RootLayout({
       <body
         className={`${lora.variable} ${publicSans.variable} ${jetbrainsMono.variable} antialiased`}
       >
+        {/* Renders nothing unless the visitor is signed in to a demo account (M3). */}
+        <DemoBanner />
         {children}
       </body>
     </html>
