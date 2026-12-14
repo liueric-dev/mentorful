@@ -52,6 +52,34 @@ applied on live, and their verify scripts to `VERIFY`.
 
 **Done** (2026-12-13). Live order was `030`, `023` + `demo:setup`, `033`, `034`, `035`, `026`.
 
+## Wave 3
+
+| Task | Requirement | Lane | Session | Script | Depends on |
+|---|---|---|---|---|---|
+| [20](20-survey-codes.md) | One-time survey codes in the database; the survey takes a code (P4, S10) | B | 3 | `027` | none |
+| [21](21-email-survey-links.md) | The school lead emails survey links (P4, part 2) | B | 3 | none | 20 |
+| [22](22-alignment-percent.md) | Alignment percent; `/admin` shows the cycle's priority (D3, D7) | C | 4 | `028` | none |
+| [23](23-completion-totals.md) | Completion totals on `/admin` (C5, D1) | C | 4 | `029` | 22 |
+| [24](24-cycle-dates-check.md) | A cycle ends after it starts (C10) | C | 4 | `036` | 23 |
+| [25](25-report-csv.md) | CSV export of the released report (S5) | A | 2 | none | none |
+| [26](26-journal-strategic-tag.md) | The journal shows a log's strategic tag (V15) | D | 2 | none | 25 (same session) |
+| [27](27-self-hosted-fonts.md) | Self-hosted fonts (O11) | F | 1 | none | none |
+| [28](28-anon-catalogue-check.md) | Catalogue check of what signed-out visitors can reach (P12) | F | 1 | none | 20 merged |
+
+Each session runs its tasks in the order listed. Session 1 runs 27, then waits for 20 to be merged before 28. Session 2
+runs 25 then 26. **Applying on live:** apply `027` right before pushing task 20, since from then on the old survey
+page's direct insert is refused. Task 21 needs the developer's setup first: a Resend API key and a send key in Vercel
+and `.env.local`, and the send key's hash stored on live (the task says how). `028`, `029` and `036` are independent of
+the rest.
+
+**Rule 9 in Wave 3:** only task 20 needs it (`027` redefines `reset_demo()` to clear invitations and used codes). After
+`027`, retaking the demo snapshot means re-running `035`, then `027`.
+
+**Shared files in Wave 3:** `src/app/admin/page.tsx` (Lane C) gets a link from 21; `scripts/privacy_verify.sql` from 20,
+then 28; `scripts/018_verify.sql`, `019_verify.sql`, `025_verify.sql`, `026_verify.sql` and `scripts/local-db.sh` from 20;
+`src/app/page.tsx`, `src/app/demo/actions.ts` and `src/app/dashboard/CultureScanCard.tsx` from 20; `src/app/layout.tsx`
+from 27; `globals.css` from 23 and 26 (own blocks).
+
 ## How a wave runs
 
 One coordinator session runs a wave; the user does not manage a terminal per lane.
@@ -77,13 +105,13 @@ change what the next one needs.
 | Wave | Tasks | Waits on |
 |---|---|---|
 | 2 | Specs written: see the Wave 2 table above | Decided Dec 2026: invites send no email |
-| 3 | P4 (one-time survey codes, replacing `003`/`004`) · C5 (completion, the rule decided in REQUIREMENTS) · D3 (alignment percent; `/admin` shows the cycle's priority) · S5 (CSV export, through the aggregate) | P4: decide how codes are handed out |
-| 4 | T1, D1, D4, C2 (completion on both dashboards, the cycle filter) · D2, T2 (Culture Scan score on the dashboards) · S4 (survey templates, baseline vs follow-up) | S4: two closed surveys to compare in the demo |
-| 5 | Retake the demo snapshot if waves 3-4 changed the demo's tables (task 19's `035` covers Wave 2; retake by re-running `035`, never `021`) · M1 (three cycles of demo data) · D6 (map loads a 100-teacher school in under 3 seconds) | M1: decide whether the demo needs three cycles |
+| 3 | Specs written: see the Wave 3 table above | Decided Dec 2026: codes reach teachers by an emailed personal link (P4); the lead sees completion totals only (C5) |
+| 4 | T1, C2 (a teacher's own completion, the cycle filter) · D2, T2 (Culture Scan score on the dashboards) · S4 (survey templates, baseline vs follow-up) · D4 only if the client wants per-teacher completion | S4: two closed surveys to compare in the demo. D4, P13, P14: the client's answers |
+| 5 | Retake the demo snapshot if waves 3-4 changed the demo's tables (task 19's `035` covers Wave 2; retake by re-running `035`, never `021`, then `027`) · M1 (three cycles of demo data) · D6 (map loads a 100-teacher school in under 3 seconds) | M1: decide whether the demo needs three cycles |
 | When a real school signs on | O8: the second Supabase project and deployment, a setting that turns demo features off, a structure-only seed, and a check that both databases are on the same migrations | a real school |
 
-**Script numbers after Wave 2:** still reserved and unused: `024` A, `027` B, `028`-`029` C. Wave 2 assigned `033`-`035`;
-new ones start at `036`.
+**Script numbers after Wave 3:** Wave 3 uses `027` (B), `028`-`029` (C) and `036` (C). Still reserved and unused: `024`
+A. New ones start at `037`.
 
 ## Rules for every lane
 
@@ -102,7 +130,8 @@ new ones start at `036`.
 
    Start the dev server with `npx next dev -p <port>`. Stop it before `npm run build` (the build fails while it runs).
 3. **Script numbers are reserved.** Wave 1: A=`022`-`024`, B=`025`-`027`, C=`028`-`029`, D=`030`, E=`031`-`032`. Wave 2
-   uses `023` (A), `026` (B), `030` (D), `033` (E), `034` (D), `035` (F). Use only your task's number.
+   uses `023` (A), `026` (B), `030` (D), `033` (E), `034` (D), `035` (F). Wave 3 uses `027` (B), `028`-`029` and
+   `036` (C). Use only your task's number.
 4. **Never touch the live database.** Test a script on a throwaway local Postgres:
    `scripts/local-db.sh up <your port>` builds one that matches live (Supabase stand-ins, the seed, every applied script,
    the demo rows) and runs the existing verify scripts. Then apply your script and its `_verify.sql` with
