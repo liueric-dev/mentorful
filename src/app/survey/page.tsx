@@ -1,6 +1,6 @@
 "use client";
 
-import { Fragment, useEffect, useMemo, useState } from "react";
+import { Fragment, useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import SiteHeader from "@/components/SiteHeader";
@@ -50,6 +50,33 @@ function twoLine(label: string) {
   ));
 }
 
+/**
+ * Progress saved on this device, or a fresh start with a new respondent token.
+ * Browser only: localStorage does not exist on the server.
+ */
+function readSavedProgress(): Progress {
+  const raw = localStorage.getItem(PROGRESS_KEY);
+  if (raw) {
+    try {
+      const p = JSON.parse(raw) as Progress;
+      return {
+        respondent: p.respondent,
+        currentSection: p.currentSection ?? 0,
+        answers: p.answers ?? {},
+        started: p.started ?? false,
+      };
+    } catch {
+      // Unreadable: start over, as below.
+    }
+  }
+  return { respondent: crypto.randomUUID(), currentSection: 0, answers: {}, started: false };
+}
+
+/** For useSyncExternalStore: whether we are past hydration never changes again. */
+function subscribeNever() {
+  return () => {};
+}
+
 export default function SurveyPage() {
   const router = useRouter();
   const [items, setItems] = useState<Item[] | null>(null);
@@ -57,11 +84,18 @@ export default function SurveyPage() {
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
-  const [hydrated, setHydrated] = useState(false);
-  const [respondent, setRespondent] = useState<string>("");
-  const [currentSection, setCurrentSection] = useState(0);
-  const [answers, setAnswers] = useState<Record<string, number>>({});
-  const [started, setStarted] = useState(false);
+  // False on the server and while hydrating, true after. The server has no
+  // localStorage, so until then the page shows "Loading…" (as the server's HTML
+  // does) and the saved progress below is not used or overwritten.
+  const hydrated = useSyncExternalStore(subscribeNever, () => true, () => false);
+  // Saved progress, read once when the page first renders in the browser.
+  const [saved] = useState<Progress | null>(() =>
+    typeof window === "undefined" ? null : readSavedProgress()
+  );
+  const [respondent] = useState<string>(saved?.respondent ?? "");
+  const [currentSection, setCurrentSection] = useState(saved?.currentSection ?? 0);
+  const [answers, setAnswers] = useState<Record<string, number>>(saved?.answers ?? {});
+  const [started, setStarted] = useState(saved?.started ?? false);
 
   useEffect(() => {
     const supabase = createClient();
@@ -95,26 +129,6 @@ export default function SurveyPage() {
       });
 
     return () => clearTimeout(timeout);
-  }, []);
-
-  useEffect(() => {
-    const raw = localStorage.getItem(PROGRESS_KEY);
-    if (raw) {
-      try {
-        const p = JSON.parse(raw) as Progress;
-        setRespondent(p.respondent);
-        setCurrentSection(p.currentSection ?? 0);
-        setAnswers(p.answers ?? {});
-        setStarted(p.started ?? false);
-      } catch {
-        const r = crypto.randomUUID();
-        setRespondent(r);
-      }
-    } else {
-      const r = crypto.randomUUID();
-      setRespondent(r);
-    }
-    setHydrated(true);
   }, []);
 
   useEffect(() => {

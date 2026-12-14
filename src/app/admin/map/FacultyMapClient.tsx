@@ -19,6 +19,8 @@ import {
   forceSimulation,
   forceX,
   forceY,
+  type SimulationLinkDatum,
+  type SimulationNodeDatum,
 } from "d3-force";
 
 type UserNode = {
@@ -34,10 +36,14 @@ type UserNode = {
 
 type LayoutMode = "grid" | "pairings" | "department" | "strength";
 
-function firstTag(v: any): string {
+/** A node in the force simulation: starts where its ReactFlow node is. */
+type SimNode = SimulationNodeDatum & { id: string; x: number; y: number };
+type SimLink = SimulationLinkDatum<SimNode> & { source: SimNode; target: SimNode };
+
+function firstTag(v: unknown): string {
   if (!v) return "None";
-  if (Array.isArray(v)) return (v[0] ?? "None").toString();
-  return v.toString();
+  if (Array.isArray(v)) return String(v[0] ?? "None");
+  return String(v);
 }
 
 function hashTo01(s: string) {
@@ -171,7 +177,7 @@ export default function FacultyMapClient(props: {
 
   function runLayout(mode: LayoutMode) {
     // Use current positions as starting positions
-    const start = nodes.map((n) => ({
+    const start: SimNode[] = nodes.map((n) => ({
       id: n.id,
       x: n.position.x,
       y: n.position.y,
@@ -183,7 +189,7 @@ export default function FacultyMapClient(props: {
         source: nodeById.get(e.source),
         target: nodeById.get(e.target),
       }))
-      .filter((l) => l.source && l.target) as any[];
+      .filter((l): l is SimLink => !!l.source && !!l.target);
 
     // cluster keys + centers
     let centers = new Map<string, { x: number; y: number }>();
@@ -204,7 +210,7 @@ export default function FacultyMapClient(props: {
     }
 
     // Simulation
-    const sim = forceSimulation(start as any)
+    const sim = forceSimulation<SimNode>(start)
       .alpha(1)
       .alphaDecay(0.08)
       .force("charge", forceManyBody().strength(-260))
@@ -214,8 +220,8 @@ export default function FacultyMapClient(props: {
     // Pairing cohesion (always helps, but strongest in pairings mode)
     sim.force(
       "link",
-      forceLink(links)
-        .id((d: any) => d.id)
+      forceLink<SimNode, SimLink>(links)
+        .id((d) => d.id)
         .distance(mode === "pairings" ? 90 : 130)
         .strength(mode === "pairings" ? 0.9 : 0.25)
     );
@@ -224,11 +230,11 @@ export default function FacultyMapClient(props: {
     if (mode === "department" || mode === "strength") {
       sim.force(
         "x",
-        forceX((d: any) => centers.get(keyForId(d.id))?.x ?? 550).strength(0.25)
+        forceX<SimNode>((d) => centers.get(keyForId(d.id))?.x ?? 550).strength(0.25)
       );
       sim.force(
         "y",
-        forceY((d: any) => centers.get(keyForId(d.id))?.y ?? 360).strength(0.25)
+        forceY<SimNode>((d) => centers.get(keyForId(d.id))?.y ?? 360).strength(0.25)
       );
     }
 
@@ -244,15 +250,15 @@ export default function FacultyMapClient(props: {
         anchors.set(u.id, { x, y });
       });
 
-      sim.force("x", forceX((d: any) => anchors.get(d.id)?.x ?? 0).strength(0.22));
-      sim.force("y", forceY((d: any) => anchors.get(d.id)?.y ?? 0).strength(0.22));
+      sim.force("x", forceX<SimNode>((d) => anchors.get(d.id)?.x ?? 0).strength(0.22));
+      sim.force("y", forceY<SimNode>((d) => anchors.get(d.id)?.y ?? 0).strength(0.22));
     }
 
     // Run fixed ticks (no continuous sim)
     for (let i = 0; i < 220; i++) sim.tick();
     sim.stop();
 
-    const end = new Map(start.map((s: any) => [s.id, { x: s.x, y: s.y }]));
+    const end = new Map(start.map((s) => [s.id, { x: s.x, y: s.y }]));
 
     // Tween positions over ~450ms so you can see movement
     const frames = 16;
@@ -292,8 +298,8 @@ export default function FacultyMapClient(props: {
       const next = applyNodeChanges(changes, nds);
       // record drags
       for (const c of changes) {
-        if (c.type === "position" && c.id && (c as any).position) {
-          draggedPositionsRef.current.set(c.id, (c as any).position);
+        if (c.type === "position" && c.id && c.position) {
+          draggedPositionsRef.current.set(c.id, c.position);
         }
       }
       return next;

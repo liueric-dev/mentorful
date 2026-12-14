@@ -11,7 +11,6 @@ import {
   TEACHING_STYLE,
   TEACHING_STYLES,
   domainsForTags,
-  type ConcernDomain,
   type TeachingStyle,
 } from "@/lib/domains";
 
