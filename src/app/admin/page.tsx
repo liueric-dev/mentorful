@@ -112,8 +112,9 @@ export default async function AdminDashboardPage() {
         .order("ends_at", { ascending: false })
         .limit(1)
         .maybeSingle(),
+      // Colleagues through faculty_directory (031), not the profiles table.
       supabase
-        .from("profiles")
+        .from("faculty_directory")
         .select("id, first_name, last_name, department, teaching_style, archetype_id, strength_tags")
         .eq("school_id", schoolId)
         .eq("is_demo", true)

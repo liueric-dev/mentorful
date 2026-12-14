@@ -79,7 +79,7 @@ in a running app.
 | T2 | The school-wide Culture Scan score with its four dimensions, and themes (strengths, growth) from submitted records. | Spec | Not built: the dashboard shows the scan's status card only |
 | T3 | Never shows the faculty map or another teacher's progress. | Spec | Built |
 | T4 | Co-mentors and the conversation journal. | Spec | Built |
-| T5 | Colleagues see only another teacher's name, department, strengths, teaching style and archetype (each shown only when filled in), never email or personal answers. | Client, Review | Not built: colleagues can read whole `profiles` rows; needs a restricted view. Decided Dec 2026: teaching style and archetype are included, since the co-mentor cards and the faculty map show them; letting teachers choose which fields colleagues see is T6 (later) |
+| T5 | Colleagues see only another teacher's name, department, strengths, teaching style and archetype (each shown only when filled in), never email or personal answers. | Client, Review | Built (script `031`, not yet applied to live: colleagues read the `faculty_directory` view; `profiles` shows only your own row). Decided Dec 2026: teaching style and archetype are included, since the co-mentor cards and the faculty map show them; letting teachers choose which fields colleagues see is T6 (later) |
 | T6 | Later teacher features: a Partnership Pulse Check; file and resource sharing between co-mentors; teachers choosing which profile fields colleagues see; a private record of learning hours (record only, never promising any credit); games and video calls. | Client | Later |
 
 ## 5. Admin dashboard

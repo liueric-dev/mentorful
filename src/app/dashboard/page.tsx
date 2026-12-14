@@ -106,9 +106,12 @@ export default async function DashboardPage({
   const pairs = pairingRows ?? [];
   const partnerIds = pairs.map((p) => (p.host_id === me.id ? p.visitor_id : p.host_id));
 
+  // Colleagues come from faculty_directory (031): only the columns a colleague
+  // may see, and only this school. profiles itself shows a teacher only their
+  // own row.
   const { data: partnerRows } = partnerIds.length
     ? await supabase
-        .from("profiles")
+        .from("faculty_directory")
         .select("id, first_name, last_name, department, teaching_style, archetype_id, strength_tags")
         .in("id", partnerIds)
     : { data: [] };

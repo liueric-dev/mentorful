@@ -205,6 +205,13 @@ select conname, pg_get_constraintdef(oid)
   overwriting whatever the client sent. It runs before the insert rules and `NOT NULL`, so a client may leave the
   column out. Refuses to run if any stored answer already breaks the rule (it never rewrites answers). Asserts its end
   state; safe to re-run. `025_verify.sql` tests it as anon, a teacher and the service key (rolled back).
+- `031_faculty_directory.sql` — **WRITTEN, NOT YET APPLIED** (requirement T5). Colleagues read the view
+  `public.faculty_directory` (id, school, name, department, strength tags, teaching style, archetype, `is_demo`), never
+  the `profiles` table. The view runs with its owner's rights and filters to `my_school_id()` itself (the Supabase
+  linter flags it; deliberate); SELECT for `authenticated` only, so it cannot be written through. Drops "same school
+  reads profiles": `profiles` keeps only "read own profile". Also recreates `019`'s three pairing write policies with
+  the people count read from the view, since through the table it would see only the caller's own row. **Do not
+  re-run 019 after 031**: it would put the table count back and refuse every pairing write. `031_verify.sql` tests it.
 - `scripts/migrate-neon-to-supabase.ts` — **run 2026-09-07, deleted 2026-09-12** (Step 5; it imported `pg`). Step 3 data migration. Recoverable from git history at `2810363~1` if ever needed.
 - `scripts/step0_catalog.sql` is not in this repo — it was the read-only reconciliation used to establish what was actually live before 007. **Its lesson stands: this list is documentation, not truth.** 002 sat here marked applied for weeks while the database said otherwise. Verify against `pg_policies` / `pg_constraint` / `pg_trigger` before trusting any entry.
 
@@ -330,7 +337,6 @@ See "Prisma and Neon are GONE" above for what the data-access story is now.
 **Debts that outlive the merge:**
 
 - **Retire the `neon_id` columns** on `profiles` / `cycles` / `pairings` / `conversation_logs` once Step 5 lands. They exist only for migration idempotency.
-- **Replace the same-school `profiles` read with a column-restricted view** before real teacher data. The policy is row-level, so it exposes `email` / `why_teach` / `big_five` / `years_teaching`, not just the name, department and tags the map needs — RLS cannot restrict columns. `011` §3 carries the `create view` sketch; it also needs `page.tsx` repointed at the view.
 - **Drop the `is_demo = true` filter** in `loadFromSupabase()` when a real roster exists, or real teachers will not appear on the map.
 - ~~**Audit the rest of the schema for `is_admin()` read grants.**~~ Done in this copy (`016`, 2026-12-13): the last two `is_admin()` policies (`pairings` UPDATE, `surveys` ALL) and the function are gone. The same audit found two loose write policies, also dropped in `016`.
 - **The pre-pilot gate at the top of this file is still open**: `MIN_RESPONDENTS = 1`, `INCLUDE_SYNTHETIC = true`, `FACULTY_PROGRESS` hardcoded. Merge Step 3 supplied the faculty headcount those were blocked on — 50 school-scoped rows in `profiles` — so the denominator excuse is gone.
