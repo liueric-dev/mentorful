@@ -451,6 +451,23 @@ h3 {
   margin-top: 12px;
 }
 
+/* The demo's "Try as" buttons under the sign-in form (O8, M5). */
+.auth-demo {
+  margin-top: 24px;
+  padding-top: 18px;
+  border-top: 1px solid var(--line);
+}
+
+.auth-demo p {
+  font-size: 14px;
+  color: #6b6459;
+  margin: 0;
+}
+
+.auth-demo .demo-try {
+  margin-top: 12px;
+}
+
 /* ---------------------------------------------------------------- survey */
 
 /* Progress readout in the sticky header: mono uppercase label over a hairline

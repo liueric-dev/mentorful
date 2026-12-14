@@ -1,8 +1,23 @@
 "use client";
 
-import { useState } from "react";
+import { Suspense, useState } from "react";
+import { useSearchParams } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import SiteHeader from "@/components/SiteHeader";
+import DemoTryButtons from "@/components/DemoTryButtons";
+
+/**
+ * The "Try as" buttons, carrying ?next= so a visitor sent here from a signed-in
+ * page goes back to it (O8, M5). startDemo validates it (A6).
+ *
+ * useSearchParams in a prerendered page needs a Suspense boundary, so only this
+ * piece reads it: the rest of /login prerenders as before, and the fallback is
+ * the same buttons without a next.
+ */
+function LoginDemoButtons() {
+  const next = useSearchParams().get("next");
+  return <DemoTryButtons next={next} />;
+}
 
 /**
  * Login and check-your-email screens, ported from the app-screens prototype.
@@ -22,12 +37,21 @@ export default function LoginPage() {
   // the form — they still have a valid link from the first send.
   const [resend, setResend] = useState<"idle" | "sending" | "sent" | "error">("idle");
 
+  // The emailed link returns to ?next= too. Read at click time, so the page
+  // needs no Suspense boundary for it; /auth/callback validates it (A6).
+  function callbackUrl() {
+    const url = new URL("/auth/callback", window.location.origin);
+    const next = new URLSearchParams(window.location.search).get("next");
+    if (next) url.searchParams.set("next", next);
+    return url.toString();
+  }
+
   async function sendLink(address: string) {
     const supabase = createClient();
     return supabase.auth.signInWithOtp({
       email: address,
       options: {
-        emailRedirectTo: `${window.location.origin}/auth/callback`,
+        emailRedirectTo: callbackUrl(),
       },
     });
   }
@@ -158,6 +182,12 @@ export default function LoginPage() {
               </button>
               {error && <p className="auth-error">{error}</p>}
             </form>
+            <div className="auth-demo">
+              <p>Just looking? Step into a demo school with simulated data. No email needed.</p>
+              <Suspense fallback={<DemoTryButtons />}>
+                <LoginDemoButtons />
+              </Suspense>
+            </div>
             <p className="help">
               {"Your school set up your account, so there's nothing to create. Can't get in? "}
               {"All of our email operators are unavailable right now. Please try again later."}

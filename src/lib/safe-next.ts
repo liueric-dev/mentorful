@@ -22,3 +22,18 @@ export function safeNext(next: string | null | undefined, origin: string, fallba
 
   return url.pathname + url.search + url.hash;
 }
+
+/**
+ * safeNext for a value that arrives without the request's origin, such as a
+ * form field read in a server action (O8: "Try as" on /login returns the visitor
+ * to the page they asked for).
+ *
+ * Only a path ever comes back, so any fixed origin does: a value stays on it
+ * exactly when it would stay on the real one. A non-string (a File, or no field
+ * at all) falls back.
+ */
+const PLACEHOLDER_ORIGIN = "https://placeholder.invalid";
+
+export function safeNextPath(next: unknown, fallback: string): string {
+  return safeNext(typeof next === "string" ? next : null, PLACEHOLDER_ORIGIN, fallback);
+}

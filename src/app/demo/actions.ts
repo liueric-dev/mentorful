@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { DEMO_ACCOUNTS, isDemoRole } from "@/lib/demo";
+import { safeNextPath } from "@/lib/safe-next";
 
 /**
  * Demo sign-in and sign-out (requirements M1, M3).
@@ -18,6 +19,11 @@ import { DEMO_ACCOUNTS, isDemoRole } from "@/lib/demo";
  * The role comes from a form field, so it is checked against the two known roles
  * before it is used: the email is looked up from src/lib/demo.ts and never taken
  * from the request.
+ *
+ * An optional `next` field (from /login, O8 and M5) sends the visitor back to the
+ * page they asked for. It is checked with safeNext (A6); anything that would leave
+ * the site falls back to the account's landing page. A teacher sent to an admin
+ * page is turned away there, as for any teacher.
  */
 export async function startDemo(formData: FormData): Promise<void> {
   const role = formData.get("role");
@@ -47,7 +53,7 @@ export async function startDemo(formData: FormData): Promise<void> {
     redirect("/?demo=unavailable");
   }
 
-  redirect(account.landing);
+  redirect(safeNextPath(formData.get("next"), account.landing));
 }
 
 /**

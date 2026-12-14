@@ -141,7 +141,7 @@ export default async function AdminMapPage() {
     data: { user },
   } = await supabase.auth.getUser();
   if (!user) {
-    redirect("/login");
+    redirect("/login?next=/admin/map");
   }
 
   const { data: me } = await supabase

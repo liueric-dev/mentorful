@@ -1,6 +1,6 @@
 import Link from "next/link";
 import SiteHeader from "@/components/SiteHeader";
-import { startDemo } from "@/app/demo/actions";
+import DemoTryButtons from "@/components/DemoTryButtons";
 
 /**
  * Landing screen, ported from the app-screens prototype.
@@ -72,20 +72,7 @@ export default async function Home({
             {notice}
           </p>
         ) : null}
-        <div className="demo-try">
-          <form action={startDemo}>
-            <input type="hidden" name="role" value="lead" />
-            <button type="submit" className="btn">
-              Try as school lead
-            </button>
-          </form>
-          <form action={startDemo}>
-            <input type="hidden" name="role" value="teacher" />
-            <button type="submit" className="btn btn-ghost">
-              Try as teacher
-            </button>
-          </form>
-        </div>
+        <DemoTryButtons />
         <div className="demo-row">
           {DEMOS.map((d) => (
             <Link key={d.href} className="demo" href={d.href}>

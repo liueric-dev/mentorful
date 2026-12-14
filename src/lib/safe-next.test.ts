@@ -1,7 +1,7 @@
 // Run with `npm test` (Node's built-in test runner; no packages needed).
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { safeNext } from "./safe-next.ts";
+import { safeNext, safeNextPath } from "./safe-next.ts";
 
 const ORIGIN = "https://mentorful.etotheric.com";
 
@@ -33,4 +33,24 @@ test("refuses anything that leaves the site (A6)", () => {
 
 test("uses the given fallback", () => {
   assert.equal(safeNext("//evil.example", ORIGIN, "/login"), "/login");
+});
+
+test("safeNextPath: a form field's next is kept when it stays on the site (O8)", () => {
+  assert.equal(safeNextPath("/admin/map", "/admin"), "/admin/map");
+  assert.equal(safeNextPath("/dashboard?notice=x", "/admin"), "/dashboard?notice=x");
+});
+
+test("safeNextPath: anything else falls back to the account's landing page", () => {
+  for (const bad of [
+    "https://evil.example",
+    "//evil.example",
+    "@evil.example",
+    "/\\evil.example",
+    "",
+    null,
+    undefined,
+    new Blob(["/admin/map"]), // a file upload in place of the field
+  ]) {
+    assert.equal(safeNextPath(bad, "/admin"), "/admin", `should refuse ${String(bad)}`);
+  }
 });
