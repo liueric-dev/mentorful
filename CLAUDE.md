@@ -333,6 +333,15 @@ select conname, pg_get_constraintdef(oid)
   when the cycle has no priority. Also adds `public.normalise_tag(text)` (immutable; nobody but its owner may execute
   it). `/admin` needs it for "Aligned to priority" (it shows "n/a" without it). Adds functions only; safe to re-run;
   ends with a schema cache reload. `028_verify.sql` (rolled back; calls `reset_demo()` first).
+- `029_completion_totals.sql` — **WRITTEN, NOT YET APPLIED** (requirements C5, D1; task 23). Adds
+  `public.completion_totals(p_cycle)` (`SECURITY DEFINER`, `stable`, `authenticated` only, `42501` unless
+  `is_school_admin()` and the cycle is in `my_school_id()`): jsonb `{teachers, hosted, visited, debrief, complete,
+  visits, departments: [...]}` from submitted records. Teachers = the school's profiles with `role = 'teacher'`;
+  hosted / visited = host / visitor of an approved pairing of the cycle with a submitted record; debrief = wrote a
+  submitted record (`logged_by`); visits = such pairings; department null is "Unassigned". Every count but `teachers`
+  and `visits` is null under 5 (P1). `/admin` needs it for Participation and Visits ("n/a" without it). Adds a
+  function only; safe to re-run; ends with a schema cache reload. `029_verify.sql` (rolled back; calls `reset_demo()`
+  first).
 - `scripts/migrate-neon-to-supabase.ts` — **run 2026-09-07, deleted 2026-09-12** (Step 5; it imported `pg`). Step 3 data migration. Recoverable from git history at `2810363~1` if ever needed.
 - `scripts/step0_catalog.sql` is not in this repo — it was the read-only reconciliation used to establish what was actually live before 007. **Its lesson stands: this list is documentation, not truth.** 002 sat here marked applied for weeks while the database said otherwise. Verify against `pg_policies` / `pg_constraint` / `pg_trigger` before trusting any entry.
 

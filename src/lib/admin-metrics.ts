@@ -47,3 +47,70 @@ export function alignmentMetric(result: unknown, failed: boolean): Metric {
     note: `${aligned} of ${submitted} records tagged ${priority}`,
   };
 }
+
+/** What a hidden count (P1: under 5, zero included) reads as on the page. */
+export const HIDDEN_COUNT = "fewer than 5";
+
+/**
+ * A participation cell (requirement D1): `count` as a whole percent of
+ * `teachers`. A null count was hidden by the database (P1) and reads
+ * "fewer than 5"; it is never turned into a number.
+ */
+export function participationPercent(count: number | null, teachers: number): string {
+  if (count === null) return HIDDEN_COUNT;
+  if (!(teachers > 0)) return "n/a";
+  return wholePercent(count, teachers);
+}
+
+export type CompletionCounts = {
+  teachers: number;
+  hosted: number | null;
+  visited: number | null;
+  debrief: number | null;
+  complete: number | null;
+};
+
+export type CompletionTotals = CompletionCounts & {
+  visits: number;
+  departments: (CompletionCounts & { department: string })[];
+};
+
+function hidden(value: unknown): number | null | undefined {
+  if (value === null) return null;
+  return count(value) ?? undefined;
+}
+
+function counts(raw: unknown): CompletionCounts | null {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
+  const r = raw as Record<string, unknown>;
+  const teachers = count(r.teachers);
+  const [hosted, visited, debrief, complete] = [r.hosted, r.visited, r.debrief, r.complete].map(hidden);
+  if (teachers === null || [hosted, visited, debrief, complete].includes(undefined)) return null;
+  return {
+    teachers,
+    hosted: hosted as number | null,
+    visited: visited as number | null,
+    debrief: debrief as number | null,
+    complete: complete as number | null,
+  };
+}
+
+/**
+ * The result of `completion_totals()` (script 029), checked. Anything of the
+ * wrong shape gives null, so the page shows "n/a" rather than a guess.
+ */
+export function parseCompletionTotals(raw: unknown): CompletionTotals | null {
+  const school = counts(raw);
+  if (!school) return null;
+  const r = raw as Record<string, unknown>;
+  const visits = count(r.visits);
+  if (visits === null || !Array.isArray(r.departments)) return null;
+  const departments: CompletionTotals["departments"] = [];
+  for (const d of r.departments) {
+    const c = counts(d);
+    const name = (d as Record<string, unknown> | null)?.department;
+    if (!c || typeof name !== "string") return null;
+    departments.push({ department: name, ...c });
+  }
+  return { ...school, visits, departments };
+}

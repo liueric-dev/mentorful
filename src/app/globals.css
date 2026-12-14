@@ -1022,6 +1022,89 @@ h3 {
   }
 }
 
+/* -------------------------------------------- participation (C5, D1, task 23) */
+/* /admin's Participation card: four school-wide percents over a by-department
+   table. A count the database hid (P1) reads "fewer than 5", muted. */
+
+.adm-part {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 12px;
+  margin-bottom: 18px;
+}
+
+.adm-part-stat {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: 5px;
+}
+
+.adm-part-stat .mono {
+  color: var(--muted);
+}
+
+.adm-part-stat b {
+  font-family: var(--font-serif), Georgia, serif;
+  font-size: 26px;
+  font-weight: 600;
+  line-height: 1.1;
+  color: var(--ink);
+}
+
+.adm-table-wrap {
+  overflow-x: auto;
+}
+
+.adm-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+}
+
+.adm-table th,
+.adm-table td {
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--line);
+  text-align: right;
+  white-space: nowrap;
+}
+
+.adm-table thead th {
+  font-family: var(--font-mono), ui-monospace, monospace;
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.adm-table th:first-child {
+  text-align: left;
+}
+
+.adm-table tbody th {
+  font-weight: 500;
+  color: var(--ink);
+}
+
+.adm-table td {
+  font-variant-numeric: tabular-nums;
+}
+
+.adm-table td.adm-hidden {
+  color: var(--muted);
+  font-style: italic;
+}
+
+@media (max-width: 720px) {
+  .adm-part {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
 /* -------------------------------------------------------------- teacher */
 /* Teacher dashboard. Same palette and type as /admin and the report deck. */
 

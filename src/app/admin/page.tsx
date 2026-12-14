@@ -4,7 +4,12 @@ import { createClient } from "@/lib/supabase/server";
 import SiteHeader from "@/components/SiteHeader";
 import FacultyMapClient from "./map/FacultyMapClient";
 import { loadReportStats } from "@/lib/report/data";
-import { alignmentMetric } from "@/lib/admin-metrics";
+import {
+  alignmentMetric,
+  parseCompletionTotals,
+  participationPercent,
+  type CompletionCounts,
+} from "@/lib/admin-metrics";
 import {
   CONCERN_DOMAINS,
   STRENGTH_DOMAINS,
@@ -169,6 +174,16 @@ export default async function AdminDashboardPage() {
     ? alignmentMetric(alignmentRpc.data, Boolean(alignmentRpc.error))
     : alignmentMetric(undefined, false);
 
+  // C5, D1: who hosted, visited, wrote a debrief and did all three, from
+  // submitted records, school-wide and by department. completion_totals()
+  // (029) returns totals only and nulls every count under 5 (P1) except the
+  // headcounts and visits. An error leaves the card out and Visits at "n/a".
+  const completionRpc = cycle
+    ? await supabase.rpc("completion_totals", { p_cycle: cycle.id })
+    : null;
+  const completion =
+    completionRpc && !completionRpc.error ? parseCompletionTotals(completionRpc.data) : null;
+
   const domainCounts: Record<string, number> = {};
   for (const d of CONCERN_DOMAINS) domainCounts[d] = 0;
   for (const p of pairs) if (p.domain && p.domain in domainCounts) domainCounts[p.domain]++;
@@ -258,7 +273,11 @@ export default async function AdminDashboardPage() {
             note="logged, content stays private"
           />
           <Metric label="Active pairs" value={String(pairs.length)} note="approved this cycle" />
-          <Metric label="Visits" value={String(pairs.length)} note="one per pair" />
+          <Metric
+            label="Visits"
+            value={completion ? String(completion.visits) : "n/a"}
+            note="pairs with a submitted record"
+          />
           <Metric label="Aligned to priority" value={alignment.value} note={alignment.note} />
           <Metric
             label="Domains logged"
@@ -274,6 +293,71 @@ export default async function AdminDashboardPage() {
                 : `efficacy · n=${cteN}${cteSynthetic ? " · demo" : ""}`
             }
           />
+        </section>
+
+        {/* --------------------------------------------- participation (C5, D1) */}
+        <section className="adm-card adm-part-card">
+          <div className="adm-card-head">
+            <h2>Participation</h2>
+            <span className="mono adm-count">
+              {completion ? `${completion.teachers} teachers · ` : ""}
+              {cycle?.name ?? "No cycle"}
+            </span>
+          </div>
+          {completion ? (
+            <>
+              <div className="adm-part">
+                {PARTICIPATION.map(([key, label]) => (
+                  <div key={key} className="adm-part-stat">
+                    <span className="mono">{label}</span>
+                    <b>{participationPercent(completion[key], completion.teachers)}</b>
+                    <span className="adm-metric-note">
+                      {completion[key] === null
+                        ? `of ${completion.teachers} teachers`
+                        : `${completion[key]} of ${completion.teachers} teachers`}
+                    </span>
+                  </div>
+                ))}
+              </div>
+              {completion.departments.length > 0 ? (
+                <div className="adm-table-wrap">
+                  <table className="adm-table">
+                    <thead>
+                      <tr>
+                        <th scope="col">Department</th>
+                        <th scope="col">Teachers</th>
+                        {PARTICIPATION.map(([key, label]) => (
+                          <th key={key} scope="col">
+                            {label}
+                          </th>
+                        ))}
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {completion.departments.map((d) => (
+                        <tr key={d.department}>
+                          <th scope="row">{d.department}</th>
+                          <td>{d.teachers}</td>
+                          {PARTICIPATION.map(([key]) => (
+                            <td key={key} className={d[key] === null ? "adm-hidden" : undefined}>
+                              {participationPercent(d[key], d.teachers)}
+                            </td>
+                          ))}
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              ) : null}
+              <p className="adm-foot">
+                Worked out from submitted records. Counts under 5 are hidden to protect privacy.
+              </p>
+            </>
+          ) : (
+            <p className="adm-foot">
+              {cycle ? "Participation isn’t available right now." : "No cycle to report on yet."}
+            </p>
+          )}
         </section>
 
         {/* -------------------------------------------------- faculty network */}
@@ -441,6 +525,14 @@ export default async function AdminDashboardPage() {
     </>
   );
 }
+
+/** The participation columns, in the order the spec names them. */
+const PARTICIPATION: [Exclude<keyof CompletionCounts, "teachers">, string][] = [
+  ["hosted", "Hosted"],
+  ["visited", "Visited"],
+  ["debrief", "Debrief"],
+  ["complete", "Fully complete"],
+];
 
 function Metric({ label, value, note }: { label: string; value: string; note: string }) {
   return (
