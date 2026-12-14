@@ -23,7 +23,7 @@ export default async function DemoBanner() {
     <div className="demo-banner" role="region" aria-label="Demo mode">
       <p className="demo-banner__text">
         <span className="mono demo-banner__tag">Demo</span>
-        {demoBannerText(role)}. Simulated data, not a real school.
+        {demoBannerText(role)}. Simulated data, reset every night.
       </p>
       <div className="demo-banner__actions">
         <form action={startDemo}>

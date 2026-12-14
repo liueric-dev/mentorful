@@ -26,6 +26,10 @@
  *    colleague, so the journal is not empty.
  *
  * Names, emails and profile ids come from src/lib/demo.ts, which the app reads too.
+ *
+ * The nightly reset (scripts/021_demo_reset.sql) restores the demo school from a snapshot of these rows
+ * plus the seed. If you change what this script writes, run the reset, then re-run 021 to retake the
+ * snapshot (and update the counts its preflight expects), or the reset will undo your change.
  */
 
 import { createClient } from "@supabase/supabase-js";

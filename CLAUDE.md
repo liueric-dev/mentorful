@@ -67,7 +67,14 @@ scripts applied). Add to it when something happens outside the code. Project ref
   set. **"Secure email change" checked on** 2026-12-13 (Authentication → Sign In / Providers → Auth Providers → click
   **Email**, a side panel); it must stay on, since it is what stops a visitor moving a demo account to their own address.
 
-**Open:** next in "Build first" is O6 (M4, the nightly reset, put off 2026-12-13); the pre-pilot gate above. **Setup finished 2026-12-13**; `SUPABASE_DB_PASSWORD` has been removed from `.env.local`, so
+- **Nightly reset (M4, O6)** 2026-12-13: script `021` applied with `psql` (the database password supplied in a
+  temporary file outside the repo and deleted afterwards). First a read-only check: state 1 / 34 / 33, no visitor edits,
+  columns as `021` lists them. After: `021_verify` and `015`-`019_verify` pass (rolled back), counts unchanged. Over the
+  API the service key calls `reset_demo` (200) and the anon key gets 42501. Local end to end: a draft logged as the demo
+  teacher was gone after calling `/api/cron/reset-demo` with the secret. **`CRON_SECRET`** (a random 64-hex value) goes in
+  Vercel for Production, set by the developer; the route refuses every call without it.
+
+**Open:** "Build first" is done (M4 and O6 by the nightly reset); the pre-pilot gate above. **Setup finished 2026-12-13**; `SUPABASE_DB_PASSWORD` has been removed from `.env.local`, so
 database work by `psql` needs it supplied again.
 
 Next.js 16 (App Router, Turbopack) + React 19 + TypeScript. The app is the repo root (it was `apps/web` in the original monorepo layout; paths below are relative to the root).
@@ -176,6 +183,13 @@ select conname, pg_get_constraintdef(oid)
 - `018_anon_access.sql` — **applied 2026-12-13 to this copy's project** (requirement P7, widened). `anon` keeps only SELECT on `survey_items`, INSERT on `survey_responses` and EXECUTE on `survey_is_open()`; defaults make new functions, tables and sequences closed to it. Policies that applied to every role now apply to `authenticated`; `authenticated` loses TRUNCATE/REFERENCES/TRIGGER. **Reverting 003/004 later means also revoking those two anon grants.** `018_verify.sql` tests it.
 - `019_write_rule_audit.sql` — **applied 2026-12-13 to this copy's project** (requirements C9, S9: the write-rule audit). Signed-in survey answers need an open survey and an active item; pairing writes (teacher request, admin insert and update) need the cycle and both people in the caller's school. **Supersedes 016's pairing policy: do not re-run 016 after 019**, or the teacher-request policy loses its cycle check. `019_verify.sql` tests it.
 - `020_drop_duplicate_pairing_key.sql` — **applied 2026-12-13 to this copy's project** (requirement C4); a duplicate pairing is still refused, and `016`/`017`/`019` verify pass after it. Drops the second, identical `UNIQUE (cycle_id, host_id, visitor_id)` on `pairings` (`pairings_cycle_id_teacher_a_teacher_b_key`), chosen by definition, keeping `pairings_cycle_host_visitor_key`. Asserts exactly one remains. Changes no rows.
+- `021_demo_reset.sql` — **applied 2026-12-13 to this copy's project** (requirements M4, O6). Snapshots the demo school
+  (1 cycle, 34 pairings, 33 logs, the two demo profiles' editable columns) into schema `demo_baseline` (not exposed by
+  the API; `service_role` only) and adds `public.reset_demo()` (`service_role` only), which rebuilds cycles, pairings and
+  logs from it, restores the demo profiles, and deletes the school's invites and `synthetic = false` survey answers, in
+  one transaction. Refuses to snapshot unless the school is in its seed state. **Re-running it retakes the snapshot**, so
+  only re-run right after a reset. Called nightly by `/api/cron/reset-demo`. `021_verify.sql` tests it (a bad night,
+  including deleting the cycle; rolled back).
 - `scripts/migrate-neon-to-supabase.ts` — **run 2026-09-07, deleted 2026-09-12** (Step 5; it imported `pg`). Step 3 data migration. Recoverable from git history at `2810363~1` if ever needed.
 - `scripts/step0_catalog.sql` is not in this repo — it was the read-only reconciliation used to establish what was actually live before 007. **Its lesson stands: this list is documentation, not truth.** 002 sat here marked applied for weeks while the database said otherwise. Verify against `pg_policies` / `pg_constraint` / `pg_trigger` before trusting any entry.
 
