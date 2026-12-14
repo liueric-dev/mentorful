@@ -3,7 +3,7 @@
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { DEMO_ACCOUNTS, DEMO_SURVEY_WAVE2_ID, isDemoRole } from "@/lib/demo";
+import { DEMO_ACCOUNTS, DEMO_SURVEY_OPEN_ID, isDemoRole } from "@/lib/demo";
 import { safeNextPath } from "@/lib/safe-next";
 import { isSurveyCode, surveyCodePath } from "@/lib/survey-code";
 
@@ -59,7 +59,7 @@ export async function startDemo(formData: FormData): Promise<void> {
 
 /**
  * The demo's sample Culture Scan link (requirements P4, O8): a fresh one-time
- * code for the demo's open wave 2, minted with the service key by
+ * code for the demo's open survey (wave 3), minted with the service key by
  * demo_survey_code() (script 027, service_role only), the way demo sign-in
  * mints a sign-in. Nothing is stored until the code is used, and the nightly
  * reset clears the answers and used codes. The code goes after '#' in the
@@ -69,13 +69,13 @@ export async function startDemoSurvey(): Promise<void> {
   const admin = createAdminClient();
   if (!admin) redirect("/?demo=unavailable");
 
-  const { data: code, error } = await admin.rpc("demo_survey_code", { p_survey: DEMO_SURVEY_WAVE2_ID });
+  const { data: code, error } = await admin.rpc("demo_survey_code", { p_survey: DEMO_SURVEY_OPEN_ID });
   if (error || !isSurveyCode(code)) {
     console.error("[demo] demo_survey_code failed:", error?.code ?? "no code");
     redirect("/?demo=unavailable");
   }
 
-  redirect(surveyCodePath(DEMO_SURVEY_WAVE2_ID, code));
+  redirect(surveyCodePath(DEMO_SURVEY_OPEN_ID, code));
 }
 
 /**

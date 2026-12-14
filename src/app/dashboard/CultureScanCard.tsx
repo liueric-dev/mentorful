@@ -2,7 +2,7 @@
 
 import { useEffect, useSyncExternalStore } from "react";
 import { startDemoSurvey } from "@/app/demo/actions";
-import { DEMO_SURVEY_WAVE2_ID } from "@/lib/demo";
+import { DEMO_SURVEY_OPEN_ID } from "@/lib/demo";
 import { completedKey, LEGACY_SURVEY_KEYS, progressKey } from "@/lib/survey-link";
 
 type Status = "not-started" | "in-progress" | "completed";
@@ -20,7 +20,7 @@ function subscribe() {
  *
  * There is no link to the survey (P4, script 027): it takes a one-time code,
  * which reaches a teacher in a personal link the school lead emails. The demo's
- * wave 2 (only the demo school has it) also offers a sample link, minted per
+ * open survey (only the demo school has it) also offers a sample link, minted per
  * visitor by the same server action as the landing page's card.
  */
 export default function CultureScanCard({ surveyId }: { surveyId: string | null }) {
@@ -72,7 +72,7 @@ export default function CultureScanCard({ surveyId }: { surveyId: string | null 
             Your school lead emails you a link to the Culture Scan. It works once and doesn’t sign
             you in.
           </p>
-          {surveyId === DEMO_SURVEY_WAVE2_ID ? (
+          {surveyId === DEMO_SURVEY_OPEN_ID ? (
             <form action={startDemoSurvey} style={{ margin: 0 }}>
               <button type="submit" className="btn btn-ghost">
                 Open a sample link

@@ -1,8 +1,9 @@
 -- Test for 023 (the report's floor, small groups and release). Changes nothing: one transaction, rolled back.
 --
 -- Signs in as the demo school lead (Imani Ellis) and the demo teacher (Priya Shah) by their fixed profile ids,
--- and needs the demo's two surveys: wave 1 closed with the 50 synthetic respondents, wave 2 open (run
--- `npm run demo:setup` on live, or `scripts/local-db.sh demo-surveys <port>` locally, after 023). As postgres and
+-- and needs the demo's surveys: wave 1 closed with the 50 synthetic respondents, and the open survey (wave 3
+-- since task 34; it was wave 2 before). Run `npm run demo:setup` on live, or `scripts/local-db.sh demo-surveys
+-- <port>` locally, after 023. As postgres and
 -- inside the rolled-back transaction it first removes wave 1's non-synthetic answers, so the numbers are the
 -- 50 synthetic respondents behind CLAUDE.md's reference output. Then:
 --
@@ -12,7 +13,7 @@
 --   * closed by status alone, 31 roster rows added (headcount 84, floor 51): below-floor, counts only (P2)
 --   * a closed survey with 4 respondents:    counts only (P1)
 --   * survey_is_open() as anon on open and closed surveys (both closes_at and status), and anon's answer to the
---     closed wave 1 refused while wave 2 takes it (through submit_survey() with a code, since 027)
+--     closed wave 1 refused while the open survey takes it (through submit_survey() with a code, since 027)
 --   * the teacher is refused (42501)
 --
 -- Run as postgres:
@@ -27,7 +28,7 @@ do $$
 declare
   demo      constant uuid := 'a0000000-0000-0000-0000-000000000001';
   wave1     constant uuid := 'ec3b0a3a-1e4b-4f47-bc50-de5b2832e60f';
-  wave2     constant uuid := 'd3300000-0000-4000-8000-000000000301';
+  open_s    constant uuid := 'd3300000-0000-4000-8000-000000000301';
   small     constant uuid := '00000000-0000-4000-8000-0000000023a1';
   past_s    constant uuid := '00000000-0000-4000-8000-0000000023a2';
   shut_s    constant uuid := '00000000-0000-4000-8000-0000000023a3';
@@ -45,8 +46,8 @@ begin
     raise exception '023_verify: demo accounts or survey items not found (is the demo set up?)';
   end if;
   if not exists (select 1 from public.surveys where id = wave1 and school_id = demo and status = 'closed')
-     or not exists (select 1 from public.surveys where id = wave2 and school_id = demo and status = 'active') then
-    raise exception '023_verify: the demo''s two surveys are not set up (run demo:setup, or local-db.sh demo-surveys)';
+     or not exists (select 1 from public.surveys where id = open_s and school_id = demo and status = 'active') then
+    raise exception '023_verify: the demo''s surveys are not set up (run demo:setup, or local-db.sh demo-surveys)';
   end if;
 
   -- Fixtures, as postgres: only synthetic answers on wave 1; a closed survey with 4 complete respondents; three
@@ -126,8 +127,8 @@ begin
   -- 2. survey_is_open() as anon, and anon's answers. Wave 1 is closed (by status) from case 4 on.
   for c in
     select * from (values
-      (1, 'survey_is_open(wave 2, open)',
-          format('select 1 where public.survey_is_open(%L)', wave2),     '1 row'),
+      (1, 'survey_is_open(the open survey)',
+          format('select 1 where public.survey_is_open(%L)', open_s),    '1 row'),
       (2, 'survey_is_open(closes_at in the future)',
           format('select 1 where public.survey_is_open(%L)', future_s),  '1 row'),
       (3, 'survey_is_open(closes_at passed)',
@@ -139,8 +140,8 @@ begin
       (6, 'answer the closed wave 1',
           format('select public.submit_survey(%L, %L, %L)', wave1, public.demo_survey_code(wave1), answers),
           'error P0001: This survey is closed.'),
-      (7, 'answer the open wave 2',
-          format('select public.submit_survey(%L, %L, %L)', wave2, public.demo_survey_code(wave2), answers),
+      (7, 'answer the open survey',
+          format('select public.submit_survey(%L, %L, %L)', open_s, public.demo_survey_code(open_s), answers),
           '1 row')
     ) v(ord, label, stmt, want)
     order by ord
@@ -171,7 +172,7 @@ begin
   perform set_config('request.jwt.claims', json_build_object('sub', teach_sub, 'role', 'authenticated')::text, true);
   execute 'set local role authenticated';
   begin
-    perform public.culture_scan_aggregate(wave2);
+    perform public.culture_scan_aggregate(open_s);
     got := 'answered';
   exception when insufficient_privilege then
     got := 'refused';

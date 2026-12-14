@@ -2,6 +2,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { completedKey, isSurveyId, LEGACY_SURVEY_KEYS, pickOpenSurvey, progressKey } from "./survey-link.ts";
+import { DEMO_SURVEY_BASELINE_ID, DEMO_SURVEY_FOLLOW_UP_ID, DEMO_SURVEY_OPEN_ID } from "./demo.ts";
+import { chooseReportSurvey } from "./report/load.ts";
 
 const now = new Date("2026-12-13T12:00:00Z");
 const ID1 = "ec3b0a3a-1e4b-4f47-bc50-de5b2832e60f";
@@ -39,9 +41,15 @@ const row = (id: string, wave: number | null, status: string | null, closes_at: 
   created_at,
 });
 
-test("the demo's surveys: wave 1 closed, wave 2 open, so the card links to wave 2", () => {
-  const surveys = [row(ID1, 1, "closed", "2026-07-20T16:40:34Z"), row(ID2, 2, "active", null)];
-  assert.equal(pickOpenSurvey(surveys, now)?.id, ID2);
+test("the demo's surveys: waves 1 and 2 closed, wave 3 open, so the card links to wave 3 and the report shows wave 2", () => {
+  const surveys = [
+    row(DEMO_SURVEY_BASELINE_ID, 1, "closed", "2026-07-20T16:40:34Z", "2026-07-20T16:40:34Z"),
+    row(DEMO_SURVEY_FOLLOW_UP_ID, 2, "closed", "2026-11-20T17:00:00Z", "2026-10-05T13:00:00Z"),
+    row(DEMO_SURVEY_OPEN_ID, 3, "active", null, "2026-12-13T00:00:00Z"),
+  ];
+  assert.equal(DEMO_SURVEY_OPEN_ID, ID2, "the open survey keeps the id wave 2 had");
+  assert.equal(pickOpenSurvey(surveys, now)?.id, DEMO_SURVEY_OPEN_ID);
+  assert.equal(chooseReportSurvey(surveys.map((s) => ({ ...s, name: "School Culture Scan" })), now)?.id, DEMO_SURVEY_FOLLOW_UP_ID);
 });
 
 test("closed by status or by a past close date; open with a future close date or a draft", () => {

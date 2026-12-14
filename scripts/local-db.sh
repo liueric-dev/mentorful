@@ -7,7 +7,8 @@
 #   scripts/local-db.sh down <port>    stop it and delete its files
 #   scripts/local-db.sh url <port>     print its connection string
 #   scripts/local-db.sh test <port>    up, then scripts/privacy_verify.sql, then down (npm run test:db -- <port>)
-#   scripts/local-db.sh demo-surveys <port>  close the demo's wave 1 survey and add its open wave 2 (after 023)
+#   scripts/local-db.sh demo-surveys <port>  the demo's three surveys: waves 1 and 2 closed (2 with its synthetic
+#                                      follow-up), wave 3 open (after 023)
 #
 # Then:  psql "$(scripts/local-db.sh url 55433)" -X -f scripts/0NN_verify.sql
 #
@@ -17,11 +18,13 @@
 #      Supabase's default grants on public.
 #   2. db/mentorful_seed.sql (a PG17 dump: its transaction_timeout line is dropped so it loads on PG16).
 #   3. The scripts in APPLIED below, in order, with the demo rows added just before 021, as on live. DEMO_SURVEYS
-#      in that list runs demo_surveys() below, as `npm run demo:setup` does on live after 023.
+#      in that list runs demo_surveys() below: the three surveys `npm run demo:setup` writes on live, and the
+#      follow-up's synthetic answers `npm run synthetic:follow-up` writes (on live both ran after 027; no
+#      preflight between 023 and 027 depends on that order).
 #   4. Four logins, as on live: two developer logins (the first linked to Morgan Reyes, the sample admin; the
 #      second to Amelia Chen, a sample teacher) and the two demo accounts. The verify scripts sign in as the first.
 #
-# Needs Homebrew's postgresql@16 (initdb, pg_ctl, psql on PATH). Files go in $MENTORFUL_PG_DIR, or
+# Needs Homebrew's postgresql@16 (initdb, pg_ctl, psql on PATH) and node. Files go in $MENTORFUL_PG_DIR, or
 # ${TMPDIR:-/tmp}/mentorful-pg-<port>. Each session uses its own port (see docs/tasks/README.md).
 
 set -euo pipefail
@@ -36,7 +39,7 @@ REPO="$(cd "$(dirname "$0")/.." && pwd)"
 cmd="${1:-}"
 port="${2:-}"
 if [[ -z "$cmd" || -z "$port" || ! "$port" =~ ^[0-9]+$ ]]; then
-  sed -n '2,12p' "$0" | sed 's/^# \{0,1\}//'
+  sed -n '2,13p' "$0" | sed 's/^# \{0,1\}//'
   exit 2
 fi
 
@@ -46,20 +49,26 @@ url="postgresql://postgres@localhost:$port/mentorful"
 
 p() { psql "$url" -X -q -v ON_ERROR_STOP=1 "$@"; }
 
-# The demo's two surveys (requirement P5, task 11), as scripts/setup-demo-accounts.ts writes them. Keep in step
-# with that file and with DEMO_SURVEY_WAVE1_ID / DEMO_SURVEY_WAVE2_ID in src/lib/demo.ts. Converges on a re-run.
+# The demo's three surveys (requirements P5, S4; tasks 11 and 34), as scripts/setup-demo-accounts.ts writes them,
+# then the follow-up's synthetic answers, as `npm run synthetic:follow-up` writes them on live: the seeder prints
+# the same rows as SQL (--sql; fixed respondent ids and created_at). Keep in step with those files and with
+# DEMO_SURVEY_BASELINE_ID / DEMO_SURVEY_FOLLOW_UP_ID / DEMO_SURVEY_OPEN_ID in src/lib/demo.ts. Converges on a
+# re-run. Needs node.
 demo_surveys() {
   p <<'SQL'
 update public.surveys
    set status = 'closed', closes_at = created_at
  where id = 'ec3b0a3a-1e4b-4f47-bc50-de5b2832e60f';
 insert into public.surveys (id, school_id, name, wave, status, closes_at, anonymity, created_at) values
-  ('d3300000-0000-4000-8000-000000000301', 'a0000000-0000-0000-0000-000000000001', 'School Culture Scan', 2,
+  ('d3300000-0000-4000-8000-000000000302', 'a0000000-0000-0000-0000-000000000001', 'School Culture Scan', 2,
+   'closed', '2026-11-20T17:00:00Z', 'anonymous', '2026-10-05T13:00:00Z'),
+  ('d3300000-0000-4000-8000-000000000301', 'a0000000-0000-0000-0000-000000000001', 'School Culture Scan', 3,
    'active', null, 'anonymous', '2026-12-13T00:00:00Z')
 on conflict (id) do update set
   school_id = excluded.school_id, name = excluded.name, wave = excluded.wave, status = excluded.status,
   closes_at = excluded.closes_at, anonymity = excluded.anonymity, created_at = excluded.created_at;
 SQL
+  (cd "$REPO" && node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/seed-synthetic-culture-scan.ts --wave=2 --sql) | p
 }
 
 stop() {
@@ -115,7 +124,7 @@ case "$cmd" in
     ;;
   demo-surveys)
     demo_surveys
-    echo "local-db: demo surveys set (wave 1 closed, wave 2 open)"
+    echo "local-db: demo surveys set (waves 1 and 2 closed, wave 3 open)"
     exit 0
     ;;
   up) ;;
@@ -125,8 +134,8 @@ case "$cmd" in
     ;;
 esac
 
-for bin in initdb pg_ctl psql; do
-  command -v "$bin" >/dev/null || { echo "local-db: $bin not found (brew install postgresql@16)" >&2; exit 1; }
+for bin in initdb pg_ctl psql node; do
+  command -v "$bin" >/dev/null || { echo "local-db: $bin not found (brew install postgresql@16; node for the demo's follow-up)" >&2; exit 1; }
 done
 if lsof -nP -iTCP:"$port" -sTCP:LISTEN >/dev/null 2>&1 && [[ ! -f "$dir/data/postmaster.pid" ]]; then
   echo "local-db: port $port is in use by something else" >&2

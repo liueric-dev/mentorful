@@ -156,7 +156,9 @@ school would get a second Supabase project and deployment of the same code, with
 is not kept in the sandbox. It is replaced in **both** copies, so their databases carry the same rules: `/report` is gated
 (P8), and on the demo `/login` offers the "Try as" buttons; one-time survey codes (P4) replace `003`/`004`; synthetic
 answers exist only in the sandbox's database, so `INCLUDE_SYNTHETIC` is removed (P9). The demo gets two surveys (P5):
-wave 1 closed with the synthetic answers, wave 2 open for visitors. The checklist below is the original deployment's.
+wave 1 closed with the synthetic answers, wave 2 open for visitors. Since task 34 (S4) it has three: waves 1 and 2 closed
+with synthetic answers (a baseline and a follow-up to compare), wave 3 open for visitors. The checklist below is the
+original deployment's.
 
 Deployed to Vercel at `app.mentorful.co` for principal demos and friction-free pilot use. During this phase, access is **intentionally loosened**:
 
@@ -673,9 +675,9 @@ The hash is SHA-256 over every field that determines what a respondent is asked 
 ### Survey-taking flow (built)
 
 - `src/app/dashboard/page.tsx` — the teacher dashboard (rebuilt 2026-09-17). Profile card, co-mentor cards, conversation journal, log-a-conversation flow, and `<CultureScanCard />`. All reads on the session client, so `011` scopes a teacher to their own profile, their own pairings and the logs they are a party to. `actions.ts` holds the journal's write paths (`createLog`, `updateDraft`, `submitLog`); the client components are `LogConversationForm.tsx` and `EditableDraft.tsx` (both built on `LogFields.tsx`, and both submit with onSubmit so a refusal keeps what was typed), `SubmitLogButton.tsx` and `CultureScanCard.tsx`. `ConversationJournal.tsx` renders the entries: only a draft's author gets Edit and Submit. **Nothing here reads `survey_responses`** — the Culture Scan is anonymous and a teacher's own answers are deliberately unrecoverable.
-- **The survey is reached by a per-school link, `/survey/<surveyId>` (requirement S6, task 15), and takes a one-time code after `#` (P4, task 20, script `027`).** No environment variable chooses the survey or the school. A teacher's emailed link is `/survey/start#t=<token>` (task 21 sends it); `src/app/survey/start/page.tsx` (client) calls `survey_link_for()` and replaces itself with `/survey/<id>#code=<code>`, or says "This link isn't working…". Neither the token nor the code is ever in a query string or a log. The dashboard page reads the school's surveys (`"school members can read surveys"`) and passes the newest open one by `wave` (`pickOpenSurvey` in `src/lib/survey-link.ts`, using `isSurveyClosed` from `src/lib/survey-status.ts`, the app's copy of `023`'s definition of closed) to the card. The landing page's Culture Scan card is a form posting to `startDemoSurvey` (`src/app/demo/actions.ts`), which mints a sample code for the demo's wave 2 with `demo_survey_code()` and the service key and redirects to `/survey/<wave 2>#code=…`. Bare `/survey` says to use your school's link and has no form. Helpers (reading the hash, the answers object, the refusal messages) are in `src/lib/survey-code.ts`.
+- **The survey is reached by a per-school link, `/survey/<surveyId>` (requirement S6, task 15), and takes a one-time code after `#` (P4, task 20, script `027`).** No environment variable chooses the survey or the school. A teacher's emailed link is `/survey/start#t=<token>` (task 21 sends it); `src/app/survey/start/page.tsx` (client) calls `survey_link_for()` and replaces itself with `/survey/<id>#code=<code>`, or says "This link isn't working…". Neither the token nor the code is ever in a query string or a log. The dashboard page reads the school's surveys (`"school members can read surveys"`) and passes the newest open one by `wave` (`pickOpenSurvey` in `src/lib/survey-link.ts`, using `isSurveyClosed` from `src/lib/survey-status.ts`, the app's copy of `023`'s definition of closed) to the card. The landing page's Culture Scan card is a form posting to `startDemoSurvey` (`src/app/demo/actions.ts`), which mints a sample code for the demo's open survey (`DEMO_SURVEY_OPEN_ID` in `src/lib/demo.ts`; wave 3 since task 34, wave 2 before, same id) with `demo_survey_code()` and the service key and redirects to `/survey/<that id>#code=…`. Bare `/survey` says to use your school's link and has no form. Helpers (reading the hash, the answers object, the refusal messages) are in `src/lib/survey-code.ts`.
 - `src/app/admin/survey/` — the school lead's Culture Scan screen (task 21, P4; same gate as `/admin/people`, linked from `/admin`): the school's surveys and, per open survey, the roster marked sent or not (`school_roster()`, `survey_invitations_sent()`). The button calls `sendSurveyLinks` (`actions.ts`), which runs `sendLinks` from `src/lib/survey-send.ts`: for each person not yet sent, `issue_survey_invitation(..., SURVEY_SEND_KEY)`, then an email through Resend with `/survey/start#t=<token>` (site from the request), withdrawn again if the email fails; paced at 2 a second, stopping after 45 s (`maxDuration` 60; press again to carry on). The demo school (`DEMO_SCHOOL_ID`) never emails: each press withdraws every demo invitation for the survey and shows fresh links for the whole roster on the page. Never logs a token or link.
-- `src/app/dashboard/CultureScanCard.tsx` — client component; takes `surveyId` (or null: "Your school has no open Culture Scan right now"). No link (the survey needs a code): it says the school lead emails a link that works once and doesn't sign you in; for the demo's wave 2 it also offers "Open a sample link" (`startDemoSurvey`). Reads `localStorage` for that survey's status: keys `mentorful:culture-scan-v2:<surveyId>:progress` and `:completed`, so finishing one wave doesn't mark the next as done. Clears the old keys (v1, and v2 without a survey id) on load.
+- `src/app/dashboard/CultureScanCard.tsx` — client component; takes `surveyId` (or null: "Your school has no open Culture Scan right now"). No link (the survey needs a code): it says the school lead emails a link that works once and doesn't sign you in; for the demo's open survey (`DEMO_SURVEY_OPEN_ID`) it also offers "Open a sample link" (`startDemoSurvey`). Reads `localStorage` for that survey's status: keys `mentorful:culture-scan-v2:<surveyId>:progress` and `:completed`, so finishing one wave doesn't mark the next as done. Clears the old keys (v1, and v2 without a survey id) on load.
 - `src/app/survey/[surveyId]/page.tsx` — server page. An id that isn't a uuid shows "Survey not found"; otherwise it calls `survey_is_open(id)` (anon may) and shows "This survey is closed" when false (the function can't tell closed from missing, so both get that message), or renders `SurveyTaker`. A server page so a one-time code (P4) can be read from the link here later.
 - `src/app/survey/[surveyId]/SurveyTaker.tsx` — client component. Fetches items, groups into 4 sections by dimension in position order, "Section X of 4" header (no dimension name — biases answers), 6-point forced-choice per item, Back/Next disabled until every item on the screen is answered. Reads the code from `#code=` (in an effect: arriving by the demo's server-action redirect, the URL is only in place after render) and keeps it in the per-survey progress, so a reload resumes; with no code it shows "To take this survey, open the link from your email." and no questions. Selects no `reverse` (S10). On submit, calls `submit_survey(survey, code, {item_id: raw_value})`; the database checks the code once, makes the respondent uuid, and sets `school_id` (`026`) and `scored_value` (`025`). A used code says "This link has already been used to answer the survey"; a closed survey says closed. Progress persisted in `localStorage` (per survey) for same-device resume; cleared on successful submit and replaced with a `completed` timestamp. `/survey/complete` is unchanged.
 - The respondent uuid is made by `submit_survey()` per submission (`gen_random_uuid()`), never sent by the browser and never `auth.uid()`.
@@ -690,12 +692,29 @@ The hash is SHA-256 over every field that determines what a respondent is asked 
 - `npm run synthetic` — insert, then print stats **read back from Supabase**. Refuses to run if synthetic rows already exist (`--force` to override).
 - `npm run synthetic:clean` — delete all synthetic rows for the survey.
 
+Every mode takes `--wave=2` for the demo's **synthetic follow-up** (task 34, S4), on the closed wave 2 survey
+`DEMO_SURVEY_FOLLOW_UP_ID` (`d3300000-…-0302`) that `npm run demo:setup` writes: `npm run synthetic:follow-up` inserts
+it (run demo:setup first; it refuses if the rows exist, and has no `--force`), `npm run synthetic:follow-up -- --dry-run`
+prints its stats with no DB access, and `node scripts/seed-synthetic-culture-scan.ts --wave=2 --sql` prints its rows as
+one SQL transaction (what `scripts/local-db.sh` loads, so a throwaway database holds exactly live's rows).
+
 How it works, and why it's built this way:
 
 - Answers come from a **latent path model**, not from noise: `structural → relational → cognitive`, and `relational → efficacy ← cognitive`. Structural has *no* direct path to cognitive or efficacy. That produces the intended "fragile efficacy" demo story — structural is low-scoring and its apparent link to efficacy exists only through relational, so it survives raw correlation and vanishes under partialling.
 - It writes both `raw_value` and `scored_value`, deriving `raw` by inverting the live flow's rule (`scored = reverse ? 7 - raw : raw`), and asserts the invariant on every row before inserting.
 - `SEED` is **deliberately chosen**, not arbitrary. At n = 50 the sampling error on a partial correlation is roughly ±0.14, and many draws from this model land with a *negative* structural–efficacy edge, which would tell the viewer that structural suppresses efficacy — an artifact, not the model. Seed 2568 was picked from a 4000-seed scan as a draw close to the model's population values (~4% qualify). Nothing is injected that the path model doesn't already imply; `--n=5000` shows the underlying structure.
 - Respondent tokens are per-submission `crypto.randomUUID()`, never `auth.uid()`, matching the real flow's anonymity guarantee.
+- **The follow-up** ("one mentoring cycle later"): the same path model and loadings, 46 respondents (over the floor of
+  32 for 53 profiles), with the target means shifted structural +0.5, relational +0.15, cognitive 0, efficacy +0.15. Its
+  rows are fixed, unlike wave 1's: respondents `d3300000-0302-4000-8000-0000000000NN` (01-46), `created_at`
+  2026-11-19 12:00 UTC, item ids from the canonical instrument. Its survey: wave 2, closed, created 2026-10-05 13:00
+  UTC, `closes_at` 2026-11-20 17:00 UTC. **Seed 1625**, from a scan of seeds 1-4000 at n = 46 (2026-12-14; the scan
+  script was a throwaway). The model's expected values were averaged over 400 other seeds at n = 2000 (each seed draws
+  its own item offsets). A seed qualified when every partial is within .10 of its expected value and structural-efficacy
+  within .05 of 0, every mean within .08 of its expected value, and, against wave 1's stored numbers, structural's
+  difference exceeds 2·SE + .05 (SE = √(sd₁²/n₁ + sd₂²/n₂)), relational and efficacy are up and cognitive is within .10.
+  **3 of 4000 qualified** (wave 1 drew a high cognitive mean, which the last rule has to match); 1625 is the closest to
+  the expected values. `src/lib/report/synthetic-follow-up.test.ts` pins both waves' numbers and the `--sql` rows.
 
 ### Validated math
 
@@ -718,6 +737,21 @@ partial:  s-r .280   s-c .094   s-e -.036  r-c .329   r-e .447   c-e .308
 ```
 
 The headline: structural–efficacy goes **.260 → -.036** under partialling.
+
+Reference output for the follow-up (wave 2, 46 respondents, seed 1625; `culture_scan_aggregate()` on a throwaway
+database gives the same means and SDs, n 46, floor 32, released):
+
+```
+means:    structural 3.61   relational 4.71   cognitive 4.47   efficacy 4.58
+sd:       structural 1.081  relational 0.964  cognitive 1.009  efficacy 1.103
+raw:      s-r .418   s-c .319   s-e .248   r-c .602   r-e .541   c-e .591
+partial:  s-r .288   s-c .089   s-e -.008  r-c .371   r-e .278   c-e .393
+```
+
+Against wave 1: structural +0.51 (twice its standard error is 0.45, so a real change), relational +0.09, cognitive
+-0.05, efficacy +0.05 (all within noise). The story holds: structural–efficacy goes **.248 → -.008** under partialling.
+The deck's findings read true on it (checked through `findings.ts`): relational load-bearing, structural weakest at 3.6,
+efficacy 1.0 ahead of structural, efficacy 4.6 second of four.
 
 ### Still to build
 

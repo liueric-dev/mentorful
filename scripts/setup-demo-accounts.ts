@@ -24,28 +24,37 @@
  *    has someone to log with.
  *  - one submitted conversation log on the second pairing, written by the
  *    colleague, so the journal is not empty.
- *  - the demo school's two Culture Scan surveys (requirement P5): the seed's wave 1
- *    closed (closes_at = its created_at), holding the 50 synthetic respondents
- *    the report shows; wave 2 added, open, for visitors. --remove puts wave 1
- *    back as the seed has it (draft, no close date) and deletes wave 2 with its
- *    answers. scripts/local-db.sh's demo_surveys() writes the same locally.
+ *  - the demo school's three Culture Scan surveys (requirements P5, S4; task 34):
+ *      wave 1, the seed's (the baseline): closed (closes_at = its created_at),
+ *        holding 50 synthetic respondents;
+ *      wave 2, the follow-up: closed on a fixed past date. Its 46 synthetic
+ *        respondents are written afterwards by `npm run synthetic:follow-up`;
+ *        the report shows it, as the latest closed survey;
+ *      wave 3, open, for visitors: the survey that was wave 2 before task 34
+ *        (same id, so the landing card, demo_survey_code() and the reset still
+ *        name it).
+ *    --remove puts wave 1 back as the seed has it (draft, no close date) and
+ *    deletes waves 2 and 3 with their answers. scripts/local-db.sh's
+ *    demo_surveys() writes the same locally, follow-up answers included.
  *  - the seed cycle, Fall 2025, set to status `active` (task 19), so a demo teacher's
  *    pairing request (C3) lands in the cycle /admin, the map and the dashboard show.
  *    `--remove` puts it back to `complete`, as the seed has it.
  *
  * Names, emails and profile ids come from src/lib/demo.ts, which the app reads too.
  *
- * The nightly reset (scripts/021_demo_reset.sql, redefined by 035) restores the demo school from a snapshot
- * of these rows plus the seed. If you change what this script writes, run the reset, then re-run 035 (never
- * 021) to retake the snapshot (and update the counts its preflight expects), or the reset will undo your change.
+ * The nightly reset (scripts/021_demo_reset.sql, redefined by 035, 027 and, once applied, 038) restores the
+ * demo school from a snapshot of these rows plus the seed. If you change what this script writes, run the
+ * reset, then retake the snapshot by re-running 035 (never 021), then 027, then 038 (and update the counts and
+ * surveys their preflights expect), or the reset will undo your change.
  */
 
 import { createClient } from "@supabase/supabase-js";
 import {
   DEMO_ACCOUNTS,
   DEMO_SCHOOL_ID,
-  DEMO_SURVEY_WAVE1_ID,
-  DEMO_SURVEY_WAVE2_ID,
+  DEMO_SURVEY_BASELINE_ID,
+  DEMO_SURVEY_FOLLOW_UP_ID,
+  DEMO_SURVEY_OPEN_ID,
   type DemoRole,
 } from "../src/lib/demo.ts";
 
@@ -66,12 +75,24 @@ const LOG_ID = "d3300000-0000-4000-8000-000000000201";
 
 const SEEDED_AT = "2025-10-14T15:30:00Z";
 
-// Wave 2: open, on a fixed id and creation time so a re-run converges. Same values as local-db.sh's demo_surveys().
-const WAVE2 = {
-  id: DEMO_SURVEY_WAVE2_ID,
+// Waves 2 and 3, on fixed ids and times so a re-run converges. Same values as local-db.sh's demo_surveys().
+// The follow-up closed on a fixed past date after wave 1's (2026-07-20); its synthetic answers come from
+// `npm run synthetic:follow-up` (task 34).
+const FOLLOW_UP = {
+  id: DEMO_SURVEY_FOLLOW_UP_ID,
   school_id: DEMO_SCHOOL_ID,
   name: "School Culture Scan",
   wave: 2,
+  status: "closed",
+  closes_at: "2026-11-20T17:00:00Z",
+  anonymity: "anonymous",
+  created_at: "2026-10-05T13:00:00Z",
+};
+const OPEN = {
+  id: DEMO_SURVEY_OPEN_ID,
+  school_id: DEMO_SCHOOL_ID,
+  name: "School Culture Scan",
+  wave: 3,
   status: "active",
   closes_at: null,
   anonymity: "anonymous",
@@ -235,11 +256,17 @@ async function report(db: Db) {
     await db
       .from("surveys")
       .select("id, wave, status, closes_at")
-      .in("id", [DEMO_SURVEY_WAVE1_ID, DEMO_SURVEY_WAVE2_ID])
+      .in("id", [DEMO_SURVEY_BASELINE_ID, DEMO_SURVEY_FOLLOW_UP_ID, DEMO_SURVEY_OPEN_ID])
   );
-  for (const [label, id] of [["wave 1", DEMO_SURVEY_WAVE1_ID], ["wave 2", DEMO_SURVEY_WAVE2_ID]] as const) {
+  for (const [label, id] of [
+    ["baseline", DEMO_SURVEY_BASELINE_ID],
+    ["follow-up", DEMO_SURVEY_FOLLOW_UP_ID],
+    ["open", DEMO_SURVEY_OPEN_ID],
+  ] as const) {
     const s = surveys.find((x) => x.id === id);
-    console.log(`  survey ${label}: ${s ? `status=${s.status} closes_at=${s.closes_at ?? "-"}` : "none"}`);
+    console.log(
+      `  survey ${label}: ${s ? `wave=${s.wave} status=${s.status} closes_at=${s.closes_at ?? "-"}` : "none"}`
+    );
   }
 
   const counts: Record<string, number | null> = {};
@@ -263,7 +290,7 @@ async function preflight(db: Db) {
   if (!cycle || cycle.school_id !== DEMO_SCHOOL_ID) throw new Error("The seed cycle is missing. Aborting.");
   const wave1 = check(
     "wave 1 read",
-    await db.from("surveys").select("id, school_id").eq("id", DEMO_SURVEY_WAVE1_ID).maybeSingle()
+    await db.from("surveys").select("id, school_id").eq("id", DEMO_SURVEY_BASELINE_ID).maybeSingle()
   );
   if (!wave1 || wave1.school_id !== DEMO_SCHOOL_ID) throw new Error("The seed's wave 1 survey is missing. Aborting.");
 
@@ -314,32 +341,35 @@ async function setup(db: Db) {
   // Wave 1 closes when it was created: a fixed past time, so a re-run writes the same value.
   const wave1 = check(
     "wave 1 read",
-    await db.from("surveys").select("created_at").eq("id", DEMO_SURVEY_WAVE1_ID).maybeSingle()
+    await db.from("surveys").select("created_at").eq("id", DEMO_SURVEY_BASELINE_ID).maybeSingle()
   );
   if (!wave1?.created_at) throw new Error("The seed's wave 1 survey has no created_at. Aborting.");
   check(
     "wave 1 close",
-    await db.from("surveys").update({ status: "closed", closes_at: wave1.created_at }).eq("id", DEMO_SURVEY_WAVE1_ID)
+    await db.from("surveys").update({ status: "closed", closes_at: wave1.created_at }).eq("id", DEMO_SURVEY_BASELINE_ID)
   );
   console.log("  closed survey wave 1");
-  check("wave 2 upsert", await db.from("surveys").upsert(WAVE2, { onConflict: "id" }));
-  console.log("  upserted survey wave 2 (open)");
+  check("wave 2 upsert", await db.from("surveys").upsert(FOLLOW_UP, { onConflict: "id" }));
+  console.log("  upserted survey wave 2 (the follow-up, closed; its answers: npm run synthetic:follow-up)");
+  check("wave 3 upsert", await db.from("surveys").upsert(OPEN, { onConflict: "id" }));
+  console.log("  upserted survey wave 3 (open)");
   check("cycle update", await db.from("cycles").update({ status: "active" }).eq("id", CYCLE_ID));
   console.log("  set the seed cycle to active");
 }
 
 async function remove(db: Db) {
-  // The surveys: wave 1 back as the seed has it, wave 2 and its answers gone.
+  // The surveys: wave 1 back as the seed has it, waves 2 and 3 and their answers (synthetic or not) gone.
+  const added = [DEMO_SURVEY_FOLLOW_UP_ID, DEMO_SURVEY_OPEN_ID];
   const answers = rows(
-    "wave 2 answers delete",
-    await db.from("survey_responses").delete().eq("survey_id", DEMO_SURVEY_WAVE2_ID).select("id")
+    "waves 2 and 3 answers delete",
+    await db.from("survey_responses").delete().in("survey_id", added).select("id")
   );
-  console.log(`  deleted ${answers.length} wave 2 survey answer(s)`);
-  const wave2 = rows("wave 2 delete", await db.from("surveys").delete().eq("id", DEMO_SURVEY_WAVE2_ID).select("id"));
-  console.log(`  deleted ${wave2.length} survey(s) (wave 2)`);
+  console.log(`  deleted ${answers.length} wave 2 and 3 survey answer(s)`);
+  const removed = rows("waves 2 and 3 delete", await db.from("surveys").delete().in("id", added).select("id"));
+  console.log(`  deleted ${removed.length} survey(s) (waves 2 and 3)`);
   check(
     "wave 1 reopen",
-    await db.from("surveys").update({ status: "draft", closes_at: null }).eq("id", DEMO_SURVEY_WAVE1_ID)
+    await db.from("surveys").update({ status: "draft", closes_at: null }).eq("id", DEMO_SURVEY_BASELINE_ID)
   );
   console.log("  put survey wave 1 back as seeded (draft, no close date)");
 
@@ -411,7 +441,8 @@ async function main() {
     console.log(`  profiles:   ${LEAD.firstName} ${LEAD.lastName} (admin), ${TEACHER.firstName} ${TEACHER.lastName} (teacher, Science)`);
     console.log(`  pairings:   ${TEACHER.firstName} hosts Jack Martin; ${TEACHER.firstName} visits Grace Clark (approved, Fall 2025)`);
     console.log("  log:        1 submitted, by Grace Clark, on the second pairing");
-    console.log("  surveys:    wave 1 closed (closes_at = its created_at); wave 2 open, on a fixed id");
+    console.log("  surveys:    wave 1 closed (closes_at = its created_at); wave 2 closed (the follow-up) and wave 3 open,");
+    console.log("              on fixed ids. Then run `npm run synthetic:follow-up` for wave 2's answers.");
     console.log("  cycle:      Fall 2025 set to active");
     await preflight(db);
     console.log("\nPreflight passed. Nothing written.");

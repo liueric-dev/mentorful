@@ -37,12 +37,17 @@ export type DemoAccount = {
 export const DEMO_SCHOOL_ID = "a0000000-0000-0000-0000-000000000001";
 
 /**
- * The demo school's two Culture Scan surveys (requirement P5, task 11). Wave 1 (the seed's survey) is closed and
- * holds the 50 synthetic respondents behind the report; wave 2 is open for visitors, and the nightly reset
- * clears their answers. The setup script writes both.
+ * The demo school's three Culture Scan surveys (requirements P5, S4; tasks 11 and 34). The setup script writes
+ * all three; the nightly reset clears visitors' answers.
+ *  - the baseline, wave 1 (the seed's survey): closed, holding 50 synthetic respondents;
+ *  - the follow-up, wave 2: closed, holding 46 synthetic respondents "one mentoring cycle later" (the
+ *    report shows it, as the latest closed survey);
+ *  - the open survey, wave 3, for visitors (the landing card's sample link). Its id is the one wave 2 had
+ *    before task 34, so everything that names it kept working.
  */
-export const DEMO_SURVEY_WAVE1_ID = "ec3b0a3a-1e4b-4f47-bc50-de5b2832e60f";
-export const DEMO_SURVEY_WAVE2_ID = "d3300000-0000-4000-8000-000000000301";
+export const DEMO_SURVEY_BASELINE_ID = "ec3b0a3a-1e4b-4f47-bc50-de5b2832e60f";
+export const DEMO_SURVEY_FOLLOW_UP_ID = "d3300000-0000-4000-8000-000000000302";
+export const DEMO_SURVEY_OPEN_ID = "d3300000-0000-4000-8000-000000000301";
 
 export const DEMO_ACCOUNTS: Record<DemoRole, DemoAccount> = {
   lead: {

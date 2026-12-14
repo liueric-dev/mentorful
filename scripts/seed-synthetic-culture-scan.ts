@@ -10,6 +10,17 @@
  *   node scripts/seed-synthetic-culture-scan.ts --stats-only # read-only, recompute from DB
  *   node scripts/seed-synthetic-culture-scan.ts --clean     # delete synthetic rows
  *
+ * Every mode takes --wave=2 for the demo's synthetic follow-up (task 34, requirement S4) instead of wave 1:
+ *
+ *   npm run synthetic:follow-up -- --dry-run   # math only, no DB
+ *   npm run synthetic:follow-up                # insert into the closed wave 2 survey + stats from DB
+ *   node scripts/seed-synthetic-culture-scan.ts --wave=2 --sql   # print the rows as SQL, no DB
+ *
+ * --sql is how scripts/local-db.sh gives a throwaway database exactly the rows live has: the follow-up's
+ * respondent ids and created_at are fixed (wave 1's are not, and must stay as they are), and the item ids come
+ * from the canonical instrument (scripts/seed-culture-scan-items.ts), in the same position order the live run
+ * reads them in.
+ *
  * The generated data encodes the "fragile efficacy" story: relational, cognitive
  * and efficacy are high and tightly coupled; structural is low and only weakly
  * tied to the rest — and what tie it has runs *through* relational, so partialling
@@ -17,6 +28,8 @@
  */
 
 import { createClient } from "@supabase/supabase-js";
+import { DEMO_SCHOOL_ID, DEMO_SURVEY_BASELINE_ID, DEMO_SURVEY_FOLLOW_UP_ID } from "../src/lib/demo.ts";
+import { ITEMS } from "./seed-culture-scan-items.ts";
 import {
   DIMENSIONS,
   correlationMatrix,
@@ -30,9 +43,8 @@ import {
 
 // ---------------------------------------------------------------- config
 
-const SURVEY_ID = "ec3b0a3a-1e4b-4f47-bc50-de5b2832e60f";
-const SCHOOL_ID = "a0000000-0000-0000-0000-000000000001";
-const EXPECTED_WAVE = 1;
+const SURVEY_ID = DEMO_SURVEY_BASELINE_ID;
+const SCHOOL_ID = DEMO_SCHOOL_ID;
 const N_RESPONDENTS = 50;
 
 /**
@@ -53,6 +65,66 @@ const TARGET_MEAN: Record<Dimension, number> = {
   cognitive: 4.5,
   efficacy: 4.6,
 };
+
+/**
+ * The follow-up (task 34): "one mentoring cycle later". The same path model and loadings; only the dimension
+ * means move: structural up clearly, relational and efficacy up a little, cognitive flat.
+ */
+const FOLLOW_UP_SHIFT: Record<Dimension, number> = {
+  structural: 0.5,
+  relational: 0.15,
+  cognitive: 0,
+  efficacy: 0.15,
+};
+
+/**
+ * Picked as wave 1's was, from a scan of seeds 1-4000 at n = 46 (2026-12-14). The model's expected values were
+ * averaged over 400 other seeds at n = 2000 (each seed draws its own item offsets). A seed qualified when:
+ *  - every partial correlation is within .10 of the expected value, and structural-efficacy within .05 of 0;
+ *  - every dimension mean is within .08 of its expected value;
+ *  - against wave 1's stored numbers: structural's difference exceeds 2·SE + .05, with
+ *    SE = sqrt(sd1²/n1 + sd2²/n2) (so it reads as a real change, not noise); relational and efficacy are up;
+ *    cognitive is within .10.
+ * 3 of 4000 qualified (wave 1 drew a high cognitive mean, which the last rule then has to match); 1625 is the
+ * one closest to the expected values. Its numbers are in CLAUDE.md ("Synthetic demo data").
+ */
+const FOLLOW_UP_SEED = 1625;
+
+export type WaveConfig = {
+  wave: 1 | 2;
+  surveyId: string;
+  n: number;
+  seed: number;
+  targetMean: Record<Dimension, number>;
+  /**
+   * The follow-up's rows are fully fixed (respondent ids and created_at), so the throwaway database
+   * (local-db.sh, through --sql) and live hold identical rows. Wave 1 keeps random respondent ids and the
+   * table's default created_at, exactly as it was generated.
+   */
+  fixed: { createdAt: string } | null;
+};
+
+export const WAVES: Record<1 | 2, WaveConfig> = {
+  1: { wave: 1, surveyId: SURVEY_ID, n: N_RESPONDENTS, seed: SEED, targetMean: TARGET_MEAN, fixed: null },
+  2: {
+    wave: 2,
+    surveyId: DEMO_SURVEY_FOLLOW_UP_ID,
+    n: 46,
+    seed: FOLLOW_UP_SEED,
+    targetMean: {
+      structural: TARGET_MEAN.structural + FOLLOW_UP_SHIFT.structural,
+      relational: TARGET_MEAN.relational + FOLLOW_UP_SHIFT.relational,
+      cognitive: TARGET_MEAN.cognitive + FOLLOW_UP_SHIFT.cognitive,
+      efficacy: TARGET_MEAN.efficacy + FOLLOW_UP_SHIFT.efficacy,
+    },
+    fixed: { createdAt: "2026-11-19T12:00:00Z" },
+  },
+};
+
+/** The follow-up's respondent ids: fixed, and plainly synthetic. */
+export function followUpRespondent(i: number): string {
+  return `d3300000-0302-4000-8000-${String(i + 1).padStart(12, "0")}`;
+}
 
 /** Item loading on its dimension latent. With this item noise, within-dimension
  *  item correlations land near .55 — about what real scan items look like, and
@@ -175,9 +247,14 @@ type Row = {
   raw_value: number;
   scored_value: number;
   synthetic: true;
+  created_at?: string;
 };
 
-export function generateRows(items: Item[], n: number): { rows: Row[]; respondents: string[] } {
+export function generateRows(
+  items: Item[],
+  n: number,
+  cfg: WaveConfig = WAVES[1]
+): { rows: Row[]; respondents: string[] } {
   const latents = generateLatents(n);
 
   // Fixed per-item offset so items within a dimension aren't interchangeable.
@@ -187,13 +264,13 @@ export function generateRows(items: Item[], n: number): { rows: Row[]; responden
   const respondents: string[] = [];
 
   for (let i = 0; i < n; i++) {
-    const respondent = crypto.randomUUID();
+    const respondent = cfg.fixed ? followUpRespondent(i) : crypto.randomUUID();
     respondents.push(respondent);
 
     for (const item of items) {
       const latent = latents[item.dimension][i];
       const continuous =
-        TARGET_MEAN[item.dimension] +
+        cfg.targetMean[item.dimension] +
         LOADING * latent +
         itemOffset.get(item.id)! +
         ITEM_NOISE_SD * randn();
@@ -204,19 +281,69 @@ export function generateRows(items: Item[], n: number): { rows: Row[]; responden
       const scored = clampRound(continuous);
       const raw = item.reverse ? 7 - scored : scored;
 
-      rows.push({
-        survey_id: SURVEY_ID,
+      const row: Row = {
+        survey_id: cfg.surveyId,
         school_id: SCHOOL_ID,
         respondent,
         item_id: item.id,
         raw_value: raw,
         scored_value: scored,
         synthetic: true,
-      });
+      };
+      if (cfg.fixed) row.created_at = cfg.fixed.createdAt;
+      rows.push(row);
     }
   }
 
   return { rows, respondents };
+}
+
+/** One wave's rows from its own seed: the same rows every time for the same items. */
+export function generateWave(items: Item[], cfg: WaveConfig, n: number = cfg.n): { rows: Row[]; respondents: string[] } {
+  setSeed(cfg.seed);
+  return generateRows(items, n, cfg);
+}
+
+/** The canonical instrument's items (real ids), in position order: what the live run reads from survey_items. */
+export function canonicalItems(): Item[] {
+  return ITEMS.map((i) => ({ id: i.id, position: i.position, dimension: i.dimension, reverse: i.reverse })).sort(
+    (a, b) => a.position - b.position
+  );
+}
+
+/**
+ * The follow-up's rows as one SQL transaction (no DB access): delete the survey's synthetic rows, insert these,
+ * check the count. scripts/local-db.sh pipes it into the throwaway database. school_id is given explicitly,
+ * since local-db.sh runs it before 026 (which would set it from the survey) is applied.
+ */
+export function followUpSql(): string {
+  const cfg = WAVES[2];
+  const items = canonicalItems();
+  const { rows } = generateWave(items, cfg);
+  verifyReverseScoring(rows, items);
+  const q = (v: string) => `'${v.replace(/'/g, "''")}'`;
+  const values = rows.map(
+    (r) =>
+      `  (${q(r.survey_id)}, ${q(r.school_id)}, ${q(r.respondent)}, ${q(r.item_id)}, ${r.raw_value}, ` +
+      `${r.scored_value}, true, ${q(r.created_at!)})`
+  );
+  return [
+    `-- Generated by scripts/seed-synthetic-culture-scan.ts --wave=2 --sql: the demo's synthetic follow-up`,
+    `-- (wave 2, ${cfg.n} respondents x ${items.length} answers, seed ${cfg.seed}). Do not edit; regenerate.`,
+    `begin;`,
+    `delete from public.survey_responses where survey_id = ${q(cfg.surveyId)} and synthetic;`,
+    `insert into public.survey_responses`,
+    `  (survey_id, school_id, respondent, item_id, raw_value, scored_value, synthetic, created_at) values`,
+    values.join(",\n") + ";",
+    `do $$`,
+    `begin`,
+    `  if (select count(*) from public.survey_responses where survey_id = ${q(cfg.surveyId)} and synthetic) <> ${rows.length} then`,
+    `    raise exception 'follow-up: expected ${rows.length} synthetic answers';`,
+    `  end if;`,
+    `end $$;`,
+    `commit;`,
+    ``,
+  ].join("\n");
 }
 
 function clampRound(x: number): number {
@@ -338,37 +465,46 @@ async function fetchItems(db: Db): Promise<Item[]> {
   return items;
 }
 
-async function checkWave(db: Db): Promise<void> {
+async function checkWave(db: Db, cfg: WaveConfig): Promise<void> {
   const { data, error } = await db
     .from("surveys")
-    .select("id, wave")
-    .eq("id", SURVEY_ID)
+    .select("id, wave, school_id, status, closes_at")
+    .eq("id", cfg.surveyId)
     .maybeSingle();
   if (error) throw new Error(`surveys read failed: ${error.message}`);
-  if (!data) throw new Error(`Survey ${SURVEY_ID} not found.`);
-  if (data.wave !== EXPECTED_WAVE) {
+  if (!data) {
     throw new Error(
-      `Survey ${SURVEY_ID} is wave ${data.wave}, expected wave ${EXPECTED_WAVE}. ` +
-        `wave lives on surveys, not survey_responses — point at the wave-1 survey row.`
+      `Survey ${cfg.surveyId} not found.` + (cfg.wave === 2 ? " Run `npm run demo:setup` first: it writes the follow-up survey." : "")
     );
+  }
+  if (data.wave !== cfg.wave) {
+    throw new Error(
+      `Survey ${cfg.surveyId} is wave ${data.wave}, expected wave ${cfg.wave}. ` +
+        `wave lives on surveys, not survey_responses — point at the wave-${cfg.wave} survey row.`
+    );
+  }
+  if (cfg.wave === 2) {
+    if (data.school_id !== SCHOOL_ID) throw new Error(`Survey ${cfg.surveyId} is not in the demo school.`);
+    const closed = data.status === "closed" || (data.closes_at !== null && new Date(data.closes_at) <= new Date());
+    if (!closed) throw new Error(`Survey ${cfg.surveyId} is not closed. Run \`npm run demo:setup\` first.`);
   }
 }
 
-async function countSynthetic(db: Db): Promise<number> {
+async function countSynthetic(db: Db, surveyId: string): Promise<number> {
   const { count, error } = await db
     .from("survey_responses")
     .select("*", { count: "exact", head: true })
-    .eq("survey_id", SURVEY_ID)
+    .eq("survey_id", surveyId)
     .eq("synthetic", true);
   if (error) throw new Error(`survey_responses count failed: ${error.message}`);
   return count ?? 0;
 }
 
-async function deleteSynthetic(db: Db): Promise<void> {
+async function deleteSynthetic(db: Db, surveyId: string): Promise<void> {
   const { error } = await db
     .from("survey_responses")
     .delete()
-    .eq("survey_id", SURVEY_ID)
+    .eq("survey_id", surveyId)
     .eq("synthetic", true);
   if (error) throw new Error(`synthetic delete failed: ${error.message}`);
 }
@@ -385,7 +521,8 @@ async function insertRows(db: Db, rows: Row[]): Promise<void> {
 
 /** Read the synthetic rows back so the stats describe what's actually in the DB. */
 async function fetchSynthetic(
-  db: Db
+  db: Db,
+  surveyId: string
 ): Promise<Array<{ respondent: string; item_id: string; scored_value: number }>> {
   const PAGE = 1000;
   const all: Array<{ respondent: string; item_id: string; scored_value: number }> = [];
@@ -393,7 +530,7 @@ async function fetchSynthetic(
     const { data, error } = await db
       .from("survey_responses")
       .select("respondent, item_id, scored_value")
-      .eq("survey_id", SURVEY_ID)
+      .eq("survey_id", surveyId)
       .eq("synthetic", true)
       .range(from, from + PAGE - 1);
     if (error) throw new Error(`survey_responses read failed: ${error.message}`);
@@ -411,12 +548,24 @@ async function main(): Promise<void> {
   const clean = argv.includes("--clean");
   const force = argv.includes("--force");
   const statsOnly = argv.includes("--stats-only");
+  const sql = argv.includes("--sql");
+
+  const waveArg = argv.find((a) => a.startsWith("--wave="));
+  const waveNumber = waveArg ? Number(waveArg.slice(7)) : 1;
+  if (waveNumber !== 1 && waveNumber !== 2) throw new Error(`--wave must be 1 or 2, got ${waveArg}`);
+  const cfg = WAVES[waveNumber];
+
+  if (sql) {
+    if (cfg.wave !== 2) throw new Error("--sql is for the follow-up only (--wave=2): wave 1's rows come from the seed.");
+    process.stdout.write(followUpSql());
+    return;
+  }
 
   loadEnv();
 
   if (dryRun) {
     const nArg = argv.find((a) => a.startsWith("--n="));
-    const n = nArg ? Number(nArg.slice(4)) : N_RESPONDENTS;
+    const n = nArg ? Number(nArg.slice(4)) : cfg.n;
     if (!Number.isFinite(n) || n < 5) throw new Error(`--n must be a number >= 5, got ${nArg}`);
 
     const items = fallbackItems();
@@ -424,10 +573,11 @@ async function main(): Promise<void> {
       "DRY RUN — no DB access. Item layout is assumed " +
         "(6/9/6/5, reverse at positions 5/11/21/25); the real run reads survey_items."
     );
-    if (n !== N_RESPONDENTS) {
+    if (cfg.wave !== 1) console.log(`Wave ${cfg.wave}: the demo's synthetic follow-up (seed ${cfg.seed}).`);
+    if (n !== cfg.n) {
       console.log(`n = ${n} (override) — use a large n to see the generator's true structure.`);
     }
-    const { rows } = generateRows(items, n);
+    const { rows } = generateWave(items, cfg, n);
     const { scores, respondents } = dimensionScores(rows, items);
     verifyReverseScoring(rows, items);
     printReport(scores, items, respondents.length, "in-memory, not inserted");
@@ -437,16 +587,16 @@ async function main(): Promise<void> {
   const db = serviceClient();
 
   if (clean) {
-    const before = await countSynthetic(db);
-    await deleteSynthetic(db);
-    console.log(`Deleted ${before} synthetic rows for survey ${SURVEY_ID}.`);
+    const before = await countSynthetic(db, cfg.surveyId);
+    await deleteSynthetic(db, cfg.surveyId);
+    console.log(`Deleted ${before} synthetic rows for survey ${cfg.surveyId}.`);
     return;
   }
 
   if (statsOnly) {
     // Read-only: recompute the report math from whatever is already stored.
     const items = await fetchItems(db);
-    const stored = await fetchSynthetic(db);
+    const stored = await fetchSynthetic(db, cfg.surveyId);
     if (stored.length === 0) throw new Error("No synthetic rows stored for this survey.");
     const { scores, respondents, dropped } = dimensionScores(stored, items);
     if (dropped.length > 0) {
@@ -456,7 +606,7 @@ async function main(): Promise<void> {
     return;
   }
 
-  await checkWave(db);
+  await checkWave(db, cfg);
   const items = await fetchItems(db);
   console.log(`Loaded ${items.length} active items.`);
   for (const d of DIMENSIONS) {
@@ -465,7 +615,11 @@ async function main(): Promise<void> {
     console.log(`  ${d.padEnd(11)} ${n} items, reverse at position(s): ${rev.join(", ") || "none"}`);
   }
 
-  const existing = await countSynthetic(db);
+  const existing = await countSynthetic(db, cfg.surveyId);
+  if (existing > 0 && cfg.fixed) {
+    // Its respondent ids are fixed, so a second batch would repeat them.
+    throw new Error(`${existing} synthetic rows already exist for this survey. Re-run with --clean first.`);
+  }
   if (existing > 0 && !force) {
     throw new Error(
       `${existing} synthetic rows already exist for this survey. ` +
@@ -473,12 +627,12 @@ async function main(): Promise<void> {
     );
   }
 
-  const { rows } = generateRows(items, N_RESPONDENTS);
+  const { rows } = generateWave(items, cfg);
   verifyReverseScoring(rows, items);
-  console.log(`\nInserting ${rows.length} rows (${N_RESPONDENTS} respondents × ${items.length} items)…`);
+  console.log(`\nInserting ${rows.length} rows (${cfg.n} respondents × ${items.length} items)…`);
   await insertRows(db, rows);
 
-  const stored = await fetchSynthetic(db);
+  const stored = await fetchSynthetic(db, cfg.surveyId);
   const { scores, respondents, dropped } = dimensionScores(stored, items);
   if (dropped.length > 0) {
     console.log(`Dropped ${dropped.length} respondent(s) missing a whole dimension.`);

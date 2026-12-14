@@ -11,6 +11,7 @@
     "synthetic:dry": "npm run synthetic -- --dry-run",
     "synthetic:clean": "npm run synthetic -- --clean",
     "synthetic:stats": "npm run synthetic -- --stats-only",
+    "synthetic:follow-up": "npm run synthetic -- --wave=2",
     "items": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/seed-culture-scan-items.ts",
     "items:dry": "npm run items -- --dry-run",
     "items:verify": "npm run items -- --verify",
