@@ -19,7 +19,36 @@ finds goes into `REQUIREMENTS.md` as a new row, not into the code.
 | [09](09-log-strategic-tag.md) | Strategic tag on the log form (V2) | D | 4 | none | none |
 
 Session 1 runs 01, 02, 03 in that order. Session 2 starts 04 once 01 is merged. Sessions 3 and 4 run their tasks in the
-order listed.
+order listed. **Done** (2026-12-13).
+
+## Wave 2
+
+| Task | Requirement | Lane | Session | Script | Depends on |
+|---|---|---|---|---|---|
+| [10](10-privacy-tests.md) | Automated privacy tests: `npm run test:db` (O5) | F | 1 | none | none |
+| [11](11-report-floor-in-database.md) | Report floor, small groups and release enforced in the database; the demo's two surveys (P11, P2, P1, P5, S11) | A | 2 | `023` | none |
+| [12](12-report-school-survey.md) | Report picks the lead's own school's survey (S12) | A | 2 | none | 11 |
+| [13](13-efficacy-headline.md) | Efficacy leads the report (S3) | A | 2 | none | 12 |
+| [14](14-roster-and-roles.md) | The admin adds teachers and sets roles; no email (A4, A10, A9) | E | 3 | `033` | none |
+| [15](15-survey-link.md) | Per-school survey link (S6) | B | 3 | `026` | 11 merged |
+| [16](16-pairing-requests.md) | Request and approve pairings (C3) | C | 4 | none | none |
+| [17](17-edit-draft.md) | Edit a draft (V4, V10-V14) | D | 5 | `030` | none |
+| [18](18-log-strength-tags.md) | Strength tags on a log (V3) | D | 5 | `034` | 17 |
+| [19](19-reset-covers-wave-2.md) | The nightly reset covers Wave 2's writes (rule 9) | F | 1 | `035` | 14 and 18 merged; the demo-cycle decision in its spec |
+
+Each session runs its tasks in the order listed. Session 1 runs 10, then waits for 14 and 18 before 19. Session 3 runs
+14, then starts 15 once 11 is merged. **Applying on live:** `023` is followed straight away by `npm run demo:setup`
+(it closes wave 1 and adds wave 2); `033`, `034` and `035` go on the same day, since until `035` the nightly reset doesn't
+undo a visitor's roster rows or role changes.
+
+**Shared files in Wave 2:** `src/app/dashboard/page.tsx` (Lane D) gets small edits from 15 and 16;
+`src/app/admin/page.tsx` (Lane C) from 11, 12 and 14; `scripts/local-db.sh` from 10, 11 and 14; `src/lib/demo.ts` from
+11 (read by 15).
+
+**After Wave 2:** once 12 and 15 are both merged, drop `NEXT_PUBLIC_CULTURE_SCAN_SURVEY_ID` and
+`NEXT_PUBLIC_CULTURE_SCAN_SCHOOL_ID` from CLAUDE.md's Env section and `.env.local` (and the developer removes them from
+Vercel). Add `023 DEMO_SURVEYS`, `026`, `030`, `033`, `034`, `035` to `APPLIED` in `local-db.sh` in the order they were
+applied on live, and their verify scripts to `VERIFY`.
 
 ## How a wave runs
 
@@ -45,14 +74,14 @@ change what the next one needs.
 
 | Wave | Tasks | Waits on |
 |---|---|---|
-| 2 | Report: P1 (hide groups under 5), P2 (participation floor), P5 (release after close, with the demo's two surveys), S3 (efficacy leads) · Survey: S6 (per-school link) · Pairing: C3 (request and approve screens) · Log: V3 (strength tags), V4 (edit a draft; needs a script for `017`'s column grant) · Accounts: A4 (invites) · O5 (automated privacy tests) | A4: decide whether invites send email (that would need the service key in a real school's copy, against O3) |
+| 2 | Specs written: see the Wave 2 table above | Decided Dec 2026: invites send no email |
 | 3 | P4 (one-time survey codes, replacing `003`/`004`) · C5 (completion, the rule decided in REQUIREMENTS) · D3 (alignment percent; `/admin` shows the cycle's priority) · S5 (CSV export, through the aggregate) | P4: decide how codes are handed out |
 | 4 | T1, D1, D4, C2 (completion on both dashboards, the cycle filter) · D2, T2 (Culture Scan score on the dashboards) · S4 (survey templates, baseline vs follow-up) | S4: two closed surveys to compare in the demo |
-| 5 | Retake the demo snapshot if earlier waves changed the demo's tables · M1 (three cycles of demo data) · D6 (map loads a 100-teacher school in under 3 seconds) | M1: decide whether the demo needs three cycles |
+| 5 | Retake the demo snapshot if waves 3-4 changed the demo's tables (task 19 covers Wave 2) · M1 (three cycles of demo data) · D6 (map loads a 100-teacher school in under 3 seconds) | M1: decide whether the demo needs three cycles |
 | When a real school signs on | O8: the second Supabase project and deployment, a setting that turns demo features off, a structure-only seed, and a check that both databases are on the same migrations | a real school |
 
-**Script numbers after Wave 1:** unused reserved numbers stay with their lane (`023`-`024` A, `026`-`027` B, `028`-`029`
-C, `030` D). Anything beyond those is assigned from `033` up when a wave's specs are written.
+**Script numbers after Wave 2:** still reserved and unused: `024` A, `027` B, `028`-`029` C. Wave 2 assigned `033`-`035`;
+new ones start at `036`.
 
 ## Rules for every lane
 
@@ -63,14 +92,15 @@ C, `030` D). Anything beyond those is assigned from `033` up when a wave's specs
 
    | Session | Dev server | Throwaway Postgres |
    |---|---|---|
-   | 1 | 3001 | none |
+   | 1 | 3001 | 55431 (none in Wave 1) |
    | 2 | 3002 | 55432 |
    | 3 | 3003 | 55433 |
    | 4 | 3004 | 55434 |
+   | 5 | 3005 | 55435 (from Wave 2) |
 
    Start the dev server with `npx next dev -p <port>`. Stop it before `npm run build` (the build fails while it runs).
-3. **Script numbers are reserved.** A=`022`-`024`, B=`025`-`027`, C=`028`-`029`, D=`030`, E=`031`-`032`. Use only your
-   task's number.
+3. **Script numbers are reserved.** Wave 1: A=`022`-`024`, B=`025`-`027`, C=`028`-`029`, D=`030`, E=`031`-`032`. Wave 2
+   uses `023` (A), `026` (B), `030` (D), `033` (E), `034` (D), `035` (F). Use only your task's number.
 4. **Never touch the live database.** Test a script on a throwaway local Postgres:
    `scripts/local-db.sh up <your port>` builds one that matches live (Supabase stand-ins, the seed, every applied script,
    the demo rows) and runs the existing verify scripts. Then apply your script and its `_verify.sql` with
@@ -89,7 +119,8 @@ C, `030` D). Anything beyond those is assigned from `033` up when a wave's specs
    gets an entry in CLAUDE.md's script list marked **WRITTEN, NOT YET APPLIED**. The coordinator updates it, and the
    setup record, after applying it.
 9. **Demo snapshot.** If a task adds a column to `cycles`, `pairings`, `conversation_logs` or `profiles`, `reset_demo()`
-   (script `021`) must be redefined and its snapshot retaken. No Wave 1 task should need this; stop and say so if
-   one does.
-10. **Finish.** Lint, `npm test` and `npm run build` pass. UI changes are checked in a browser. Commit with
-   `Task NN: ...` in the message.
+   (script `021`) must be redefined and its snapshot retaken. The same goes for a task that lets a visitor write
+   something the reset doesn't undo. In Wave 2, tasks 14 and 18 do both, and task 19 handles the reset for them; no
+   other Wave 2 task should need it. Stop and say so if one does.
+10. **Finish.** Lint, `npm test` and `npm run build` pass, and so does `npm run test:db -- <your Postgres port>` once
+   task 10 is merged. UI changes are checked in a browser. Commit with `Task NN: ...` in the message.
