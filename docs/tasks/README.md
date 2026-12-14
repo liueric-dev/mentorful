@@ -143,6 +143,35 @@ itself; after it, re-running `035` fails its preflight.
 `src/app/admin/map/FacultyMapClient.tsx` from 39 (one performance mark); `scripts/local-db.sh`, `021_verify.sql` and
 `035_verify.sql` from 38; `031_verify.sql` from 37 if needed; `package.json` from 39 and 40 (same session).
 
+## Wave 6
+
+**Starts after Wave 5 is done** (its `041` must be on live: tasks 41 and 42 both build on the demo's history).
+
+| Task | Requirement | Lane | Session | Script | Depends on |
+|---|---|---|---|---|---|
+| [41](41-themes.md) | Themes on the teacher dashboard: preset strength tags and domains, under 5 hidden (T2) | D | 1 | `042` | `041` on live |
+| [42](42-pd-hours-data.md) | PD hours: tables, the teacher's functions, the demo sponsor and sample claims, the reset (H1-H5, H7) | B | 2 | `043` | `041` on live |
+| [43](43-pd-hours-teacher.md) | PD hours: the teacher's page, `/pd` (H2-H4, H6) | B | 2 | none | 42 (same session) |
+| [44](44-pd-hours-sponsor.md) | PD hours: the sponsor's review, certificate and CSV export (H5-H8) | C | 3 | `044` | 42 merged |
+
+Each session runs its tasks in the order listed. **Decided 2026-12-14 for this wave:** themes use fixed labels only
+(preset strength tags, domains), never free text. PD hours are a separate workflow from the visit records: a teacher
+chooses to claim a visit they've done (times, a "what I'll try" note for the sponsor, an anonymous evaluation), the
+partner confirms (shown, not required), and a coordinator at the sponsor approves or returns; approval freezes a
+certificate. The sponsor is data (district, regional agency or company); in the demo it is a fictional district,
+`DEMO-0000`, the demo lead acts as its coordinator, and certificates say "Sample: not valid for license renewal". The
+demo runs the whole loop (M7's exception), undone by the nightly reset. Research: `docs/research/`.
+
+**Applying on live:** `042` and `043` each right after a `reset_demo()` (both check the demo's seed state; `042` tags
+the sample records in the snapshot too, `043` snapshots the PD rows and redefines the reset); then `044`.
+
+**Rule 9 in Wave 6:** task 42 redefines `reset_demo()` (asserted to be `038`'s plus the PD rows). After `043`, the PD
+snapshot can be retaken only by a new script.
+
+**Shared files in Wave 6:** `src/app/dashboard/page.tsx` (Lane D) gets a card from 41 and a link from 43;
+`src/app/admin/page.tsx` (Lane C) a link from 44; `scripts/local-db.sh` from 41, 42 and 44; `privacy_verify.sql` from
+42 if needed; `globals.css` from 41, 43 and 44 (own blocks).
+
 ## How a wave runs
 
 One coordinator session runs a wave; the user does not manage a terminal per lane.
@@ -174,7 +203,8 @@ change what the next one needs.
 | When a real school signs on | O8: the second Supabase project and deployment, a setting that turns demo features off, a structure-only seed, and a check that both databases are on the same migrations | a real school |
 
 **Script numbers after Wave 5:** Wave 3 uses `027` (B), `028`-`029` (C) and `036` (C); Wave 4 uses `037` (C), `038`
-(B) and `039` (D); Wave 5 uses `040` (C) and `041` (B). Still reserved and unused: `024` A. New ones start at `042`.
+(B) and `039` (D); Wave 5 uses `040` (C) and `041` (B); Wave 6 uses `042` (D), `043` (B) and `044` (C). Still
+reserved and unused: `024` A. New ones start at `045`.
 
 ## Rules for every lane
 
@@ -194,8 +224,8 @@ change what the next one needs.
    Start the dev server with `npx next dev -p <port>`. Stop it before `npm run build` (the build fails while it runs).
 3. **Script numbers are reserved.** Wave 1: A=`022`-`024`, B=`025`-`027`, C=`028`-`029`, D=`030`, E=`031`-`032`. Wave 2
    uses `023` (A), `026` (B), `030` (D), `033` (E), `034` (D), `035` (F). Wave 3 uses `027` (B), `028`-`029` and
-   `036` (C). Wave 4 uses `037` (C), `038` (B), `039` (D). Wave 5 uses `040` (C), `041` (B). Use only your task's
-   number.
+   `036` (C). Wave 4 uses `037` (C), `038` (B), `039` (D). Wave 5 uses `040` (C), `041` (B). Wave 6 uses `042` (D),
+   `043` (B), `044` (C). Use only your task's number.
 4. **Never touch the live database.** Test a script on a throwaway local Postgres:
    `scripts/local-db.sh up <your port>` builds one that matches live (Supabase stand-ins, the seed, every applied script,
    the demo rows) and runs the existing verify scripts. Then apply your script and its `_verify.sql` with
