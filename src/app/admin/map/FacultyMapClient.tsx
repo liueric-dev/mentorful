@@ -99,6 +99,9 @@ export default function FacultyMapClient(props: {
   // moves every node, which is what left the graph sitting off-screen.
   const rfRef = useRef<{ fitView: (o?: Record<string, unknown>) => void } | null>(null);
 
+  // Whether the "map-ready" performance mark has been set (D6, task 39).
+  const readyMarkedRef = useRef(false);
+
   useEffect(() => {
     // if users list changes (shouldn't often), rebuild nodes but keep dragged positions if any
     setNodes((prev) => {
@@ -282,6 +285,18 @@ export default function FacultyMapClient(props: {
       } else {
         // Final frame: the nodes are where they are going to stay, so fit now.
         rfRef.current?.fitView({ padding: 0.22, duration: 240 });
+        // D6 (task 39): the map is drawn once the first layout's final frame has
+        // painted; `npm run bench:map` times navigation to this mark. Once only,
+        // so a later layout change (or StrictMode's second run) doesn't move it.
+        // Before fitView's 240 ms zoom, which is not counted. Two frames on: React
+        // commits the final positions after this callback, and the frame after
+        // that is the one that paints them.
+        if (!readyMarkedRef.current) {
+          readyMarkedRef.current = true;
+          requestAnimationFrame(() =>
+            requestAnimationFrame(() => performance.mark("map-ready"))
+          );
+        }
       }
     };
 

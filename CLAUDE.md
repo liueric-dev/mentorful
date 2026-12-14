@@ -875,6 +875,8 @@ live) is in task 21's spec.
 
 The survey and its school come from the link (`/survey/<id>`, task 15, S6) and the report picks the lead's own school's survey (task 12, S12); the old `NEXT_PUBLIC_CULTURE_SCAN_*` variables are gone.
 
+`MAP_BENCHMARK=1` is **local only** (task 39): `npm run bench:map` sets it on the `next start` it runs, so `/dev/map-benchmark` renders; it is in no `.env` file and never set in Vercel, so on the live site that page is a 404.
+
 ## Conventions
 
 - Path alias: `@/*` → `./src/*`

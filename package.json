@@ -18,6 +18,7 @@
     "demo:setup": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/setup-demo-accounts.ts",
     "demo:setup:dry": "npm run demo:setup -- --dry-run",
     "demo:remove": "npm run demo:setup -- --remove",
+    "bench:map": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/map-benchmark.ts",
     "test": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test 'src/**/*.test.ts'",
     "test:db": "scripts/local-db.sh test"
   },
