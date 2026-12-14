@@ -81,6 +81,13 @@ Next.js 16 (App Router, Turbopack) + React 19 + TypeScript. The app is the repo 
 
 ## ⚠️ Demo/pilot open access — MUST be reverted before real school data goes live
 
+**This copy's plan (decided 2026-12-13, `docs/REQUIREMENTS.md` O8):** the live site is a sandbox with fake data only; a real
+school would get a second Supabase project and deployment of the same code, with demo features off. The open access below
+is not kept in the sandbox. It is replaced in **both** copies, so their databases carry the same rules: `/report` is gated
+(P8), and on the demo `/login` offers the "Try as" buttons; one-time survey codes (P4) replace `003`/`004`; synthetic
+answers exist only in the sandbox's database, so `INCLUDE_SYNTHETIC` is removed (P9). The demo gets two surveys (P5):
+wave 1 closed with the synthetic answers, wave 2 open for visitors. The checklist below is the original deployment's.
+
 Deployed to Vercel at `app.mentorful.co` for principal demos and friction-free pilot use. During this phase, access is **intentionally loosened**:
 
 - **`/report` is PUBLIC** — the auth gate was removed so a principal can open the link and it just works. It currently renders **synthetic demo data** behind an amber banner.
@@ -107,6 +114,8 @@ Verified against source 2026-08-27.
 - **If shipped as-is:** a school reads dimension means off a handful of responses and small-n noise is presented as culture. It also quietly weakens the anonymity promise — an aggregate over three people is not anonymous in practice, whatever the schema guarantees.
 
 ### 2. `INCLUDE_SYNTHETIC` — `src/lib/report/data.ts:36`
+
+**In this copy (decided 2026-12-13, P9/O8):** the flag is removed; synthetic rows live only in the demo sandbox's database.
 
 - **Now:** `true`. Every number on `/report` comes from the 50 synthetic respondents. `data.ts:90` applies `.eq("synthetic", false)` *only* when the flag is off.
 - **Needs to become:** `false`, **and** the synthetic rows wiped (`npm run synthetic:clean`). Flipping alone is not enough — the rows stay in the table, and any future query that forgets the `synthetic` filter picks them up again.
