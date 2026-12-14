@@ -118,6 +118,31 @@ then `reset_demo()` and `038`. Decided while running it: no survey of the demo s
 was changed before the wave started); the demo lead's department table shows bands only (accepted); a visitor's
 launched wave takes over the demo teacher's card until the reset (S13, accepted).
 
+## Wave 5
+
+| Task | Requirement | Lane | Session | Script | Depends on |
+|---|---|---|---|---|---|
+| [37](37-faculty-means-teachers.md) | Faculty means teachers: the map, `/admin`'s cards and the pairing form count `role = 'teacher'` (C11, D8) | C | 1 | `040` | none |
+| [38](38-demo-history.md) | Two earlier cycles of sample data for the demo (M1) | B | 3 | `041` | `040` on live first |
+| [39](39-map-speed.md) | The faculty map's speed, measured on a test page (D6) | F | 2 | none | none |
+| [40](40-small-fixes.md) | A failed demo sign-in keeps `next`; `@types/d3-force`; P1's status (M6, O9, P1) | F | 2 | none | 39 (same session) |
+
+Each session runs its tasks in the order listed. **Decided 2026-12-14 for this wave:** faculty = profiles with
+`role = 'teacher'`; school leads run the program and are never paired, on the map or in the faculty counts (C11, D8),
+enforced in the database (`040`); the Culture Scan's headcount is unchanged. The demo gets two earlier, finished
+cycles of static sample data, added to the reset's snapshot by `041` itself (M1). D6 is measured on a local test page
+with a fixed 100-teacher sample, never on live. New features that change data are off for the demo accounts (rule 9).
+
+**Applying on live:** `040` right after a `reset_demo()` (its preflight refuses while a pairing has a lead in it);
+then `041`, also right after a `reset_demo()`, since it requires the demo school's seed state.
+
+**Rule 9 in Wave 5:** no task adds a column to the snapshot tables or a visitor write. `041` adds rows to the snapshot
+itself; after it, re-running `035` fails its preflight.
+
+**Shared files in Wave 5:** `src/app/admin/page.tsx` and `src/app/admin/map/page.tsx` from 37;
+`src/app/admin/map/FacultyMapClient.tsx` from 39 (one performance mark); `scripts/local-db.sh`, `021_verify.sql` and
+`035_verify.sql` from 38; `031_verify.sql` from 37 if needed; `package.json` from 39 and 40 (same session).
+
 ## How a wave runs
 
 One coordinator session runs a wave; the user does not manage a terminal per lane.
@@ -145,11 +170,11 @@ change what the next one needs.
 | 2 | Specs written: see the Wave 2 table above | Decided Dec 2026: invites send no email |
 | 3 | Done 2026-12-14: see the Wave 3 table above | Decided Dec 2026: codes reach teachers by an emailed personal link (P4); the lead sees completion totals only (C5) |
 | 4 | Done 2026-12-14: see the Wave 4 table above | Decided 2026-12-14: D4 and P13 deferred (cautious defaults), P14 tightened, T2's themes deferred |
-| 5 | Retake the demo snapshot if waves 3-4 changed the demo's tables (task 19's `035` covers Wave 2; retake by re-running `035`, never `021`, then `027`, then `038`) · M1 (three cycles of demo data) · D6 (map loads a 100-teacher school in under 3 seconds) | M1: decide whether the demo needs three cycles |
+| 5 | Specs written: see the Wave 5 table above. The snapshot retake planned here was not needed: waves 3-4 added no column to the snapshot tables, and `038` retook it | Decided 2026-12-14: faculty = teachers; the demo gets two earlier cycles; D6 on a test page |
 | When a real school signs on | O8: the second Supabase project and deployment, a setting that turns demo features off, a structure-only seed, and a check that both databases are on the same migrations | a real school |
 
-**Script numbers after Wave 4:** Wave 3 uses `027` (B), `028`-`029` (C) and `036` (C); Wave 4 uses `037` (C), `038`
-(B) and `039` (D). Still reserved and unused: `024` A. New ones start at `040`.
+**Script numbers after Wave 5:** Wave 3 uses `027` (B), `028`-`029` (C) and `036` (C); Wave 4 uses `037` (C), `038`
+(B) and `039` (D); Wave 5 uses `040` (C) and `041` (B). Still reserved and unused: `024` A. New ones start at `042`.
 
 ## Rules for every lane
 
@@ -169,7 +194,8 @@ change what the next one needs.
    Start the dev server with `npx next dev -p <port>`. Stop it before `npm run build` (the build fails while it runs).
 3. **Script numbers are reserved.** Wave 1: A=`022`-`024`, B=`025`-`027`, C=`028`-`029`, D=`030`, E=`031`-`032`. Wave 2
    uses `023` (A), `026` (B), `030` (D), `033` (E), `034` (D), `035` (F). Wave 3 uses `027` (B), `028`-`029` and
-   `036` (C). Wave 4 uses `037` (C), `038` (B), `039` (D). Use only your task's number.
+   `036` (C). Wave 4 uses `037` (C), `038` (B), `039` (D). Wave 5 uses `040` (C), `041` (B). Use only your task's
+   number.
 4. **Never touch the live database.** Test a script on a throwaway local Postgres:
    `scripts/local-db.sh up <your port>` builds one that matches live (Supabase stand-ins, the seed, every applied script,
    the demo rows) and runs the existing verify scripts. Then apply your script and its `_verify.sql` with
@@ -191,6 +217,11 @@ change what the next one needs.
    (script `021`) must be redefined and its snapshot retaken. The same goes for a task that lets a visitor write
    something the reset doesn't undo. In Wave 2, tasks 14 and 18 do both, and task 19 handles the reset for them; no
    other Wave 2 task should need it. Stop and say so if one does. Since Wave 4 (`038`), the snapshot is retaken by
-   re-running `035` (never `021`), then `027`, then `038`, right after a `reset_demo()`.
+   re-running `035` (never `021`), then `027`, then `038`, right after a `reset_demo()`; since Wave 5 (`041`), that
+   no longer works (`035`'s preflight expects one cycle), and a retake needs a new script.
+   **From Wave 5 (decided 2026-12-14): a new feature that changes data is off for the demo accounts** (it says "Not
+   available in the demo"), as closing a survey already is (task 35), unless the spec decides the demo needs it and
+   extends the reset. What visitors can already do stays: log a conversation, request a pairing, take the survey,
+   and the lead's screens built before Wave 5.
 10. **Finish.** Lint, `npm test`, `npm run build` and `npm run test:db -- <your Postgres port>` pass. UI changes are
    checked in a browser. Commit with `Task NN: ...` in the message.
