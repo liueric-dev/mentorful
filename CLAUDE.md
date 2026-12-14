@@ -109,7 +109,7 @@ scripts applied). Add to it when something happens outside the code. Project ref
   (`profiles_deleted` 1). Every check ended with `reset_demo()` and the state back to 1 / 34 / 33 / 53, 0 real answers.
   `/api/cron/reset-demo` itself was not called (`CRON_SECRET` is only in Vercel); `reset_demo()` was called with the
   service key. `NEXT_PUBLIC_CULTURE_SCAN_SURVEY_ID` and `NEXT_PUBLIC_CULTURE_SCAN_SCHOOL_ID` were removed from
-  `.env.local`; nothing reads them. **To do (developer):** remove both from Vercel.
+  `.env.local`; nothing reads them. The developer removed both from Vercel the same day.
 
 **Open:** "Build first" is done (M4 and O6 by the nightly reset); the pre-pilot gate above. **Setup finished 2026-12-13**.
 `SUPABASE_DB_PASSWORD` is in `.env.local` again (put back by the developer for the Wave 1 scripts, 2026-12-13).
