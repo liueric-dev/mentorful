@@ -1,3 +1,5 @@
+import { redirect } from "next/navigation";
+import { createClient } from "@/lib/supabase/server";
 import { loadReportStats } from "@/lib/report/data";
 import { buildFindings } from "@/lib/report/findings";
 import { SLIDE_COUNT } from "@/lib/report/deck";
@@ -13,15 +15,14 @@ import SiteHeader from "@/components/SiteHeader";
 /**
  * Culture Scan report — previews the six 16:9 deck slides stacked.
  *
- * Server component: the service-key read and the whole stats computation happen
- * here, and only the aggregate reaches the slides. No response row is ever
- * serialized to the client — only dimension-level aggregates.
+ * Server component. The numbers come from the database as totals
+ * (culture_scan_aggregate, script 022), read with the signed-in lead's session;
+ * no response row ever reaches this server, let alone the client.
  *
- * ⚠️ DEMO/PILOT: this page is intentionally PUBLIC (no auth gate) so principals
- * can open it during a demo and it just works. It currently shows SYNTHETIC data
- * behind the amber banner. Before any real school's data goes live this MUST be
- * re-gated (auth + school/role scoping) and the synthetic rows wiped — see the
- * "Demo/pilot open access" section in CLAUDE.md.
+ * Only a signed-in school lead sees it, and only for their own school (P8): a
+ * signed-out visitor goes to /login (which, on the demo, offers "Try as school
+ * lead"), and anyone else signed in goes back to their dashboard. The database
+ * function makes the same check, so this gate is for the reader, not the data.
  */
 
 // Reads the DB on every request; never prerender at build time.
@@ -32,6 +33,19 @@ export const metadata = { title: "Culture Scan report" };
 const page: React.CSSProperties = { maxWidth: 1120, margin: "40px auto", padding: 24 };
 
 export default async function ReportPage() {
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) redirect("/login?next=/report");
+
+  const { data: me } = await supabase
+    .from("profiles")
+    .select("role")
+    .eq("auth_user_id", user.id)
+    .maybeSingle();
+  if (me?.role !== "admin") redirect("/dashboard?notice=report-admin-only");
+
   const load = await loadReportStats();
 
   if (load.status === "misconfigured") {

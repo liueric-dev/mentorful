@@ -1,9 +1,11 @@
 /**
  * Culture Scan report math — pure functions, no DB and no rendering.
  *
- * This is the single computation path for the report: the /report page and
- * `npm run synthetic:stats` both go through computeReportStats, so the console
- * numbers and the rendered panels can never drift apart.
+ * Two entry points share one computation: computeReportStats works from raw
+ * answer rows (scripts and tests), reportStatsFromAggregate from the totals
+ * the database returns (`culture_scan_aggregate`, script 022), which is what
+ * /report uses. Both reduce to the same per-dimension summary and then run the
+ * same code, and stats.test.ts holds them to 1e-9 of each other.
  *
  * The partial-correlation route (invert the correlation matrix, convert the
  * precision matrix) was validated against an independent OLS-residual method;
@@ -188,34 +190,42 @@ export function dimensionIndex(d: Dimension): number {
   return DIMENSIONS.indexOf(d);
 }
 
+/** What `stats.ts` needs from the respondents, however it was summarised. */
+type Summary = {
+  n: number;
+  droppedCount: number;
+  itemCounts: Record<Dimension, number>;
+  means: Record<Dimension, number>;
+  sds: Record<Dimension, number>;
+  correlation: number[][];
+};
+
 /**
- * The one entry point. Everything downstream (panels, findings, the CLI report)
- * consumes ReportStats rather than raw rows — the raw rows never leave the server.
+ * The shared tail of both entry points: partial correlations, confidence intervals and strengths from the
+ * per-dimension summary. Keeping one copy is what keeps the two paths from drifting apart.
  */
-export function computeReportStats(rows: ResponseRow[], items: ReportItem[]): ReportStats {
-  const { scores, respondents, dropped } = dimensionScores(rows, items);
-  const n = respondents.length;
+function assembleStats(s: Summary): ReportStats {
+  const { n } = s;
   if (n < 3) {
     throw new Error(`Need at least 3 complete respondents to compute stats, got ${n}.`);
   }
 
-  const correlation = correlationMatrix(scores);
-  const partial = partialCorrelationMatrix(correlation);
+  const partial = partialCorrelationMatrix(s.correlation);
 
   const dimensions = {} as Record<Dimension, DimensionStat>;
   DIMENSIONS.forEach((d, i) => {
-    const m = mean(scores[d]);
-    const s = sd(scores[d]);
-    const half = (Z_95 * s) / Math.sqrt(n);
+    const m = s.means[d];
+    const sdv = s.sds[d];
+    const half = (Z_95 * sdv) / Math.sqrt(n);
     const strength = DIMENSIONS.reduce(
       (acc, _, j) => (i === j ? acc : acc + Math.abs(partial[i][j])),
       0
     );
     dimensions[d] = {
       dimension: d,
-      itemCount: items.filter((it) => it.dimension === d).length,
+      itemCount: s.itemCounts[d],
       mean: m,
-      sd: s,
+      sd: sdv,
       ciHalfWidth: half,
       ciLow: m - half,
       ciHigh: m + half,
@@ -225,10 +235,80 @@ export function computeReportStats(rows: ResponseRow[], items: ReportItem[]): Re
 
   return {
     n,
-    droppedCount: dropped.length,
-    itemTotal: items.length,
+    droppedCount: s.droppedCount,
+    itemTotal: DIMENSIONS.reduce((acc, d) => acc + s.itemCounts[d], 0),
     dimensions,
-    correlation,
+    correlation: s.correlation,
     partial,
   };
+}
+
+function byDimension<T>(f: (d: Dimension) => T): Record<Dimension, T> {
+  return Object.fromEntries(DIMENSIONS.map((d) => [d, f(d)])) as Record<Dimension, T>;
+}
+
+/**
+ * From raw answer rows (`npm run synthetic` and the tests). The report itself reads the database's
+ * aggregate instead; see reportStatsFromAggregate.
+ */
+export function computeReportStats(rows: ResponseRow[], items: ReportItem[]): ReportStats {
+  const { scores, respondents, dropped } = dimensionScores(rows, items);
+  return assembleStats({
+    n: respondents.length,
+    droppedCount: dropped.length,
+    itemCounts: byDimension((d) => items.filter((it) => it.dimension === d).length),
+    means: byDimension((d) => mean(scores[d])),
+    sds: byDimension((d) => sd(scores[d])),
+    correlation: correlationMatrix(scores),
+  });
+}
+
+/**
+ * What `public.culture_scan_aggregate(survey)` returns (script 022): totals only, never rows.
+ * `dimensions` and both axes of `covariance` are in DIMENSIONS order. SD and covariance are sample
+ * statistics (n - 1), as `sd` is; they are null below two respondents.
+ */
+export type CultureScanAggregate = {
+  n: number;
+  dropped: number;
+  synthetic_n: number;
+  dimensions: Array<{ dimension: string; items: number; mean: number | null; sd: number | null }>;
+  covariance: Array<Array<number | null>>;
+};
+
+/** Pearson correlations from a covariance matrix: cov(i,j) / sqrt(var(i) * var(j)), diagonal exactly 1. */
+export function correlationFromCovariance(cov: number[][]): number[][] {
+  return cov.map((row, i) =>
+    row.map((c, j) => (i === j ? 1 : c / Math.sqrt(cov[i][i] * cov[j][j])))
+  );
+}
+
+/** From the database's aggregate (the report). Same math as computeReportStats from here on. */
+export function reportStatsFromAggregate(agg: CultureScanAggregate): ReportStats {
+  const got = agg.dimensions.map((d) => d.dimension);
+  if (got.length !== DIMENSIONS.length || got.some((d, i) => d !== DIMENSIONS[i])) {
+    throw new Error(`Unexpected dimensions in the aggregate: ${got.join(", ")}`);
+  }
+  if (agg.n < 3) {
+    throw new Error(`Need at least 3 complete respondents to compute stats, got ${agg.n}.`);
+  }
+  const num = (x: number | null, what: string): number => {
+    if (typeof x !== "number" || !Number.isFinite(x)) {
+      throw new Error(`The aggregate's ${what} is not a number.`);
+    }
+    return x;
+  };
+  const cov = DIMENSIONS.map((_, i) =>
+    DIMENSIONS.map((_, j) => num(agg.covariance?.[i]?.[j] ?? null, `covariance[${i}][${j}]`))
+  );
+  const entry = (d: Dimension) => agg.dimensions[dimensionIndex(d)];
+
+  return assembleStats({
+    n: agg.n,
+    droppedCount: agg.dropped,
+    itemCounts: byDimension((d) => entry(d).items),
+    means: byDimension((d) => num(entry(d).mean, `${d} mean`)),
+    sds: byDimension((d) => num(entry(d).sd, `${d} sd`)),
+    correlation: correlationFromCovariance(cov),
+  });
 }

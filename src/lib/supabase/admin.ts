@@ -3,14 +3,16 @@ import { createClient } from "@supabase/supabase-js";
 /**
  * The service-role client: the one place the app reads SUPABASE_SERVICE_ROLE_KEY (O3).
  *
- * It bypasses every RLS policy. Use it only where a policy cannot do the job:
- * the report engine's aggregates (`src/lib/report/data.ts`) and minting demo
- * sign-ins (`src/app/demo/actions.ts`). Never in a page's data reads, and never
- * from client code. The key is deliberately not NEXT_PUBLIC_, so Next never
+ * It bypasses every RLS policy. Use it only where a policy cannot do the job.
+ * Its remaining users, both demo-only (O3, O8): minting demo sign-ins
+ * (`src/app/demo/actions.ts`) and the nightly demo reset
+ * (`src/app/api/cron/reset-demo/route.ts`). The report no longer uses it: it
+ * reads totals through `culture_scan_aggregate` on the session (P6). Never in a
+ * page's data reads, and never from client code. The key is deliberately not NEXT_PUBLIC_, so Next never
  * inlines it into a browser bundle; the guard below is a second line of defence.
  *
  * Returns null when the URL or key is missing, so each caller can fail in its
- * own way (the report shows a "misconfigured" state, the demo a notice).
+ * own way (the demo shows a notice, the reset route an error).
  */
 
 if (typeof window !== "undefined") {

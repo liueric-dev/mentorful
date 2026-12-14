@@ -220,6 +220,13 @@ select conname, pg_get_constraintdef(oid)
   reads profiles": `profiles` keeps only "read own profile". Also recreates `019`'s three pairing write policies with
   the people count read from the view, since through the table it would see only the caller's own row. **Do not
   re-run 019 after 031**: it would put the table count back and refuse every pairing write. `031_verify.sql` tests it.
+- `022_culture_scan_aggregate.sql` — **WRITTEN, NOT YET APPLIED** (requirements P6, P8, O3). Adds
+  `public.culture_scan_aggregate(p_survey)` (`SECURITY DEFINER`, `authenticated` only): for a school admin and a survey
+  of their own school, returns jsonb `{n, dropped, synthetic_n, dimensions: [{dimension, items, mean, sd}], covariance}`,
+  computed as `src/lib/report/stats.ts` does (mean of active items per respondent and dimension, listwise drop, sample
+  SD and covariance). Anyone else gets `42501`. Totals only; `survey_responses` stays unreadable. `/report` needs it,
+  through the session client. Ends with a schema cache reload. `022_verify.sql` checks the reference numbers as the
+  demo lead and the refusals (rolled back).
 - `scripts/migrate-neon-to-supabase.ts` — **run 2026-09-07, deleted 2026-09-12** (Step 5; it imported `pg`). Step 3 data migration. Recoverable from git history at `2810363~1` if ever needed.
 - `scripts/step0_catalog.sql` is not in this repo — it was the read-only reconciliation used to establish what was actually live before 007. **Its lesson stands: this list is documentation, not truth.** 002 sat here marked applied for weeks while the database said otherwise. Verify against `pg_policies` / `pg_constraint` / `pg_trigger` before trusting any entry.
 

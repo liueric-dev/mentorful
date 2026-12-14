@@ -10,8 +10,10 @@ import DemoTryButtons from "@/components/DemoTryButtons";
  *
  * The demo section leads with the two "Try as" buttons (M1), which sign the
  * visitor in to a demo account with nothing to type. The Faculty map and
- * Dashboard cards they replace only led to a sign-in wall. The two cards that
- * remain work without an account.
+ * Dashboard cards they replace only led to a sign-in wall. Of the two cards that
+ * remain, the Culture Scan works without an account; the Scan report is for a
+ * school lead (P8), so a signed-out visitor lands on /login, whose "Try as school
+ * lead" button brings them back to it.
  */
 
 const DEMOS = [

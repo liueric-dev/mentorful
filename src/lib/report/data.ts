@@ -1,39 +1,26 @@
 /**
  * Server-only data access for the Culture Scan report.
  *
- * survey_responses has NO select policy — only the service role can read it.
- * This module is the boundary: raw response rows are fetched here, reduced to
- * ReportStats, and only the aggregate crosses into the render layer. Individual
- * responses must never reach a client component.
+ * The report reads totals, never answers (P6). `public.culture_scan_aggregate(survey)` (script 022) runs in
+ * the database and returns respondent counts, per-dimension means and SDs, and the covariance of dimension
+ * scores; survey_responses itself stays unreadable to everyone but the service role. The call goes through the
+ * caller's SESSION client, so the database decides who may see it: a school admin, for a survey of their own
+ * school. The service key plays no part in the report (O3).
  *
- * The service key is read in one place, `src/lib/supabase/admin.ts` (deliberately
- * not NEXT_PUBLIC_, so Next never inlines it into a client bundle). The guard
- * below is a second line of defence in case someone imports this from "use client".
+ * All answers to the survey count, synthetic or not (P9: in this copy only the demo sandbox holds synthetic
+ * rows). `includesSynthetic` comes from the aggregate's synthetic_n, so the amber banner shows whenever
+ * synthetic answers are in the numbers.
  */
 
-import { createAdminClient } from "@/lib/supabase/admin";
-import {
-  DIMENSIONS,
-  computeReportStats,
-  type Dimension,
-  type ReportItem,
-  type ReportStats,
-  type ResponseRow,
-} from "./stats.ts";
+import { createClient } from "@/lib/supabase/server";
+import { reportStatsFromAggregate, type CultureScanAggregate, type ReportStats } from "./stats.ts";
 
 if (typeof window !== "undefined") {
   throw new Error(
-    "src/lib/report/data.ts was imported in the browser. It holds the Supabase " +
-      "service key and must only be used from server components or route handlers."
+    "src/lib/report/data.ts was imported in the browser. It reads the session's cookies and must only be " +
+      "used from server components or route handlers."
   );
 }
-
-/**
- * TODO: all current responses are synthetic demo data. Flip to false (or make it
- * a per-request option) once real submissions exist, so a live report never
- * silently blends demo rows into a school's numbers.
- */
-const INCLUDE_SYNTHETIC = true;
 
 /**
  * TODO: the real participation floor is >= 30 respondents OR 60% of faculty,
@@ -48,67 +35,12 @@ export type ReportLoad =
   | { status: "below-floor"; surveyId: string; n: number; floor: number }
   | { status: "misconfigured"; message: string };
 
-type Db = NonNullable<ReturnType<typeof createAdminClient>>;
-
-async function fetchItems(db: Db): Promise<ReportItem[]> {
-  // active = true is sufficient on its own: scripts/005 enforces that all active
-  // rows share one instrument_version, so this can never blend a future v3 into
-  // the aggregates. The invariant lives in the database rather than in a filter
-  // every caller has to remember.
-  const { data, error } = await db
-    .from("survey_items")
-    .select("id, position, dimension, reverse")
-    .eq("active", true)
-    .order("position");
-  if (error) throw new Error(`survey_items read failed: ${error.message}`);
-
-  const items = (data ?? []) as ReportItem[];
-  const unknown = items.filter((i) => !DIMENSIONS.includes(i.dimension as Dimension));
-  if (unknown.length > 0) {
-    throw new Error(
-      `Unexpected dimension(s) in survey_items: ${[
-        ...new Set(unknown.map((i) => i.dimension)),
-      ].join(", ")}`
-    );
-  }
-  return items;
-}
-
-/** PostgREST caps a response at 1000 rows, so page explicitly. */
-async function fetchResponses(db: Db, surveyId: string): Promise<ResponseRow[]> {
-  const PAGE = 1000;
-  const all: ResponseRow[] = [];
-  for (let from = 0; ; from += PAGE) {
-    let q = db
-      .from("survey_responses")
-      .select("respondent, item_id, scored_value")
-      .eq("survey_id", surveyId);
-    if (!INCLUDE_SYNTHETIC) q = q.eq("synthetic", false);
-
-    const { data, error } = await q.range(from, from + PAGE - 1);
-    if (error) throw new Error(`survey_responses read failed: ${error.message}`);
-
-    const page = (data ?? []) as ResponseRow[];
-    all.push(...page);
-    if (page.length < PAGE) return all;
-  }
-}
-
 /**
  * Loads the aggregate for the Culture Scan survey. Returns ReportStats only —
- * never raw rows.
+ * never raw rows. The page checks that a school admin is signed in before calling this.
  */
 export async function loadReportStats(): Promise<ReportLoad> {
-  const db = createAdminClient();
   const surveyId = process.env.NEXT_PUBLIC_CULTURE_SCAN_SURVEY_ID;
-
-  if (!db) {
-    return {
-      status: "misconfigured",
-      message:
-        "Missing NEXT_PUBLIC_SUPABASE_URL or SUPABASE_SERVICE_ROLE_KEY. Add the service key to .env.local.",
-    };
-  }
   if (!surveyId) {
     return {
       status: "misconfigured",
@@ -116,14 +48,39 @@ export async function loadReportStats(): Promise<ReportLoad> {
     };
   }
 
-  const [items, rows] = await Promise.all([fetchItems(db), fetchResponses(db, surveyId)]);
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("culture_scan_aggregate", { p_survey: surveyId });
 
-  if (rows.length === 0) return { status: "no-data", surveyId };
+  if (error?.code === "PGRST202") {
+    // "Not in the API's schema cache", not "does not exist": see CLAUDE.md on PGRST202.
+    return {
+      status: "misconfigured",
+      message:
+        "The database function culture_scan_aggregate is not in the API's schema cache. Apply script 022 if " +
+        "it isn't yet, then reload the cache: run notify pgrst, 'reload schema'; or use Dashboard → Settings " +
+        "→ API → Reload schema cache.",
+    };
+  }
+  if (error?.code === "42501") {
+    return {
+      status: "misconfigured",
+      message:
+        "The database refused the report: the survey in NEXT_PUBLIC_CULTURE_SCAN_SURVEY_ID is not a survey " +
+        "of your school, or your account is not a school admin.",
+    };
+  }
+  if (error) throw new Error(`culture_scan_aggregate failed: ${error.message}`);
 
-  const stats = computeReportStats(rows, items);
-  if (stats.n < MIN_RESPONDENTS) {
-    return { status: "below-floor", surveyId, n: stats.n, floor: MIN_RESPONDENTS };
+  const agg = data as CultureScanAggregate;
+  if (agg.n === 0 && agg.dropped === 0) return { status: "no-data", surveyId };
+  if (agg.n < MIN_RESPONDENTS) {
+    return { status: "below-floor", surveyId, n: agg.n, floor: MIN_RESPONDENTS };
   }
 
-  return { status: "ok", stats, surveyId, includesSynthetic: INCLUDE_SYNTHETIC };
+  return {
+    status: "ok",
+    stats: reportStatsFromAggregate(agg),
+    surveyId,
+    includesSynthetic: agg.synthetic_n > 0,
+  };
 }
