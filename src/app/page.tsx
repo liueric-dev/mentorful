@@ -2,6 +2,7 @@ import Link from "next/link";
 import SiteHeader from "@/components/SiteHeader";
 import DemoTryButtons from "@/components/DemoTryButtons";
 import { startDemoSurvey } from "@/app/demo/actions";
+import { DEMO_UNAVAILABLE_NOTICE } from "@/lib/demo-return";
 
 /**
  * Landing screen, ported from the app-screens prototype.
@@ -16,19 +17,22 @@ import { startDemoSurvey } from "@/app/demo/actions";
  * survey takes a one-time code (P4), and startDemoSurvey mints a fresh sample code
  * for each visitor. The Scan report is for a school lead (P8), so a signed-out
  * visitor lands on /login, whose "Try as school lead" button brings them back to it.
+ *
+ * A failed "Try as" comes back here with ?demo=unavailable and any ?next= it had
+ * (M6), and the buttons keep that next for the second press.
  */
 
 /** Messages the demo actions can send a visitor back here with, as ?demo=<key>. */
 const DEMO_NOTICES: Record<string, string> = {
-  unavailable: "The demo couldn't start just now. Try again in a minute.",
+  unavailable: DEMO_UNAVAILABLE_NOTICE,
 };
 
 export default async function Home({
   searchParams,
 }: {
-  searchParams: Promise<{ demo?: string | string[] }>;
+  searchParams: Promise<{ demo?: string | string[]; next?: string | string[] }>;
 }) {
-  const { demo } = await searchParams;
+  const { demo, next } = await searchParams;
   const notice = typeof demo === "string" ? DEMO_NOTICES[demo] : undefined;
 
   return (
@@ -71,7 +75,7 @@ export default async function Home({
             {notice}
           </p>
         ) : null}
-        <DemoTryButtons />
+        <DemoTryButtons from="landing" next={typeof next === "string" ? next : null} />
         <div className="demo-row">
           <form action={startDemoSurvey} className="demo-form">
             <button type="submit" className="demo">

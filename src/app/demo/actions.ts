@@ -5,6 +5,7 @@ import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { DEMO_ACCOUNTS, DEMO_SURVEY_OPEN_ID, isDemoRole } from "@/lib/demo";
 import { safeNextPath } from "@/lib/safe-next";
+import { demoUnavailablePath } from "@/lib/demo-return";
 import { isSurveyCode, surveyCodePath } from "@/lib/survey-code";
 
 /**
@@ -25,14 +26,20 @@ import { isSurveyCode, surveyCodePath } from "@/lib/survey-code";
  * page they asked for. It is checked with safeNext (A6); anything that would leave
  * the site falls back to the account's landing page. A teacher sent to an admin
  * page is turned away there, as for any teacher.
+ *
+ * A failure goes back to the page the form was on (its `from` field: the landing
+ * page or /login) with the notice and the same `next`, so a second press still
+ * lands where the visitor was going (M6, demoUnavailablePath). The banner's
+ * "Switch to" form sends neither, so its failures go to the landing page.
  */
 export async function startDemo(formData: FormData): Promise<void> {
+  const unavailable = demoUnavailablePath(formData.get("from"), formData.get("next"));
   const role = formData.get("role");
-  if (!isDemoRole(role)) redirect("/?demo=unavailable");
+  if (!isDemoRole(role)) redirect(unavailable);
   const account = DEMO_ACCOUNTS[role];
 
   const admin = createAdminClient();
-  if (!admin) redirect("/?demo=unavailable");
+  if (!admin) redirect(unavailable);
 
   const { data: link, error: linkError } = await admin.auth.admin.generateLink({
     type: "magiclink",
@@ -41,7 +48,7 @@ export async function startDemo(formData: FormData): Promise<void> {
   const tokenHash = link?.properties?.hashed_token;
   if (linkError || !tokenHash) {
     console.error("[demo] generateLink failed:", linkError?.message ?? "no token");
-    redirect("/?demo=unavailable");
+    redirect(unavailable);
   }
 
   const supabase = await createClient();
@@ -51,7 +58,7 @@ export async function startDemo(formData: FormData): Promise<void> {
   });
   if (verifyError) {
     console.error("[demo] verifyOtp failed:", verifyError.message);
-    redirect("/?demo=unavailable");
+    redirect(unavailable);
   }
 
   redirect(safeNextPath(formData.get("next"), account.landing));

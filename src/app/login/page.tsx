@@ -5,6 +5,7 @@ import { useSearchParams } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import SiteHeader from "@/components/SiteHeader";
 import DemoTryButtons from "@/components/DemoTryButtons";
+import { DEMO_UNAVAILABLE_NOTICE } from "@/lib/demo-return";
 
 /**
  * The "Try as" buttons, carrying ?next= so a visitor sent here from a signed-in
@@ -13,10 +14,24 @@ import DemoTryButtons from "@/components/DemoTryButtons";
  * useSearchParams in a prerendered page needs a Suspense boundary, so only this
  * piece reads it: the rest of /login prerenders as before, and the fallback is
  * the same buttons without a next.
+ *
+ * A failed "Try as" comes back here with ?demo=unavailable and the same ?next=
+ * (M6): the notice shows above the buttons, which keep that next.
  */
 function LoginDemoButtons() {
-  const next = useSearchParams().get("next");
-  return <DemoTryButtons next={next} />;
+  const params = useSearchParams();
+  const next = params.get("next");
+  const unavailable = params.get("demo") === "unavailable";
+  return (
+    <>
+      {unavailable ? (
+        <p className="tch-notice" role="status">
+          {DEMO_UNAVAILABLE_NOTICE}
+        </p>
+      ) : null}
+      <DemoTryButtons from="login" next={next} />
+    </>
+  );
 }
 
 /**
@@ -184,7 +199,7 @@ export default function LoginPage() {
             </form>
             <div className="auth-demo">
               <p>Just looking? Step into a demo school with simulated data. No email needed.</p>
-              <Suspense fallback={<DemoTryButtons />}>
+              <Suspense fallback={<DemoTryButtons from="login" />}>
                 <LoginDemoButtons />
               </Suspense>
             </div>
