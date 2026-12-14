@@ -48,7 +48,7 @@ type Profile = {
 
 /** Messages another page can send a reader here with, as ?notice=<key>. */
 const NOTICES: Record<string, string> = {
-  "admin-only": "The faculty map is for school leadership, so you were brought back here.",
+  "admin-only": "That page is for school leadership, so you were brought back here.",
 };
 
 export default async function DashboardPage({

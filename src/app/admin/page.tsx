@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import SiteHeader from "@/components/SiteHeader";
@@ -217,6 +218,9 @@ export default async function AdminDashboardPage() {
                 "No cycle found"
               )}
               {school?.strategic_priority ? <> · {school.strategic_priority}</> : null}
+            </p>
+            <p className="adm-links">
+              <Link href="/admin/cycles">Cycles</Link>
             </p>
           </div>
         </header>
