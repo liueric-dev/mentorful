@@ -21,6 +21,39 @@ finds goes into `REQUIREMENTS.md` as a new row, not into the code.
 Session 1 runs 01, 02, 03 in that order. Session 2 starts 04 once 01 is merged. Sessions 3 and 4 run their tasks in the
 order listed.
 
+## How a wave runs
+
+One coordinator session runs a wave; the user does not manage a terminal per lane.
+
+1. **Before the wave:** settle the open decisions its tasks need, then write one spec per task in this folder (numbered
+   on from the last task) and add the wave's table here. Commit before starting: worktrees branch from `main`.
+2. **Plans together.** The coordinator starts one background agent per session-lane, each in its own worktree. Each
+   agent reads its spec(s) and the code and returns a plan without changing anything. The coordinator checks the plans
+   against the specs and each other (shared files, script numbers) and shows the user all of them at once for one
+   approval.
+3. **Build.** The agents build, test, run lint and build, and test any SQL with `scripts/local-db.sh`.
+4. **Merge, one branch at a time.** The coordinator reads each diff itself, never only the agent's summary, against its
+   spec. If the branch has a script, the user applies it to live (with the database password), then the branch is
+   browser-checked against live. Then it merges to `main`, which deploys.
+5. **After the wave:** each applied script is added to `APPLIED` in `scripts/local-db.sh` and to CLAUDE.md's setup
+   record; worktrees and merged branches are removed; the wave is marked done in its table here.
+
+## Later waves (planned Dec 2026)
+
+The order inside each lane matters; lanes run side by side. Revisit before writing each wave's specs, since a wave can
+change what the next one needs.
+
+| Wave | Tasks | Waits on |
+|---|---|---|
+| 2 | Report: P1 (hide groups under 5), P2 (participation floor), P5 (release after close, with the demo's two surveys), S3 (efficacy leads) · Survey: S6 (per-school link) · Pairing: C3 (request and approve screens) · Log: V3 (strength tags), V4 (edit a draft; needs a script for `017`'s column grant) · Accounts: A4 (invites) · O5 (automated privacy tests) | A4: decide whether invites send email (that would need the service key in a real school's copy, against O3) |
+| 3 | P4 (one-time survey codes, replacing `003`/`004`) · C5 (completion, the rule decided in REQUIREMENTS) · D3 (alignment percent; `/admin` shows the cycle's priority) · S5 (CSV export, through the aggregate) | P4: decide how codes are handed out |
+| 4 | T1, D1, D4, C2 (completion on both dashboards, the cycle filter) · D2, T2 (Culture Scan score on the dashboards) · S4 (survey templates, baseline vs follow-up) | S4: two closed surveys to compare in the demo |
+| 5 | Retake the demo snapshot if earlier waves changed the demo's tables · M1 (three cycles of demo data) · D6 (map loads a 100-teacher school in under 3 seconds) | M1: decide whether the demo needs three cycles |
+| When a real school signs on | O8: the second Supabase project and deployment, a setting that turns demo features off, a structure-only seed, and a check that both databases are on the same migrations | a real school |
+
+**Script numbers after Wave 1:** unused reserved numbers stay with their lane (`023`-`024` A, `026`-`027` B, `028`-`029`
+C, `030` D). Anything beyond those is assigned from `033` up when a wave's specs are written.
+
 ## Rules for every lane
 
 1. **Work in your own worktree and branch.** For example:
