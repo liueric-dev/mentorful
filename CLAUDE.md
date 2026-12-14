@@ -80,7 +80,16 @@ scripts applied). Add to it when something happens outside the code. Project ref
   real. After each: `015`-`019`, `021`, `025` and `031` verify all pass (rolled back), counts unchanged. Over the API
   `anon` gets 42501 on `faculty_directory`. Browser checks of tasks 05, 06, 08 and 09 on a local dev server against
   live wrote one survey submission (26 rows), one cycle and one submitted log as the demo accounts; `reset_demo()` was
-  then called with the service key and the state was back to 1 / 34 / 33, 0 real answers.
+  then called with the service key and the state was back to 1 / 34 / 33, 0 real answers. The first Vercel deploy of
+  those tasks failed on a `next/font/google` build error (Google Fonts sometimes answers with `/l/font?kit=…&skey=…`
+  URLs, which Turbopack cannot resolve; requirement O11); a redeploy from the Vercel dashboard passed.
+- **Wave 1 scripts `022` and `032` applied** 2026-12-13 the same way. Before: neither function existed. After: `015`-`019`,
+  `021`, `022`, `025`, `031` and `032` verify all pass against live (rolled back), counts unchanged (1 / 34 / 33 / 53 /
+  1300, 0 real answers, 4 linked profiles). `022_verify`'s covariance-symmetry check failed by one ulp on Postgres 17 and
+  now compares within 1e-12. Over the API `anon` gets 42501 on `culture_scan_aggregate` and `claim_my_profile`. In the
+  browser against live: the demo lead's `/report` shows the six slides with the reference numbers (n 50; means 3.1 /
+  4.6 / 4.5 / 4.5; structural-efficacy .26 raw, -.04 partial) behind the synthetic banner; the demo teacher is sent to
+  `/dashboard` with the report notice; signed out lands on `/login?next=/report`.
 
 **Open:** "Build first" is done (M4 and O6 by the nightly reset); the pre-pilot gate above. **Setup finished 2026-12-13**.
 `SUPABASE_DB_PASSWORD` is in `.env.local` again (put back by the developer for the Wave 1 scripts, 2026-12-13).
@@ -123,7 +132,7 @@ Verified against source 2026-08-27.
 
 ### 2. `INCLUDE_SYNTHETIC` — `src/lib/report/data.ts:36`
 
-**In this copy (decided 2026-12-13, P9/O8):** the flag is removed; synthetic rows live only in the demo sandbox's database.
+**In this copy (decided 2026-12-13, P9/O8):** the flag is removed (task 04, 2026-12-13); synthetic rows live only in the demo sandbox's database, and `/report` shows the amber banner whenever `culture_scan_aggregate` reports `synthetic_n > 0`.
 
 - **Now:** `true`. Every number on `/report` comes from the 50 synthetic respondents. `data.ts:90` applies `.eq("synthetic", false)` *only* when the flag is off.
 - **Needs to become:** `false`, **and** the synthetic rows wiped (`npm run synthetic:clean`). Flipping alone is not enough — the rows stay in the table, and any future query that forgets the `synthetic` filter picks them up again.
@@ -220,14 +229,14 @@ select conname, pg_get_constraintdef(oid)
   reads profiles": `profiles` keeps only "read own profile". Also recreates `019`'s three pairing write policies with
   the people count read from the view, since through the table it would see only the caller's own row. **Do not
   re-run 019 after 031**: it would put the table count back and refuse every pairing write. `031_verify.sql` tests it.
-- `022_culture_scan_aggregate.sql` — **WRITTEN, NOT YET APPLIED** (requirements P6, P8, O3). Adds
+- `022_culture_scan_aggregate.sql` — **applied 2026-12-13 to this copy's project** (requirements P6, P8, O3). Adds
   `public.culture_scan_aggregate(p_survey)` (`SECURITY DEFINER`, `authenticated` only): for a school admin and a survey
   of their own school, returns jsonb `{n, dropped, synthetic_n, dimensions: [{dimension, items, mean, sd}], covariance}`,
   computed as `src/lib/report/stats.ts` does (mean of active items per respondent and dimension, listwise drop, sample
   SD and covariance). Anyone else gets `42501`. Totals only; `survey_responses` stays unreadable. `/report` needs it,
   through the session client. Ends with a schema cache reload. `022_verify.sql` checks the reference numbers as the
   demo lead and the refusals (rolled back).
-- `032_claim_profile.sql` — **WRITTEN, NOT YET APPLIED** (requirement A5). Adds `public.claim_my_profile()`
+- `032_claim_profile.sql` — **applied 2026-12-13 to this copy's project** (requirement A5). Adds `public.claim_my_profile()`
   (`SECURITY DEFINER`, `authenticated` only, no arguments), which `/auth/callback` calls after every sign-in. It returns
   `linked` (the login already has a profile), `claimed` (exactly one profile with `lower(email) = my_email()`,
   `auth_user_id` null and `is_demo` false: now linked), `none`, or `ambiguous` (more than one: nothing linked; the
@@ -526,10 +535,10 @@ The headline: structural–efficacy goes **.260 → -.036** under partialling.
 The deck is built — six 16:9 slides in `src/app/report/slides/`, shared shell in `SlideShell.tsx`, layout constants in `src/lib/report/deck.ts`, export in `DeckExport.tsx`. What remains:
 
 - **The real participation floor.** `MIN_RESPONDENTS = 1` today. The rule is >= 30 respondents or 60% of faculty, whichever is higher, and the second half needs faculty headcount modelled first. The `below-floor` branch exists and renders; only the threshold is wrong.
-- **Turning off synthetic data.** `INCLUDE_SYNTHETIC = true` in `src/lib/report/data.ts`; run `npm run synthetic:clean` and flip it.
+- ~~**Turning off synthetic data.**~~ Done differently in this copy (task 04): `INCLUDE_SYNTHETIC` is gone; only the demo sandbox's database holds synthetic rows (P9).
 - **Delta / wave 2.** The slides are single-wave. `surveys.wave` exists and the instrument hash is in place to prove comparability, but nothing renders a baseline-vs-remeasure comparison yet.
 
-All aggregation must keep running server-side with the service key and return dimension-level aggregates only.
+All aggregation runs in the database: `public.culture_scan_aggregate(survey)` (script `022`) returns dimension-level totals only, to a school admin of that survey's school, called on the session client. The report no longer uses the service key (P6, O3); never add a raw-row read back.
 
 ### The two-axes rule (never merge)
 
@@ -558,7 +567,7 @@ If a single "domain" or "dimension" field is ever asked to hold both, that is th
 - `NEXT_PUBLIC_CULTURE_SCAN_SCHOOL_ID` — target `schools.id` for Culture Scan submissions
 - `SUPABASE_SERVICE_ROLE_KEY` — **server-only**, bypasses RLS entirely
 
-`SUPABASE_SERVICE_ROLE_KEY` must never be given a `NEXT_PUBLIC_` prefix and must never be imported into client code — it can read every row of `survey_responses` and would break the anonymity guarantee the whole instrument rests on. It's used by `scripts/seed-synthetic-culture-scan.ts` today, and will be used by the report engine's server routes.
+`SUPABASE_SERVICE_ROLE_KEY` must never be given a `NEXT_PUBLIC_` prefix and must never be imported into client code — it can read every row of `survey_responses` and would break the anonymity guarantee the whole instrument rests on. It's used by `scripts/seed-synthetic-culture-scan.ts`, demo sign-in (`src/app/demo/actions.ts`) and the nightly reset (`/api/cron/reset-demo`). The report does not use it (task 04, script `022`).
 
 The two `CULTURE_SCAN_*` vars are a stopgap until the app can resolve survey/school from routing or user membership. They're `NEXT_PUBLIC_` because the browser client reads them at submit time.
 
