@@ -158,20 +158,26 @@ can't be approved or rejected). D6 met: 771 ms median at 4× CPU for 100 teacher
 | [41](41-themes.md) | Themes on the teacher dashboard: preset strength tags and domains, under 5 hidden (T2) | D | 1 | `042` | `041` on live |
 | [42](42-activity-times.md) | Record the time of each visit and debrief; the lead's totals function; demo times and the reset (H1, H3, H5) | B | 2 | `043` | `041` on live |
 | [43](43-learning-record.md) | The teacher's professional learning record, the lead's card, "Ready for PD credit" (H2-H4) | B | 2 | none | 42 (same session) |
+| [44](44-alignment-hiding.md) | Alignment and domain counts hide 1-4 and 0, and the complement (P17, P1) | C | 3 | `044` | none |
+| [45](45-promote-with-pending.md) | A teacher with a pending request can't be made a lead (C12) | C | 3 | `045` | 44 (same session) |
 
 Each session runs its tasks in the order listed. **Decided 2026-12-14 for this wave:** themes use fixed labels only
 (preset strength tags, domains), never free text. For PD credit, Mentorful builds the pipeline and assumes no sponsor:
 it records the date and times of each visit and debrief (separate from the record's text), shows each teacher their
 own record and the lead totals only, and says in the demo that the records are ready for a district or sponsor to
-credit. No sponsor, approval, partner confirmation, evaluation or certificate. Research: `docs/research/`.
+credit. No sponsor, approval, partner confirmation, evaluation or certificate. Research: `docs/research/`. Also in this wave (decided by the
+developer while reviewing the specs): P17 (task 44) and C12 (task 45).
 
-**Applying on live:** `042` and `043` each right after a `reset_demo()` (both check the demo's seed state; `042` tags
-the sample records in the snapshot too, `043` adds sample times to it and redefines the reset).
+**Applying on live:** `042` and `043` each right after a `reset_demo()` (both check the demo's seed state after
+`041`, 3 / 78 / 77, not `041`'s own preflight; each passes whether the other is on; `042` tags the sample records in
+the snapshot too, `043` adds sample times to it and redefines the reset). Live order is merge order. `044` and `045`
+are functions only (no reset needed around them; applied after one so the live verifies see the baseline).
 
 **Rule 9 in Wave 6:** task 42 redefines `reset_demo()` (asserted to be `038`'s plus restoring the times).
 
 **Shared files in Wave 6:** `src/app/dashboard/page.tsx` (Lane D) gets a card from 41 and a card from 43;
-`src/app/admin/page.tsx` (Lane C) a card from 43; `LogFields.tsx` and `src/app/dashboard/actions.ts` from 42;
+`src/app/admin/page.tsx` (Lane C: 44's alignment wording) a card from 43; `035_verify.sql` from 41;
+`040_verify.sql` (a comment) from 45; `LogFields.tsx` and `src/app/dashboard/actions.ts` from 42;
 `scripts/local-db.sh` from 41 and 42; `privacy_verify.sql` from 42 if needed; `globals.css` from 41 and 43 (own
 blocks).
 
@@ -206,8 +212,8 @@ change what the next one needs.
 | When a real school signs on | O8: the second Supabase project and deployment, a setting that turns demo features off, a structure-only seed, and a check that both databases are on the same migrations | a real school |
 
 **Script numbers after Wave 5:** Wave 3 uses `027` (B), `028`-`029` (C) and `036` (C); Wave 4 uses `037` (C), `038`
-(B) and `039` (D); Wave 5 uses `040` (C) and `041` (B); Wave 6 uses `042` (D) and `043` (B). Still reserved and
-unused: `024` A. New ones start at `044`.
+(B) and `039` (D); Wave 5 uses `040` (C) and `041` (B); Wave 6 uses `042` (D), `043` (B), `044` and `045` (C).
+Still reserved and unused: `024` A. New ones start at `046`.
 
 ## Rules for every lane
 
@@ -228,7 +234,7 @@ unused: `024` A. New ones start at `044`.
 3. **Script numbers are reserved.** Wave 1: A=`022`-`024`, B=`025`-`027`, C=`028`-`029`, D=`030`, E=`031`-`032`. Wave 2
    uses `023` (A), `026` (B), `030` (D), `033` (E), `034` (D), `035` (F). Wave 3 uses `027` (B), `028`-`029` and
    `036` (C). Wave 4 uses `037` (C), `038` (B), `039` (D). Wave 5 uses `040` (C), `041` (B). Wave 6 uses `042` (D),
-   `043` (B). Use only your task's number.
+   `043` (B), `044`-`045` (C). Use only your task's number.
 4. **Never touch the live database.** Test a script on a throwaway local Postgres:
    `scripts/local-db.sh up <your port>` builds one that matches live (Supabase stand-ins, the seed, every applied script,
    the demo rows) and runs the existing verify scripts. Then apply your script and its `_verify.sql` with

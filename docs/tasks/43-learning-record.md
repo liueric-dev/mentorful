@@ -19,10 +19,15 @@ sees the school's totals, and the demo can say plainly that Mentorful is ready f
 - **`/dashboard/learning`, "My professional learning"** (any signed-in teacher; session client): each submitted
   record the teacher is part of, with cycle, date, role (hosted or visited), partner, and minutes credited by
   task 42's rule; totals per cycle and per school year (`cycles.academic_year`, else from the cycle's start date,
-  August to July). Records without times are listed without minutes. **"Download my record"**: a CSV (same
+  August to July). The school year always comes from the record's cycle, never from the record's date (Fall 2025's
+  seed records are dated 2026-03-01, the Neon import). The row's date is the visit date, else the debrief date, else
+  the submitted date. Records without times are listed without minutes. **"Download my record"**: a CSV (same
   conventions as `src/lib/report/csv.ts`: RFC 4180, CRLF, UTF-8 BOM, a `'` before a field starting with `=`, `+`, `-`
   or `@`) and a print-friendly view of the same table with the teacher's name and the school. Never any record text.
-- **`/dashboard`:** a small card, "Professional learning: *h* hours this year", linking to the page.
+- **`/dashboard`:** a small card, "Professional learning: *h* hours in *2025-26*", linking to the page. The year is
+  the school year of the school's current cycle (`pickCurrentCycle`, task 31), not today's: today is in 2026-27 and
+  the demo's records are in 2024-25 and 2025-26, so "this year" would read 0. With no current cycle, the card just
+  links to the page.
 - **`/admin`:** a "Professional learning" card for the selected cycle (task 30's picker): records, teacher-hours and
   teachers taking part from `professional_learning_totals()`; values under 5 read "fewer than 5".
 - **"Ready for PD credit" note**, on the teacher's page and the lead's card, with a small four-step strip (the last two
@@ -39,8 +44,10 @@ sees the school's totals, and the demo can say plainly that Mentorful is ready f
 
 ## Know about
 
-- The demo teacher (Priya Shah) has records in all three cycles (Fall 2025 and task 38's history), each with sample
-  times after `043`.
+- The demo teacher (Priya Shah) has records in all three cycles, each with sample times after `043`: Fall 2024,
+  visitor (Hannah King hosts; visit and debrief); Spring 2025, host (Ethan Johnson visits; debrief only); Fall 2025,
+  visitor (Grace Clark hosts, record `…0201`; her other Fall 2025 pairing, hosting Jack Martin, has no record). So
+  2024-25 holds two records and 2025-26 one.
 - Rule 9: nothing new is written.
 
 ## Not in this task

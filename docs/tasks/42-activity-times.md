@@ -34,13 +34,25 @@ assuming who the sponsor is.
     record's author while it is a draft. Nothing for `anon`.
   - `public.professional_learning_totals(p_cycle)`: `SECURITY DEFINER`, `stable`, `authenticated` only, `42501`
     unless `is_school_admin()` and the cycle is in `my_school_id()`. Returns jsonb `{records, with_times, hours,
-    teachers}` over the cycle's submitted records with times: `hours` = the teacher-hours by the rule above, one
-    decimal; `teachers` = distinct people credited. Every value but `records` null under 5 (P1).
-  - **Demo:** believable times for every submitted demo-school record (the visit 40-55 minutes during the school day,
-    the debrief 25-45 minutes within a week after), chosen deterministically from the record's id, in `public` **and** a
-    new `demo_baseline.activity_times`. Redefine `reset_demo()` as `038`'s exactly (assert it) plus putting the
-    snapshot's times back after the records are restored. Preflight as `041`'s (seed state); apply right after
-    `reset_demo()`.
+    teachers}`: `records` = the cycle's submitted records (always shown); `with_times` = those of them with times
+    (null under 5); `hours` = the teacher-hours from those by the rule above, one decimal; `teachers` = distinct
+    people credited (anyone with minutes above 0). `hours` and `teachers` are null when `with_times` or `teachers`
+    is under 5 (P1; zero counts as under 5).
+  - **Demo:** believable times for every submitted demo-school record, chosen deterministically from the record's
+    id, in `public` **and** a new `demo_baseline.activity_times`: the visit 40-55 minutes during the school day (between
+    08:00 and 15:30), on a weekday inside the cycle's dates; the debrief 25-45 minutes, on a weekday 0-7 days after the
+    visit (after the visit's end on the same day), and no later than the cycle's end or the record's submitted date,
+    whichever is earlier. **Don't place times from `submitted_at`:** Fall 2025's 32 seed records carry 2026-03-01 (the
+    date of the Neon import), months after the cycle ended. List the resulting totals per cycle (records, with
+    times, teacher-hours, teachers) in the script's header and assert them, as `041` does.
+  - **`reset_demo()`:** redefine as `038`'s exactly (assert it; `041` didn't change it, so live's is `038`'s) plus
+    putting the snapshot's times back after the records are restored (the reset deletes and reinserts the school's
+    records, so the cascade has already removed every time of the school).
+  - **Preflight** (not `041`'s, which expects the state before `041`): the demo school is at its seed state after
+    `041`: 3 cycles, 78 pairings, 77 records, all submitted, no pending pairing, 53 profiles, the two seed admins
+    (Morgan Reyes, Imani Ellis), the snapshot holding 3 / 78 / 77, and public equal to the snapshot. `strength_tags`
+    must equal the snapshot's but need not be null: it passes whether or not task 41's `042` (which tags the sample
+    records) is applied. Apply right after `reset_demo()`.
   - `notify pgrst, 'reload schema'`. Safe to re-run.
 - **`scripts/043_verify.sql`** (rolled back): the author writes times on a draft and not on a submitted record; the
   partner reads but can't write; another teacher sees nothing; the checks refuse a bad pair; the totals (rule, hidden
@@ -56,7 +68,8 @@ assuming who the sponsor is.
 ## Know about
 
 - Rule 9: a new table holding demo rows, so the reset is extended here. A visitor's own times go with their record,
-  which the reset already removes.
+  which the reset already removes. **Times are on for the demo accounts** (the reset covers them): the demo teacher
+  can enter them on her own drafts.
 - `017`'s column grant on `conversation_logs` is unchanged: the times are not columns there.
 
 ## Not in this task
