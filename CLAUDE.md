@@ -252,6 +252,7 @@ select conname, pg_get_constraintdef(oid)
   callback sends the reader to `/dashboard?notice=roster-ambiguous`). A profile linked to another login is never
   touched. Serialised per email by an advisory lock. No table, policy or table grant changes; `015`'s lock on
   `auth_user_id` still holds outside the function. Asserts its end state; safe to re-run. `032_verify.sql` (rolled back).
+  **Redefined by `033`** (A9: a confirmed email is required); do not re-run `032` after `033`.
 - `023_report_release_floor.sql` — **WRITTEN, NOT YET APPLIED** (requirements P11, P2, P1, P5; task 11). Redefines
   `survey_is_open()` as "exists and not closed", closed = `status = 'closed'` or `closes_at <= now()` (before, only
   `closes_at` counted; a draft is open), keeping `anon`'s EXECUTE. Redefines `culture_scan_aggregate()` with the same
@@ -271,7 +272,6 @@ select conname, pg_get_constraintdef(oid)
   conversation logs, P3, P7, P9), rolled back, with a map of where each of P1 to P9 is tested. `npm run test:db -- <port>`
   (`scripts/local-db.sh test`) builds a throwaway database, runs every `VERIFY` script and this one, then removes it;
   non-zero exit naming what failed, logs kept. Must pass before a task is finished (`docs/tasks/README.md` rule 10).
-  **Redefined by `033`** (A9: a confirmed email is required); do not re-run `032` after `033`.
 - `033_roster_functions.sql` — **WRITTEN, NOT YET APPLIED** (requirements A4, A10, A9; task 14). Three `SECURITY
   DEFINER` functions, `authenticated` only, each `42501` unless `is_school_admin()`: `add_to_roster(email, first, last,
   department, role)` inserts a roster row in `my_school_id()` (new id, `lower(trim(email))`, `auth_user_id` null,
@@ -282,6 +282,14 @@ select conname, pg_get_constraintdef(oid)
   unless `auth.users.email_confirmed_at` is set (A9). No table, policy or table grant changes. The nightly reset does
   not undo roster rows or role changes until `035` (task 19). `033_verify.sql` (rolled back; its unconfirmed-login
   case prints SKIP where postgres can't update `auth.users`).
+- `034_log_strength_tags.sql` — **WRITTEN, NOT YET APPLIED** (requirement V3; task 18). Adds
+  `conversation_logs.strength_tags jsonb` with a CHECK (`conversation_logs_strength_tags_check`: null, or a JSON array
+  of 1-12 strings, each 1-40 characters; the app's `MAX_STRENGTH_TAGS`/`MAX_STRENGTH_TAG_LENGTH` in
+  `src/lib/log-content.ts` match), and `grant update (strength_tags)` to `authenticated`. Asserts the column, the CHECK,
+  table-wide INSERT, and the update column list (`017`'s, `030`'s and `strength_tags`). Safe to re-run; after it,
+  re-running `030` fails its exact-list check (changes nothing). **Does not touch `reset_demo()`**: `021_verify` fails
+  until task 19's `035` retakes the snapshot (the reset itself still runs; restored logs have null tags). The dashboard
+  selects the column, so `034` must be on live before the code, or the journal comes back empty.
 - `scripts/migrate-neon-to-supabase.ts` — **run 2026-09-07, deleted 2026-09-12** (Step 5; it imported `pg`). Step 3 data migration. Recoverable from git history at `2810363~1` if ever needed.
 - `scripts/step0_catalog.sql` is not in this repo — it was the read-only reconciliation used to establish what was actually live before 007. **Its lesson stands: this list is documentation, not truth.** 002 sat here marked applied for weeks while the database said otherwise. Verify against `pg_policies` / `pg_constraint` / `pg_trigger` before trusting any entry.
 

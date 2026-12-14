@@ -70,6 +70,15 @@ export const TAG_TO_DOMAIN: Record<string, (typeof STRENGTH_DOMAINS)[number]> = 
 };
 
 /**
+ * The preset strength tags a conversation log offers for a domain (V3, decided
+ * Dec 2026): that domain's four tags from TAG_TO_DOMAIN, in table order.
+ * CELEBRATIONS, and anything unknown, has none: free text only.
+ */
+export function presetTagsForDomain(domain: unknown): string[] {
+  return Object.keys(TAG_TO_DOMAIN).filter((tag) => TAG_TO_DOMAIN[tag] === domain);
+}
+
+/**
  * Resolves a teacher's strength tags to the set of domains they cover.
  * Unknown tags are dropped rather than guessed at — a tag that is not in the
  * lookup is a data problem, and silently bucketing it would hide that.

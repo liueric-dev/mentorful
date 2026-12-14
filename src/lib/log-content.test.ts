@@ -1,7 +1,20 @@
 // Run with `npm test` (Node's built-in test runner; no packages needed).
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { CONTENT_REQUIRED, DOMAIN_REQUIRED, domainFromForm, draftRole, logContentFromForm } from "./log-content.ts";
+import {
+  CONTENT_REQUIRED,
+  DOMAIN_REQUIRED,
+  MAX_STRENGTH_TAGS,
+  MAX_STRENGTH_TAG_LENGTH,
+  TAGS_UNREADABLE,
+  TOO_MANY_TAGS,
+  domainFromForm,
+  draftRole,
+  logContentFromForm,
+  parseStrengthTags,
+  tagTooLong,
+  tagsOf,
+} from "./log-content.ts";
 import { TAG_REQUIRED } from "./strategic-tag.ts";
 
 function form(fields: Record<string, string>) {
@@ -46,6 +59,7 @@ test("a valid form gives exactly the columns to write, trimmed, empties as null"
       more_frequently: null,
       less_frequently: null,
       resources: "A book",
+      strength_tags: null,
     },
   });
 });
@@ -74,4 +88,63 @@ test("only the author's draft is editable; the partner only reads it", () => {
 test("a submitted log is read-only for both people", () => {
   assert.equal(draftRole({ status: "submitted", logged_by: "me" }, "me"), "submitted");
   assert.equal(draftRole({ status: "submitted", logged_by: "partner" }, "me"), "submitted");
+});
+
+test("strength tags: nothing chosen is null, never an empty list", () => {
+  for (const v of [null, undefined, "", "  ", "[]", '["", "  "]']) {
+    assert.deepEqual(parseStrengthTags(v), { ok: true, tags: null }, String(v));
+  }
+});
+
+test("strength tags are trimmed, and duplicates dropped ignoring case (first spelling kept)", () => {
+  assert.deepEqual(parseStrengthTags('[" Rubric Clarity ", "rubric clarity", "Exit tickets", "EXIT TICKETS"]'), {
+    ok: true,
+    tags: ["Rubric Clarity", "Exit tickets"],
+  });
+});
+
+test("strength tags that aren't a JSON list of strings are refused", () => {
+  for (const v of ["Rubric Clarity", "{", '{"a": 1}', '"Rubric Clarity"', '["ok", 3]', "[null]"]) {
+    assert.deepEqual(parseStrengthTags(v), { ok: false, error: TAGS_UNREADABLE }, v);
+  }
+});
+
+test("strength tag limits match the database's CHECK (12 tags, 40 characters)", () => {
+  assert.equal(MAX_STRENGTH_TAGS, 12);
+  assert.equal(MAX_STRENGTH_TAG_LENGTH, 40);
+  const twelve = Array.from({ length: 12 }, (_, i) => `tag ${i}`);
+  assert.deepEqual(parseStrengthTags(JSON.stringify(twelve)), { ok: true, tags: twelve });
+  assert.deepEqual(parseStrengthTags(JSON.stringify([...twelve, "one more"])), { ok: false, error: TOO_MANY_TAGS });
+  // Duplicates are dropped before counting.
+  assert.equal(parseStrengthTags(JSON.stringify([...twelve, "TAG 0"])).ok, true);
+
+  const forty = "a".repeat(40);
+  assert.deepEqual(parseStrengthTags(JSON.stringify([forty])), { ok: true, tags: [forty] });
+  const fortyOne = "a".repeat(41);
+  assert.deepEqual(parseStrengthTags(JSON.stringify([fortyOne])), { ok: false, error: tagTooLong(fortyOne) });
+});
+
+test("tag length counts characters, as Postgres does, not UTF-16 units", () => {
+  const emoji = "\u{1F331}".repeat(40); // 40 characters, 80 UTF-16 units
+  assert.deepEqual(parseStrengthTags(JSON.stringify([emoji])), { ok: true, tags: [emoji] });
+});
+
+test("a log form carries its strength tags, or refuses bad ones", () => {
+  const ok = logContentFromForm(
+    form({ domain: "ASSESSMENT", strategic_tag: "t", vision: "v", strength_tags: '["Mastery Checks", "Mine"]' }),
+    null
+  );
+  assert.equal(ok.ok, true);
+  assert.deepEqual(ok.ok && ok.values.strength_tags, ["Mastery Checks", "Mine"]);
+  assert.deepEqual(
+    logContentFromForm(form({ domain: "ASSESSMENT", strategic_tag: "t", vision: "v", strength_tags: "nope" }), null),
+    { ok: false, error: TAGS_UNREADABLE }
+  );
+});
+
+test("a stored strength_tags value shows as its strings only", () => {
+  assert.deepEqual(tagsOf(["Rubric Clarity", "Mine"]), ["Rubric Clarity", "Mine"]);
+  assert.deepEqual(tagsOf(["ok", 3, null, " "]), ["ok"]);
+  assert.deepEqual(tagsOf(null), []);
+  assert.deepEqual(tagsOf({ a: 1 }), []);
 });

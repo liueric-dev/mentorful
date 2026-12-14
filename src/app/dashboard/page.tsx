@@ -145,7 +145,7 @@ export default async function DashboardPage({
   const { data: logRows } = await supabase
     .from("conversation_logs")
     .select(
-      "id, pairing_id, domain, strategic_tag, vision, strength_noted, more_frequently, less_frequently, resources, status, submitted_at, created_at, host_id, visitor_id, logged_by"
+      "id, pairing_id, domain, strategic_tag, vision, strength_noted, more_frequently, less_frequently, resources, status, submitted_at, created_at, host_id, visitor_id, logged_by, strength_tags"
     )
     .order("submitted_at", { ascending: false, nullsFirst: true })
     .order("created_at", { ascending: false });

@@ -1,6 +1,6 @@
 /**
  * What a conversation log's form may write, checked the same way for a new log (createLog) and an edited
- * draft (updateDraft), and who may act on a draft. Requirements V4, V11, V13.
+ * draft (updateDraft), and who may act on a draft. Requirements V3, V4, V11, V13.
  *
  * Pure helpers only (the two imports are pure too), so `npm test` can load it directly.
  */
@@ -28,6 +28,60 @@ export function domainFromForm(
   return isConcernDomain(domain) ? { ok: true, domain } : { ok: false, error: DOMAIN_REQUIRED };
 }
 
+/**
+ * Strength tags on a log (V3). The same limits as conversation_logs_strength_tags_check in
+ * scripts/034_log_strength_tags.sql: keep the numbers in step. Length is counted in characters (code
+ * points), as Postgres counts them, not UTF-16 units.
+ */
+export const MAX_STRENGTH_TAGS = 12;
+export const MAX_STRENGTH_TAG_LENGTH = 40;
+export const TOO_MANY_TAGS = `Choose at most ${MAX_STRENGTH_TAGS} strength tags.`;
+export const TAGS_UNREADABLE = "Couldn't read the strength tags. Try choosing them again.";
+
+export function tagTooLong(tag: string): string {
+  return `Keep each strength tag to ${MAX_STRENGTH_TAG_LENGTH} characters or fewer ("${tag}" is longer).`;
+}
+
+/**
+ * The strength tags a log stores, from the form's one field (a JSON array of strings). Trimmed, empties
+ * and case-insensitive duplicates dropped (the first spelling is kept), then checked against the limits.
+ * Nothing left is null, never an empty array.
+ */
+export function parseStrengthTags(raw: unknown): { ok: true; tags: string[] | null } | { ok: false; error: string } {
+  const text = typeof raw === "string" ? raw.trim() : "";
+  if (!text) return { ok: true, tags: null };
+
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(text);
+  } catch {
+    return { ok: false, error: TAGS_UNREADABLE };
+  }
+  if (!Array.isArray(parsed) || parsed.some((t) => typeof t !== "string")) {
+    return { ok: false, error: TAGS_UNREADABLE };
+  }
+
+  const seen = new Set<string>();
+  const tags: string[] = [];
+  for (const t of parsed as string[]) {
+    const tag = t.trim();
+    const key = tag.toLowerCase();
+    if (!tag || seen.has(key)) continue;
+    seen.add(key);
+    tags.push(tag);
+  }
+
+  if (tags.length > MAX_STRENGTH_TAGS) return { ok: false, error: TOO_MANY_TAGS };
+  const long = tags.find((t) => [...t].length > MAX_STRENGTH_TAG_LENGTH);
+  if (long) return { ok: false, error: tagTooLong(long) };
+  return { ok: true, tags: tags.length ? tags : null };
+}
+
+/** A stored strength_tags value as a list to show: its strings, or nothing. */
+export function tagsOf(value: unknown): string[] {
+  return Array.isArray(value) ? value.filter((t): t is string => typeof t === "string" && t.trim() !== "") : [];
+}
+
 export type LogContent = {
   domain: ConcernDomain;
   strategic_tag: string;
@@ -36,11 +90,13 @@ export type LogContent = {
   more_frequently: string | null;
   less_frequently: string | null;
   resources: string | null;
+  strength_tags: string[] | null;
 };
 
 /**
  * The columns a log form writes, validated: at least the vision or what was noticed, a domain (V11), and
- * a strategic tag (V2). Text fields are trimmed and stored as null when empty.
+ * a strategic tag (V2), and optional strength tags (V3). Text fields are trimmed and stored as null when
+ * empty.
  */
 export function logContentFromForm(
   form: { get(name: string): unknown },
@@ -62,6 +118,9 @@ export function logContentFromForm(
   const tag = tagFromForm(form.get("strategic_tag"));
   if (!tag.ok) return tag;
 
+  const strengthTags = parseStrengthTags(form.get("strength_tags"));
+  if (!strengthTags.ok) return strengthTags;
+
   return {
     ok: true,
     values: {
@@ -72,6 +131,7 @@ export function logContentFromForm(
       more_frequently: text("more_frequently"),
       less_frequently: text("less_frequently"),
       resources: text("resources"),
+      strength_tags: strengthTags.tags,
     },
   };
 }

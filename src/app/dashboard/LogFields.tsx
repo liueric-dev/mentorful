@@ -2,6 +2,7 @@
 
 import type { ReactNode } from "react";
 import { CONCERN_DOMAINS, DOMAIN_LABEL } from "@/lib/domains";
+import StrengthTagPicker from "./StrengthTagPicker";
 
 export type LogText = {
   vision: string | null;
@@ -20,6 +21,8 @@ export type LogText = {
  * placeholder rather than a guess; the server refuses an empty one too (V11).
  * The tag and the text fields are uncontrolled, so a refused save leaves them
  * as typed (V10); `tagKey` restarts the tag from `defaultTag` when it changes.
+ * The strength tags (V3) are held by the parent too, and their preset follows
+ * the domain select.
  */
 export default function LogFields({
   domain,
@@ -27,6 +30,8 @@ export default function LogFields({
   tagKey,
   defaultTag,
   text,
+  strengthTags,
+  onStrengthTagsChange,
   before,
 }: {
   domain: string;
@@ -34,6 +39,8 @@ export default function LogFields({
   tagKey?: string;
   defaultTag: string;
   text?: LogText;
+  strengthTags: string[];
+  onStrengthTagsChange: (tags: string[]) => void;
   /** Rendered first in the domain row (the new-log form's partner select). */
   before?: ReactNode;
 }) {
@@ -71,6 +78,8 @@ export default function LogFields({
         <span className="mono">Strategic tag</span>
         <input key={tagKey} name="strategic_tag" className="field" required defaultValue={defaultTag} />
       </label>
+
+      <StrengthTagPicker domain={domain} tags={strengthTags} onChange={onStrengthTagsChange} />
 
       <label>
         <span className="mono">What they’re working toward</span>

@@ -20,6 +20,7 @@ export default function EditableDraft({
   domain: initialDomain,
   strategicTag,
   text,
+  strengthTags: initialTags,
   children,
 }: {
   logId: string;
@@ -27,16 +28,19 @@ export default function EditableDraft({
   domain: string;
   strategicTag: string;
   text: LogText;
+  strengthTags: string[];
   /** The read-only view of the draft. */
   children: ReactNode;
 }) {
   const [editing, setEditing] = useState(false);
   const [domain, setDomain] = useState(initialDomain);
+  const [strengthTags, setStrengthTags] = useState(initialTags);
   const [state, setState] = useState<ActionResult | null>(null);
   const [pending, startTransition] = useTransition();
 
   function open() {
     setDomain(initialDomain);
+    setStrengthTags(initialTags);
     setState(null);
     setEditing(true);
   }
@@ -73,7 +77,14 @@ export default function EditableDraft({
   return (
     <form onSubmit={submit} className="tch-form tch-edit">
       <input type="hidden" name="log_id" value={logId} />
-      <LogFields domain={domain} onDomainChange={setDomain} defaultTag={strategicTag} text={text} />
+      <LogFields
+        domain={domain}
+        onDomainChange={setDomain}
+        defaultTag={strategicTag}
+        text={text}
+        strengthTags={strengthTags}
+        onStrengthTagsChange={setStrengthTags}
+      />
 
       <div className="tch-form-foot">
         <button className="btn" type="submit" disabled={pending}>

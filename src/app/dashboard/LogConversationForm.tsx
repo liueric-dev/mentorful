@@ -30,6 +30,8 @@ export default function LogConversationForm({ pairs }: { pairs: PairOption[] }) 
   const pair = pairs.find((p) => p.id === pairingId) ?? pairs[0];
   // V12: the domain starts at the chosen pairing's and follows the partner.
   const [domain, setDomain] = useState(pair?.domain ?? "");
+  // V3: optional; kept when the partner or domain changes, cleared once saved.
+  const [strengthTags, setStrengthTags] = useState<string[]>([]);
 
   if (pairs.length === 0) {
     return (
@@ -53,6 +55,7 @@ export default function LogConversationForm({ pairs }: { pairs: PairOption[] }) 
       if (result.ok) {
         setFormKey((k) => k + 1);
         setDomain(pair.domain ?? "");
+        setStrengthTags([]);
       }
     });
   }
@@ -69,6 +72,8 @@ export default function LogConversationForm({ pairs }: { pairs: PairOption[] }) 
           // from that pairing's default (V2).
           tagKey={pair.id}
           defaultTag={pair.defaultTag}
+          strengthTags={strengthTags}
+          onStrengthTagsChange={setStrengthTags}
           before={
             <label>
               <span className="mono">With</span>

@@ -1,5 +1,5 @@
 import { DOMAIN_LABEL } from "@/lib/domains";
-import { draftRole } from "@/lib/log-content";
+import { draftRole, tagsOf } from "@/lib/log-content";
 import EditableDraft from "./EditableDraft";
 
 export type JournalLog = {
@@ -18,6 +18,7 @@ export type JournalLog = {
   host_id: string | null;
   visitor_id: string | null;
   logged_by: string | null;
+  strength_tags: unknown;
 };
 
 /**
@@ -48,6 +49,7 @@ export default function ConversationJournal({
         const iHost = l.host_id === meId;
         const when = l.submitted_at ?? l.created_at;
         const role = draftRole(l, meId);
+        const strengthTags = tagsOf(l.strength_tags);
 
         const fields = (
           <dl className="tch-fields">
@@ -79,6 +81,18 @@ export default function ConversationJournal({
               <>
                 <dt>Swapping</dt>
                 <dd>{l.resources}</dd>
+              </>
+            ) : null}
+            {strengthTags.length > 0 ? (
+              <>
+                <dt>Strengths</dt>
+                <dd>
+                  <ul className="tch-chips">
+                    {strengthTags.map((t) => (
+                      <li key={t}>{t}</li>
+                    ))}
+                  </ul>
+                </dd>
               </>
             ) : null}
           </dl>
@@ -115,6 +129,7 @@ export default function ConversationJournal({
                   less_frequently: l.less_frequently,
                   resources: l.resources,
                 }}
+                strengthTags={strengthTags}
               >
                 {fields}
               </EditableDraft>
