@@ -378,7 +378,8 @@ select conname, pg_get_constraintdef(oid)
   `/admin/people` sees emails while `profiles` stays own-row. Also redefines `claim_my_profile()` to return `none`
   unless `auth.users.email_confirmed_at` is set (A9). No table, policy or table grant changes. The nightly reset does
   not undo roster rows or role changes until `035` (task 19). `033_verify.sql` (rolled back; its unconfirmed-login
-  case prints SKIP where postgres can't update `auth.users`).
+  case prints SKIP where postgres can't update `auth.users`). **`set_member_role()` is redefined by `045`**; do not
+  re-run `033` after `045`.
 - `034_log_strength_tags.sql` — **applied 2026-12-13 to this copy's project** (requirement V3; task 18). Adds
   `conversation_logs.strength_tags jsonb` with a CHECK (`conversation_logs_strength_tags_check`: null, or a JSON array
   of 1-12 strings, each 1-40 characters; the app's `MAX_STRENGTH_TAGS`/`MAX_STRENGTH_TAG_LENGTH` in
@@ -514,8 +515,9 @@ select conname, pg_get_constraintdef(oid)
   and recreates `031`'s three ("teacher requests own pairing", "admin writes pairings", "admin updates pairings") with
   the people count `... where p.id in (host_id, visitor_id) and p.role = 'teacher') = 2`. Asserts the view's ten
   columns, its options and privileges, and exactly those three policies each counting two teachers; safe to re-run;
-  ends with a schema cache reload. Known and accepted (C12): a pairing whose person is later made a lead can't be
-  approved, rejected or changed. **Do not re-run `031` after `040`**: its `create or replace view` can't drop `role`,
+  ends with a schema cache reload. C12: a pairing whose person is later made a lead can't be approved, rejected or
+  changed; since `045` (written, not yet applied) `set_member_role()` refuses to make a lead of someone in a pending
+  pairing, so a request can't get stuck that way. **Do not re-run `031` after `040`**: its `create or replace view` can't drop `role`,
   so it fails and changes nothing. `040_verify.sql` (rolled back); `031_verify.sql` passes before and after. The app
   needs it on live first: the map, `/admin`'s faculty cards and the pairing form read `faculty_directory.role`.
 - `041_demo_history.sql` — **applied 2026-12-14 to this copy's project** (requirement M1; task 38). Apply on live after `040`, right
@@ -565,6 +567,20 @@ select conname, pg_get_constraintdef(oid)
   re-run `028` or `009` after it.** The demo's figures are unchanged (7 of 18, 13 of 26, 10 of 33). `/admin` reads
   `hidden` ("fewer than 5", "all but fewer than 5"). `044_verify.sql` (rolled back; calls `reset_demo()` first);
   `028_verify.sql`, `041_verify.sql` and `privacy_verify.sql` expect it.
+- `045_promote_with_pending.sql` — **WRITTEN, NOT YET APPLIED** (requirement C12; task 45). Functions only; no reset
+  needed around it (apply after one so the live verifies see the baseline). Redefines `033`'s
+  `set_member_role(p_profile, p_role)` with the same gates, codes and messages, plus: making someone a lead (`admin`)
+  is refused with `22023` "*First Last* has a pending pairing request. Approve or reject it first." while they are
+  host or visitor of a `pending` pairing of the caller's school. Approved pairings don't block it; demoting is never
+  blocked. Locks the person's profile row (a pairing write naming them takes a key-share lock on it through the
+  foreign keys, so one that got there first is waited for and then seen) and, when promoting, their pairings of the
+  school, then checks in a fresh statement. Not closed: a request whose policy check ran before the promotion
+  committed but whose foreign-key lock came after it (the lead can demote, decide it, and promote again). `040`'s
+  policies unchanged (asserted). Echoes the previous body's digest; asserts privileges, `prosecdef`, volatility, the
+  check and no overloads; safe to re-run; ends with a schema cache reload. **Do not re-run `033` after it.**
+  `/admin/people` shows the message through `rosterErrorMessage`. `045_verify.sql` (rolled back; calls
+  `reset_demo()` first); `033_verify` (its seed teacher has no pending request), `035_verify` (rejects the demo
+  teacher's second request before promoting her) and `040_verify` (C12 case set below the function) pass with it.
 - `scripts/migrate-neon-to-supabase.ts` — **run 2026-09-07, deleted 2026-09-12** (Step 5; it imported `pg`). Step 3 data migration. Recoverable from git history at `2810363~1` if ever needed.
 - `scripts/step0_catalog.sql` is not in this repo — it was the read-only reconciliation used to establish what was actually live before 007. **Its lesson stands: this list is documentation, not truth.** 002 sat here marked applied for weeks while the database said otherwise. Verify against `pg_policies` / `pg_constraint` / `pg_trigger` before trusting any entry.
 

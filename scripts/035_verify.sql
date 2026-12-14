@@ -73,6 +73,7 @@ begin
   perform set_config('request.jwt.claims', json_build_object('sub', lead_sub, 'role', 'authenticated')::text, true);
   execute 'set local role authenticated';
   update public.pairings set status = 'approved', approved_by = lead, approved_at = now() where id = req_a;
+  update public.pairings set status = 'rejected' where id = req_b;   -- 045: no lead while in a pending request
   r1 := public.add_to_roster('035-verify-one@example.com', 'Roster', 'One', 'Art', 'teacher');
   r2 := public.add_to_roster('035-verify-two@example.com', 'Roster', 'Two', 'Music', 'teacher');
   perform public.set_member_role(priya, 'admin');

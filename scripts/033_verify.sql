@@ -43,8 +43,11 @@ begin
   if me is null then raise exception '033_verify: needs an auth user other than the demo accounts'; end if;
   select lower(email) into em from auth.users where id = me;
   if em is null or em = '' then raise exception '033_verify: that auth user has no email'; end if;
-  select id into seed_p from public.profiles
-   where school_id = school and role = 'teacher' and is_demo and auth_user_id is null order by id limit 1;
+  select id into seed_p from public.profiles p
+   where school_id = school and role = 'teacher' and is_demo and auth_user_id is null
+     and not exists (select 1 from public.pairings pr   -- 045 refuses to make a lead of someone in a pending request
+                      where pr.status = 'pending' and p.id in (pr.host_id, pr.visitor_id))
+   order by id limit 1;
   if seed_p is null then raise exception '033_verify: no seed teacher found (is the seed loaded?)'; end if;
   select email into seed_em from public.profiles where id = seed_p;
 

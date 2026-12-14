@@ -11,7 +11,9 @@
 --
 -- Prints PASS or FAIL per case and ends with an error if any case failed. Before 040 the role cases error (no such
 -- column) and the cases with a lead in them are accepted; after 040 every case passes. The "reject the request
--- with a lead" case pins a known limitation (REQUIREMENTS C12): the lead can no longer update such a pairing.
+-- with a lead" case pins what 040's policies do with such a pairing (REQUIREMENTS C12): the lead can't update it.
+-- Since 045, set_member_role() refuses to make a lead of someone in a pending request, so the app can't reach that
+-- state; the fixture sets the role directly, below the function, so the case still holds.
 
 begin;
 
@@ -86,6 +88,7 @@ begin
       (11, 'admin',   'approve a request with a lead in it',
            format($f$update public.pairings set status = 'approved', approved_by = %L, approved_at = now() where id = %L$f$,
                   admin, req_lead),                                                                              'refused'),
+      -- C12: the state 045's set_member_role() now prevents; reached here below the function.
       (12, 'admin',   'reject a request with a lead in it (C12)',
            format($f$update public.pairings set status = 'rejected' where id = %L$f$, req_lead),                  'refused'),
       (13, 'admin',   'approve a teachers-only request',

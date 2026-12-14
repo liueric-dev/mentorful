@@ -59,6 +59,11 @@ test("the database's own refusals are shown as written", () => {
   }
 });
 
+test("making someone in a pending request a lead: the database's message reaches the lead word for word (045, C12)", () => {
+  const message = "Logan Wilson has a pending pairing request. Approve or reject it first.";
+  assert.equal(rosterErrorMessage({ code: "22023", message }), message);
+});
+
 test("a missing grant or an unknown error is not passed off as a refusal", () => {
   assert.match(
     rosterErrorMessage({ code: "42501", message: "permission denied for function add_to_roster" }),
