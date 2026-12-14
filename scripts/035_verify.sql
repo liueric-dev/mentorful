@@ -9,8 +9,9 @@
 --                 postgres can't write auth.users
 -- Then reset_demo() as the service role, and checks: 53 profiles, the added rows gone (the stranger's login
 -- kept), every roster row's role, names, department and email as in the snapshot, cycles, pairings and logs
--- identical to the snapshot (strength_tags included), Fall 2025 active and 041's two earlier cycles complete
--- (3 cycles, 78 pairings, 77 logs since 041), login links on roster rows untouched.
+-- identical to the snapshot (strength_tags included; the snapshot's sample records carry preset tags since 042),
+-- Fall 2025 active and 041's two earlier cycles complete (3 cycles, 78 pairings, 77 logs since 041), login links on
+-- roster rows untouched.
 -- A second run is a no-op, and only service_role reaches the function and the roster snapshot. Run as postgres:
 --
 --   psql "<connection string>" -X -f scripts/035_verify.sql
@@ -96,7 +97,8 @@ begin
   -- Check the bad night happened before resetting.
   if (select count(*) from public.profiles where school_id = demo) <> 55
      or (select role from public.profiles where id = priya) <> 'admin'
-     or (select count(*) from public.conversation_logs where school_id = demo and strength_tags is not null) <> 1
+     or (select count(*) from public.conversation_logs where school_id = demo and strength_tags is not null)
+        <> (select count(*) from demo_baseline.conversation_logs where strength_tags is not null) + 1
      or (select count(*) from public.pairings where school_id = demo) <> 80
      or claimed not in ('claimed', 'skipped') then
     raise exception '035_verify: the bad night did not happen as planned (claim: %)', claimed;
@@ -142,8 +144,9 @@ begin
                               except select * from demo_baseline.conversation_logs) x)
        + (select count(*) from (select * from demo_baseline.conversation_logs
                                 except select * from public.conversation_logs where school_id = demo) y), 0),
-      ('no tagged logs',
-       (select count(*) from public.conversation_logs where school_id = demo and strength_tags is not null), 0),
+      ('tagged logs as in the snapshot (042 tags the sample records)',
+       (select count(*) from public.conversation_logs where school_id = demo and strength_tags is not null)
+       - (select count(*) from demo_baseline.conversation_logs where strength_tags is not null), 0),
       ('Fall 2025 is active, the two earlier cycles (041) complete',
        (select count(*) from public.cycles where school_id = demo
          and status is distinct from case when id = the_cycle then 'active' else 'complete' end)

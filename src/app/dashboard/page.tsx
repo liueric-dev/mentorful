@@ -4,6 +4,7 @@ import SiteHeader from "@/components/SiteHeader";
 import CultureScanCard from "./CultureScanCard";
 import CycleStatusCard from "./CycleStatusCard";
 import CultureScanScores from "@/components/CultureScanScores";
+import SchoolThemesCard from "./SchoolThemesCard";
 import LogConversationForm from "./LogConversationForm";
 import PairingRequests from "./PairingRequests";
 import ConversationJournal, { type JournalLog } from "./ConversationJournal";
@@ -19,6 +20,7 @@ import { pickOpenSurvey } from "@/lib/survey-link";
 import { pickCurrentCycle } from "@/lib/cycles";
 import { cycleStatus, type StatusLog } from "@/lib/cycle-status";
 import { parseSchoolScan, schoolScanProps, schoolScanTitle } from "@/lib/school-scan";
+import { parseSchoolThemes } from "@/lib/school-themes";
 
 export const dynamic = "force-dynamic";
 
@@ -176,6 +178,13 @@ export default async function DashboardPage({
     ? await supabase.rpc("school_culture_scan")
     : { data: null };
   const schoolScan = parseSchoolScan(scanData);
+
+  // T2: themes for the current cycle (script 042): preset strength tags and domains on the school's submitted
+  // records, counts under 5 hidden. Fixed labels only. An error (say, before 042 is on live) shows nothing.
+  const { data: themesData } = currentCycle
+    ? await supabase.rpc("school_themes", { p_cycle: currentCycle.id })
+    : { data: null };
+  const schoolThemes = parseSchoolThemes(themesData);
 
   // The journal. 011 scopes this to logs the caller is host or visitor on.
   const { data: logRows } = await supabase
@@ -370,6 +379,11 @@ export default async function DashboardPage({
             </p>
             <CultureScanScores {...schoolScanProps(schoolScan)} />
           </section>
+        ) : null}
+
+        {/* T2: what the school is noticing in the current cycle (task 41). */}
+        {currentCycle && schoolThemes ? (
+          <SchoolThemesCard cycleName={currentCycle.name} themes={schoolThemes} />
         ) : null}
       </main>
     </>

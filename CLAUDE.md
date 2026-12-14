@@ -531,6 +531,26 @@ select conname, pg_get_constraintdef(oid)
   else is refused. Asserts the end state, including those totals. **After `041`, re-running `035` fails its
   preflight and changes nothing**, so the snapshot can no longer be retaken with `035`, `027`, `038`; a retake needs a
   new script. `021_verify`, `035_verify` and `036_verify` expect the three cycles. `041_verify.sql` (rolled back).
+- `042_school_themes.sql` — **WRITTEN, NOT YET APPLIED** (requirement T2, themes; task 41). Apply on live after `041`,
+  right after a `reset_demo()`; passes whether or not `043` is applied. Adds `public.school_themes(p_cycle)`
+  (`SECURITY DEFINER`, `stable`, `authenticated` only; `42501` unless the caller has a profile in the cycle's school,
+  teachers and leads alike; a missing cycle gets the same error): jsonb `{submitted, strengths: [{tag, count}],
+  domains: [{domain, count}]}` over the cycle's submitted records. `strengths` lists all 16 preset tags (a literal list
+  in the function, held equal to `TAG_TO_DOMAIN` by `src/lib/school-themes.test.ts`; exact match, so custom tags are
+  never counted), ordered by the shown count (nulls last), then tag (collate `"C"`); `domains` all five in enum order,
+  from the record's own domain. Every count null under 5 (P1, zero included); `submitted`, `strengths` and `domains`
+  all null under 5 submitted records. Demo data: every submitted demo-school record (all 77) gets one or two preset
+  tags of its own domain, in `public` and `demo_baseline` (so the reset keeps them; `reset_demo()` is unchanged): a
+  domain's presets in `TAG_TO_DOMAIN` order are A-D, and the cycle's records of the domain, in `md5(id)` order, take
+  {A}, {B}, {A,B}, {A,C}, {B,D} in turn. Fall 2025 then shows six presets (Classroom Presence 6, Unit Architecture 6,
+  Discussion Craft, Family Communication, Student Conferencing and Task Design 5) and hides the other ten (each on 1-4
+  records); Spring 2025 shows two, Fall 2024 two (the header lists every count; asserted). Preflight: the seed state
+  after `041` (3 / 78 / 77, all submitted, none pending, 53 profiles, the two seed admins, the snapshot 3 / 78 / 77 and
+  equal to public, `strength_tags` included); then either no record carries tags (they are tagged) or every one
+  carries exactly its tags in both places (nothing written); anything else is refused. Asserts its end state; safe to
+  re-run (`041` still passes after it); ends with a schema cache reload. `035_verify` now expects the snapshot's
+  tagged count (not none). `042_verify.sql` (rolled back). `/dashboard`'s "What our school is noticing" card needs it
+  (shows nothing without it).
 - `scripts/migrate-neon-to-supabase.ts` — **run 2026-09-07, deleted 2026-09-12** (Step 5; it imported `pg`). Step 3 data migration. Recoverable from git history at `2810363~1` if ever needed.
 - `scripts/step0_catalog.sql` is not in this repo — it was the read-only reconciliation used to establish what was actually live before 007. **Its lesson stands: this list is documentation, not truth.** 002 sat here marked applied for weeks while the database said otherwise. Verify against `pg_policies` / `pg_constraint` / `pg_trigger` before trusting any entry.
 

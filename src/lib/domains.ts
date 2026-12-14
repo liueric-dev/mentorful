@@ -45,7 +45,9 @@ export const DOMAIN_LABEL: Record<string, string> = {
 /**
  * The canonical 16-tag → 4-domain lookup (the four STRENGTH_DOMAINS). Mirrored in
  * scripts/013_demo_enrichment.sql, which derives `teaching_style` from the
- * same mapping — keep the two in step.
+ * same mapping, and in scripts/042_school_themes.sql (the themes' preset list
+ * and the demo records' tags; src/lib/school-themes.test.ts holds 042 equal to
+ * this table) — keep them in step.
  */
 export const TAG_TO_DOMAIN: Record<string, (typeof STRENGTH_DOMAINS)[number]> = {
   "Classroom Presence": "CLASSROOM",
