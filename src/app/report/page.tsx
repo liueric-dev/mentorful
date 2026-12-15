@@ -4,7 +4,7 @@ import { loadReportWithComparison } from "@/lib/report/data";
 import { surveyLabel } from "@/lib/report/load";
 import { buildFindings, efficacyHeadline } from "@/lib/report/findings";
 import { compareWaves } from "@/lib/report/compare";
-import { DeckToolbar, SlideActions } from "./DeckExport";
+import { DeckToolbar } from "./DeckExport";
 import IntroSlide from "./slides/IntroSlide";
 import BarsSlide from "./slides/BarsSlide";
 import NetworkSlide from "./slides/NetworkSlide";
@@ -266,12 +266,11 @@ export default async function ReportPage() {
         </div>
 
         <div style={{ display: "flex", flexDirection: "column", gap: 40 }}>
-          {slides.map((slide, i) => (
+          {slides.map((slide) => (
             <section key={slide.name}>
               <div style={{ border: "1px solid rgba(11,11,11,0.10)", borderRadius: 8, overflow: "hidden" }}>
                 {slide.node}
               </div>
-              <SlideActions index={i + 1} name={slide.name} />
             </section>
           ))}
         </div>

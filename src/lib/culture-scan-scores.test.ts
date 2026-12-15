@@ -1,8 +1,7 @@
-// Run with `npm test`. What CultureScanScores draws (tasks 32 and 33): efficacy first, one decimal, bar lengths
-// on the 1-6 scale.
+// Run with `npm test`. What CultureScanScores draws: efficacy first, one decimal, and the line under the grid.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { barPercent, scoreRows, scoresMeta } from "./culture-scan-scores.ts";
+import { scoreRows, scoresMeta } from "./culture-scan-scores.ts";
 
 const MEANS = { structural: 3.1, relational: 4.613, cognitive: 4.517, efficacy: 4.536 };
 
@@ -27,20 +26,7 @@ test("one decimal, as /report shows them", () => {
   );
 });
 
-test("bar length is the mean's place on the 1-6 scale", () => {
-  assert.equal(barPercent(1), 0);
-  assert.equal(barPercent(6), 100);
-  assert.equal(barPercent(3.5), 50);
-});
-
-test("bar length is clamped, and 0 for a non-number", () => {
-  assert.equal(barPercent(0.5), 0);
-  assert.equal(barPercent(7), 100);
-  assert.equal(barPercent(Number.NaN), 0);
-});
-
-test("the line under the bars", () => {
-  assert.equal(scoresMeta(50, 1), "50 respondents · wave 1");
-  assert.equal(scoresMeta(1, 2), "1 respondent · wave 2");
-  assert.equal(scoresMeta(46, null), "46 respondents");
+test("the line under the grid", () => {
+  assert.equal(scoresMeta(50), "Out of 6 · 50 respondents");
+  assert.equal(scoresMeta(1), "Out of 6 · 1 respondent");
 });

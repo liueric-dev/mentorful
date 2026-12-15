@@ -28,7 +28,6 @@ export function scanCardFromLoad(load: ReportLoad): ScanCard {
             DIMENSIONS.map((d) => [d, load.stats.dimensions[d].mean])
           ) as Record<Dimension, number>,
           n: load.stats.n,
-          wave: load.survey.wave,
           demoData: load.includesSynthetic,
         },
       };

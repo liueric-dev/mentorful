@@ -3,7 +3,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { TAG_TO_DOMAIN, presetTagsForDomain } from "./domains.ts";
-import { parseSchoolThemes, themesView, type SchoolThemes } from "./school-themes.ts";
+import { parseSchoolThemes, splitStrengths, themesView, type SchoolThemes } from "./school-themes.ts";
 
 const SCRIPT = readFileSync(new URL("../../scripts/042_school_themes.sql", import.meta.url), "utf8");
 
@@ -135,4 +135,12 @@ test("anything that isn't the function's shape shows nothing", () => {
     { ...FALL_2025, strengths: null },
   ];
   for (const b of bad) assert.equal(parseSchoolThemes(b), null, JSON.stringify(b));
+});
+
+test("splitStrengths: three at once, the rest behind more", () => {
+  const six = ["a", "b", "c", "d", "e", "f"];
+  assert.deepEqual(splitStrengths(six), { first: ["a", "b", "c"], more: ["d", "e", "f"] });
+  assert.deepEqual(splitStrengths(["a", "b", "c"]), { first: ["a", "b", "c"], more: [] });
+  assert.deepEqual(splitStrengths(["a"]), { first: ["a"], more: [] });
+  assert.deepEqual(splitStrengths([]), { first: [], more: [] });
 });

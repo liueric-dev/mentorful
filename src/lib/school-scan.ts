@@ -51,7 +51,7 @@ export function parseSchoolScan(data: unknown): SchoolScan | null {
 
 /** The component's props: the demo-data note whenever any respondent is synthetic. */
 export function schoolScanProps(scan: SchoolScan): CultureScanScoresProps {
-  return { means: scan.means, n: scan.n, wave: scan.wave, demoData: scan.syntheticN > 0 };
+  return { means: scan.means, n: scan.n, demoData: scan.syntheticN > 0 };
 }
 
 /** The card's heading, with the wave when the survey has one. */

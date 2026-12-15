@@ -19,6 +19,14 @@ export type SchoolThemes =
 /** How many strengths with a count the card lists. */
 export const THEMES_SHOWN = 6;
 
+/** How many strengths the dashboard card shows before "+N more" (2026-12-15, to keep the sidebar short). */
+export const STRENGTHS_FIRST = 3;
+
+/** The strengths shown at once, and the rest behind "+N more" (none when there are no more than `first`). */
+export function splitStrengths<T>(strengths: T[], first: number = STRENGTHS_FIRST): { first: T[]; more: T[] } {
+  return { first: strengths.slice(0, first), more: strengths.slice(first) };
+}
+
 const isShownCount = (v: unknown): v is number | null =>
   v === null || (typeof v === "number" && Number.isInteger(v) && v >= 5);
 

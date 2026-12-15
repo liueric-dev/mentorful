@@ -63,7 +63,7 @@ test("misconfigured: one neutral line, never the database's message", () => {
   assert.doesNotMatch((card as { text: string }).text, /023/);
 });
 
-test("released: the four means, n, the wave and the demo-data note", () => {
+test("released: the four means, n and the demo-data note; the wave is in the label", () => {
   const card = scanCardFromLoad(released(1300));
   assert.equal(card.kind, "scores");
   if (card.kind !== "scores") return;
@@ -71,18 +71,17 @@ test("released: the four means, n, the wave and the demo-data note", () => {
   assert.deepEqual(card.scores, {
     means: { structural: 3, relational: 3.5, cognitive: 4, efficacy: 4.5 },
     n: 40,
-    wave: 1,
     demoData: true,
   });
   const real = scanCardFromLoad(released(0));
   assert.equal(real.kind === "scores" && real.scores.demoData, false);
 });
 
-test("released with no wave: wave is null", () => {
+test("released with no wave: the label leaves it out", () => {
   const agg = released(0);
   if (agg.status !== "ok") throw new Error("expected ok");
   const card = scanCardFromLoad({ ...agg, survey: { ...SURVEY, wave: null } });
-  assert.equal(card.kind === "scores" && card.scores.wave, null);
+  assert.equal(card.kind, "scores");
   assert.equal(card.label, "School Culture Scan");
 });
 

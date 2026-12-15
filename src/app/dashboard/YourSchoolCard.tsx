@@ -1,11 +1,12 @@
 import CultureScanScores from "@/components/CultureScanScores";
 import { schoolScanProps, type SchoolScan } from "@/lib/school-scan";
-import { HIDDEN_COUNT, themesView, type SchoolThemes } from "@/lib/school-themes";
+import { splitStrengths, themesView, type SchoolThemes } from "@/lib/school-themes";
 
 /**
  * "Your school" in the dashboard's sidebar (task 46): the released Culture Scan means (T2, task 33; script 039) and
- * the current cycle's themes (T2, task 41; script 042) in one compact card, both totals only. The page hides it
- * when it has neither. A newer survey that closed under the floor gets one line, so an old result isn't read as
+ * the current cycle's strengths (T2, task 41; script 042) in one compact card, both totals only. Kept short so the
+ * sidebar ends near the main column (2026-12-15): the means as a 2×2 grid, three strengths then "+N more", and no
+ * domain list (`school_themes()` still returns the domains). The page hides it when it has neither. A newer survey that closed under the floor gets one line, so an old result isn't read as
  * the latest. Presentational: the page reads and checks the data.
  */
 export default function YourSchoolCard({
@@ -47,31 +48,45 @@ export default function YourSchoolCard({
           ) : (
             <>
               {view.strengths.length > 0 ? (
-                <ul className="ys-chips">
-                  {view.strengths.map((s) => (
-                    <li key={s.label}>
-                      {s.label} · {s.count}
-                    </li>
-                  ))}
-                </ul>
+                <StrengthChips strengths={view.strengths} />
+              ) : view.otherLine ? (
+                <p className="ys-fine">{view.otherLine}</p>
               ) : null}
-              {view.otherLine ? <p className="ys-fine">{view.otherLine}</p> : null}
-              <ul className="tch-themes-list ys-domains">
-                {view.domains.map((d) => (
-                  <li key={d.label}>
-                    <span>{d.label}</span>
-                    <span className={d.text === HIDDEN_COUNT ? "mono tch-themes-hidden" : "mono"}>{d.text}</span>
-                  </li>
-                ))}
-              </ul>
               <p className="ys-fine">
-                From the preset strength tags and domains on {view.submitted} submitted records. Nothing anyone
-                wrote is shown, and neither is a count under 5.
+                From preset tags on {view.submitted} submitted records. Counts under 5 aren’t shown.
               </p>
             </>
           )}
         </div>
       ) : null}
     </section>
+  );
+}
+
+function Chips({ strengths }: { strengths: { label: string; count: number }[] }) {
+  return (
+    <ul className="ys-chips">
+      {strengths.map((s) => (
+        <li key={s.label}>
+          {s.label} · {s.count}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/** The first three strengths, the rest behind "+N more". */
+function StrengthChips({ strengths }: { strengths: { label: string; count: number }[] }) {
+  const { first, more } = splitStrengths(strengths);
+  return (
+    <>
+      <Chips strengths={first} />
+      {more.length > 0 ? (
+        <details className="ys-more">
+          <summary>+{more.length} more</summary>
+          <Chips strengths={more} />
+        </details>
+      ) : null}
+    </>
   );
 }

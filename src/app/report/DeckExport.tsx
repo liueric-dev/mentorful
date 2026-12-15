@@ -12,12 +12,13 @@ import {
 import type { WaveComparison } from "@/lib/report/compare";
 
 /**
- * Export controls for the deck.
+ * Export controls for the deck: the whole deck as a PDF, every slide as a PNG, and the numbers as a CSV. There
+ * are no per-slide downloads (removed 2026-12-15; the whole-deck ones cover them).
  *
  * Everything is derived from the SVG already in the DOM rather than re-rendered
  * from a second code path, so what downloads is exactly what was previewed.
  * The slides are self-contained (no external CSS, fonts or images), which is
- * what makes both the standalone .svg and the canvas rasterisation reliable.
+ * what makes the canvas rasterisation reliable.
  */
 
 const PNG_SCALE = 2; // 3200×1800 — enough for a projector without being huge.
@@ -28,7 +29,7 @@ function slideElement(index: number): SVGSVGElement {
   return el;
 }
 
-/** Serialize to a standalone SVG file with explicit pixel dimensions. */
+/** Serialize a slide to a standalone SVG string with explicit pixel dimensions, for rasterising. */
 function slideSvgString(index: number): string {
   const clone = slideElement(index).cloneNode(true) as SVGSVGElement;
   clone.setAttribute("width", String(SLIDE_W));
@@ -95,44 +96,6 @@ const btn: React.CSSProperties = {
   cursor: "pointer",
   fontSize: 13,
 };
-
-export function SlideActions({ index, name }: { index: number; name: string }) {
-  const [busy, setBusy] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
-
-  async function run(kind: "svg" | "png") {
-    setBusy(kind);
-    setError(null);
-    try {
-      if (kind === "svg") {
-        const blob = new Blob([slideSvgString(index)], { type: "image/svg+xml;charset=utf-8" });
-        triggerDownload(blob, `${index}-${name}.svg`);
-      } else {
-        const canvas = await rasterize(index, PNG_SCALE);
-        triggerDownload(await canvasToBlob(canvas, "image/png"), `${index}-${name}.png`);
-      }
-    } catch (e) {
-      setError(e instanceof Error ? e.message : String(e));
-    } finally {
-      setBusy(null);
-    }
-  }
-
-  return (
-    <div style={{ display: "flex", gap: 8, alignItems: "center", marginTop: 8 }}>
-      <span style={{ fontSize: 13, color: "#898781", marginRight: 4 }}>
-        Slide {index}
-      </span>
-      <button type="button" style={btn} disabled={busy !== null} onClick={() => run("svg")}>
-        {busy === "svg" ? "…" : "SVG"}
-      </button>
-      <button type="button" style={btn} disabled={busy !== null} onClick={() => run("png")}>
-        {busy === "png" ? "…" : "PNG"}
-      </button>
-      {error && <span style={{ color: "#d03b3b", fontSize: 13 }}>{error}</span>}
-    </div>
-  );
-}
 
 export function DeckToolbar({
   count,

@@ -23,7 +23,6 @@ test("a released survey maps onto the component's props", () => {
   assert.deepEqual(schoolScanProps(scan), {
     means: { structural: 3.1000000000000005, relational: 4.613333333333332, cognitive: 4.52, efficacy: 4.536 },
     n: 50,
-    wave: 1,
     demoData: true,
   });
   assert.equal(scan.surveyId, WAVE1.survey_id);
@@ -40,7 +39,6 @@ test("a survey with no wave: the title leaves it out", () => {
   const scan = parseSchoolScan({ ...WAVE1, wave: null });
   assert.ok(scan);
   assert.equal(scan.wave, null);
-  assert.equal(schoolScanProps(scan).wave, null);
   assert.equal(schoolScanTitle(scan), "Your school's Culture Scan");
 });
 
