@@ -5,18 +5,15 @@ import SiteHeader from "@/components/SiteHeader";
 import { ARCHETYPE_LABEL, DOMAIN_LABEL, domainsForTags } from "@/lib/domains";
 import { cycleDateRange } from "@/lib/cycles";
 import { cyclePhase, leadToday } from "@/lib/cycle-phase";
-import ReviewButtons from "./ReviewButtons";
 
 export const dynamic = "force-dynamic";
 
 export const metadata = { title: "Pairings" };
 
 /**
- * The school lead's pairing requests (requirement C3): every pending request in
- * the school, any cycle, to approve or reject. Reads and writes run on the
- * SESSION client: pairings are readable by a school admin (011), names come from
- * faculty_directory (031), and "admin updates pairings" (019/031/040) decides who
- * may approve. Creating a pairing from scratch is not on this screen.
+ * The school's pairs (requirement C3). Pending suggestions are decided in Approvals on /admin (task 50, D14); this
+ * screen only counts them and links there. Reads run on the SESSION client: pairings are readable by a school
+ * admin (011), names come from faculty_directory (031). Creating a pairing from scratch is not on this screen.
  *
  * Below the requests, where the lead plans (task 47, moved from /admin): the pairs of the cycle being planned
  * from (the running cycle, else the next one, else the latest ended; src/lib/cycle-phase.ts, the demo's date is
@@ -104,7 +101,6 @@ export default async function AdminPairingsPage() {
   const directory = (peopleRows ?? []) as Person[];
   const people = new Map(directory.map((p) => [p.id, p]));
   const cycles = (cycleRows ?? []) as CycleRow[];
-  const cycleName = new Map(cycles.map((c) => [c.id, c.name]));
 
   const approved = (approvedRows ?? []) as Approved[];
   const planCycle = cyclePhase(cycles, leadToday(me.school_id, new Date())).pairsCycle;
@@ -137,62 +133,24 @@ export default async function AdminPairingsPage() {
           </p>
           <h1>Pairings</h1>
           <p className="adm-sub">
-            Teachers ask to pair with a colleague. A request waits here until you approve it; then
-            both teachers see it.
+            Teachers suggest a colleague to pair with; you pair them, or dismiss the suggestion, in Approvals on the
+            leadership page. Then both teachers see it.
           </p>
         </header>
 
-        <section className="adm-card">
-          <div className="adm-card-head">
-            <h2>Waiting for you</h2>
-            <span className="mono adm-count">{requests.length} pending</span>
-          </div>
-
+        <p className="adm-card pr-waiting">
           {error ? (
-            <p className="tch-error">Couldn’t load the requests: {error.message}</p>
-          ) : requests.length === 0 ? (
-            <p className="adm-lede">No requests are waiting.</p>
+            <span className="tch-error">Couldn’t load the pairing suggestions: {error.message}</span>
+          ) : requests.length ? (
+            <Link href="/admin?tab=approvals">
+              {requests.length === 1
+                ? "1 pairing suggestion is waiting in Approvals"
+                : `${requests.length} pairing suggestions are waiting in Approvals`}
+            </Link>
           ) : (
-            <table className="cyc-table pr-table">
-              <thead>
-                <tr>
-                  <th>Host (observed)</th>
-                  <th>Visitor (observes)</th>
-                  <th>Domain</th>
-                  <th>Strategic tag</th>
-                  <th>Cycle</th>
-                  <th>Asked by</th>
-                  <th />
-                </tr>
-              </thead>
-              <tbody>
-                {requests.map((r) => {
-                  const host = people.get(r.host_id);
-                  const visitor = people.get(r.visitor_id);
-                  return (
-                    <tr key={r.id}>
-                      <td>
-                        {fullName(host)}
-                        {host?.department ? <em className="pr-dept">{host.department}</em> : null}
-                      </td>
-                      <td>
-                        {fullName(visitor)}
-                        {visitor?.department ? <em className="pr-dept">{visitor.department}</em> : null}
-                      </td>
-                      <td>{r.domain ? DOMAIN_LABEL[r.domain] ?? r.domain : "—"}</td>
-                      <td>{r.strategic_tag ?? "—"}</td>
-                      <td>{r.cycle_id ? cycleName.get(r.cycle_id) ?? "—" : "—"}</td>
-                      <td>{r.requested_by ? fullName(people.get(r.requested_by)) : "—"}</td>
-                      <td>
-                        <ReviewButtons pairingId={r.id} />
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
+            "No pairing suggestions waiting"
           )}
-        </section>
+        </p>
 
         <section className="adm-card">
           <div className="adm-card-head">

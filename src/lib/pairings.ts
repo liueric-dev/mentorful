@@ -80,6 +80,24 @@ export function requestCycleRefusal(
   return cycleHasEnded(cycle, today) ? cycleEndedMessage(cycle.name || "This cycle") : null;
 }
 
+/**
+ * The cycle a request (a suggestion, for a cycle that hasn't started) goes into on `today` (C3, C14; task 50): the
+ * active cycle `pickActiveCycle` chooses, while it hasn't ended (C13); otherwise the earliest cycle starting after
+ * today whose status is `upcoming` or `active`; otherwise null. So a lead who sets up the next cycle gets requests
+ * without changing its status by hand. The database doesn't look at status (040's policy), so this is the rule.
+ */
+export function requestCycle<T extends CycleRow & { ends_at: string | null }>(
+  cycles: readonly T[] | null | undefined,
+  today: string
+): T | null {
+  const active = pickActiveCycle(cycles);
+  if (active && !cycleHasEnded(active, today)) return active;
+  const next = (cycles ?? [])
+    .filter((c) => (c.status === "upcoming" || c.status === "active") && c.starts_at !== null && c.starts_at > today)
+    .sort((a, b) => ((a.starts_at as string) < (b.starts_at as string) ? -1 : (a.starts_at as string) > (b.starts_at as string) ? 1 : 0));
+  return next[0] ?? null;
+}
+
 const str = (v: unknown) => (typeof v === "string" ? v.trim() : "");
 
 /**

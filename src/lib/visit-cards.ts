@@ -192,7 +192,7 @@ function card(
 
 /**
  * The visit section for the reader in `cycle` (the school's current cycle, `pickCurrentCycle`). `activeCycleId`
- * is where a request would go (`pickActiveCycle`), or null; `today` is a UTC `YYYY-MM-DD`. Only `cycle`'s
+ * is where a request would go (`requestCycle`, C14), or null; `today` is a UTC `YYYY-MM-DD`. Only `cycle`'s
  * pairings count: approved ones are cards; pending and rejected ones only fill an empty role (the pending one,
  * else the newest).
  */

@@ -1,6 +1,7 @@
 /**
  * Which moment of the year a school is in, from its cycles' dates (requirements C13, D9; task 47). Pure, so
- * `npm test` covers every rule.
+ * `npm test` covers every rule. Since task 50 (D12) the tiles are tabs: tile 1 is Plan, tiles 2 and 3 This cycle
+ * (lead-tabs.ts's openTab), so `nowTile` 2 or 3 opens This cycle.
  *
  * A cycle's phase comes from its dates, not its status, which goes stale (leads can't edit it):
  *  - no cycles: tile 1 ("who should work with whom?") is Now;

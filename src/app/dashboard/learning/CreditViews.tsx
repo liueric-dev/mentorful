@@ -12,7 +12,7 @@ import {
 import { SendCreditForm, WithdrawCreditForm } from "./CreditForms";
 
 /**
- * The record page's cycles (H2, H7; task 48): one section per cycle with its records, its PD credit chip and
+ * The record page's cycles (H2, H7; task 48): one section per cycle with its records, its PD hours chip and
  * line, and what the teacher can do next (review and send, withdraw, send again). Server-rendered; the review
  * panel opens with `?review=<cycle id>#cycle-<id>`. The lead will see exactly the review panel's rows.
  */
@@ -60,8 +60,8 @@ function ReviewPanel({ credit, leads }: { credit: CycleCredit; leads: readonly s
   const total = credit.review.reduce((s, r) => s + r.minutes, 0);
   const partners = partnersSentence(credit.review);
   return (
-    <section className="pd-review" aria-label={`Send ${credit.cycleName} for PD credit`}>
-      <p className="mono pd-eyebrow">Send for PD credit</p>
+    <section className="pd-review" aria-label={`Send ${credit.cycleName}’s PD hours`}>
+      <p className="mono pd-eyebrow">Send PD hours</p>
       <h3>
         {credit.cycleName} · {total} minutes
       </h3>
@@ -126,7 +126,7 @@ export function CycleSection({
           {s.kind === "not-sent" ? (
             <>
               <Link className="btn" href={reviewHref(cycleId)}>
-                Review and send for PD credit
+                Review and send PD hours
               </Link>
               <span className="pd-line">
                 {credit.endsAt ? `${cycleName} ended ${showCycleDate(credit.endsAt)}.` : `${cycleName} has ended.`}
@@ -144,7 +144,7 @@ export function CycleSection({
               </span>
               {credit.canSend ? (
                 <Link className="btn btn-ghost" href={reviewHref(cycleId)}>
-                  Review and send for PD credit
+                  Review and send PD hours
                 </Link>
               ) : null}
             </>

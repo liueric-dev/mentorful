@@ -1,7 +1,7 @@
 # Task 50: the leadership page as four tabs: Plan, This cycle, Culture Scan, Approvals
 
 Requirements: D12, D14, D15, C14 (new); D13 (task 49's, shown here); D9, D10, C3, H7, D1, D3 (changed). Lane C, session 1,
-after task 49. No script.
+after task 49. Script `053` (C14's `suggest_pairing()`, added by the coordinator on 2026-12-15).
 
 ## Why
 
@@ -59,6 +59,20 @@ Other boards the spec points at:
     logged inside both stretches, the rounding (D10) hid them, and the filled weeks already show the rhythm;
   - **teachers can ask to pair for the next cycle before it starts (C14)**, so a lead who sets one up gets
     requests without changing its status by hand.
+- **While building (2026-12-15, by the coordinator for the developer):**
+  - Next-cycle asks are **suggestions**, not requests: the lead's side reads "Pairing suggestions", "suggests
+    visiting / hosting", "Pair them" and "Dismiss", "*r* more teachers suggested a partner", "*j* of those have now
+    suggested a partner", "*n* pairing suggestions". One list covers pending pairings of any cycle.
+  - **A.** "*r* more …" and "*j* of those …" count distinct requesters (`requested_by`) not yet paired in the next
+    cycle.
+  - **B.** The grid's column labels: one word gives its first four letters, several their initials, upper case;
+    "/" ends the name (ARTS, ENGL, HIST, SCIE, TECH, MATH, LS, WL, PE).
+  - **C.** Plan's link to the next cycle reads "Cycles", not "Edit".
+  - "PD hours" replaces "PD credit" everywhere a teacher sees it (code identifiers stay; the district or sponsor
+    still decides the credit, H4).
+  - A share's caption drops "up / down" when the earlier figure is hidden; the month rows are the months that ended
+    before the cycle did; the empty visit cards follow `requestCycle`, and their "Requests open when …" line stays.
+  - C14's final design (below) replaces the block first specified here, and adds script `053`.
 
 ## What to build
 
@@ -103,10 +117,10 @@ Other boards the spec points at:
     - released in the last 42 days: "Wave *w* · *headline*" (tile 5's headline);
     - else "Wave *w* · closed *date*" for the latest closed wave, or "No Culture Scan yet".
   - Approvals:
-    - "*p* pairing requests" and "PD hours from *t* teachers" (*t* counts distinct teachers with a request
+    - "*p* pairing suggestions" and "PD hours from *t* teachers" (*t* counts distinct teachers with a request
       waiting), both joined with " · ", or "Nothing waiting";
-    - singulars: "1 pairing request", "PD hours from 1 teacher";
-    - the badge is the pending pairing requests plus the PD hours requests waiting, hidden at 0.
+    - singulars: "1 pairing suggestion", "PD hours from 1 teacher";
+    - the badge is the pending pairing suggestions plus the PD hours requests waiting, hidden at 0.
   - Dates on the page have no year unless they are more than a year from today ("Dec 20", "Jan 8, 2025"), with a
     non-breaking space between month and day. The demo's surveys carry real 2026 dates while its cycles are in
     2025 (M8); leaving the year out keeps "closed Nov 20" from reading as the future.
@@ -124,16 +138,16 @@ Other boards the spec points at:
 The Dec 22 board. Top to bottom:
 
 1. **Heading:** "Before *next cycle*", or "Before the next cycle". Under it: "Set up the next cycle, then decide who
-   should work with whom. Requests to pair go to Approvals."
+   should work with whom. Pairing suggestions go to Approvals."
 2. **Next cycle card:**
    - Eyebrow "Next cycle".
    - With no cycle starting after today: "The next cycle isn't set up yet", "Set its dates and a priority. Then
-     teachers can ask to pair, and each request comes to Approvals.", and the button "Set up the next cycle" (to
-     `/admin/cycles`).
-   - With one (the earliest with `starts_at` after today): its name, its dates and its priority, "Edit" (to
+     teachers can suggest a partner, and each suggestion comes to Approvals.", and the button "Set up the next cycle"
+     (to `/admin/cycles`).
+   - With one (the earliest with `starts_at` after today): its name, its dates and its priority, "Cycles" (to
      `/admin/cycles`), "Teachers paired *k* of *n*" with a bar (distinct teachers in its approved pairings, of the
-     school's teachers), and "*r* more teachers asked to pair · Review in Approvals" ("1 more teacher asked") when its
-     pending requests name *r* teachers not yet paired.
+     school's teachers), and "*r* more teachers suggested a partner · Review in Approvals" ("1 more teacher
+     suggested a partner") when *r* distinct requesters of its pending pairings aren't paired in it yet.
 3. **Not in any pairing yet** (heading with the count in amber):
    - With no next cycle: the teachers in no approved pairing of any cycle (as `/admin/pairings` computes it), by
      name and department in three columns, sorted by department, then last name. Under the heading: "None of them
@@ -142,7 +156,7 @@ The Dec 22 board. Top to bottom:
    - With a next cycle, the heading is "Not paired for *next cycle* yet": the teachers not in an approved pairing
      of it. Show names when there are 12 or fewer; otherwise counts by department ("*n* of *t*") and "See their
      names" (to `/admin/pairings`). Under the heading: "By department. *k* of them have never been paired; *j* of
-     those have now asked to pair." (each clause left out at 0).
+     those have now suggested a partner." (each clause left out at 0).
    - With nobody left: "Every teacher is paired."
 4. **Who should work with whom next?**
    - Under the heading: "How many pairs each two departments have had, over every cycle so far. A dashed square:
@@ -248,22 +262,22 @@ Tiles 4 and 5 in one view (the "Culture Scan" panel on the Dec 22 board):
 
 The Approvals panel on both boards:
 
-1. Heading "Approvals", and "Everything waiting on you. Pairing requests come in before a cycle; PD hours after one
-   ends."
-2. **Pairing requests · *n* waiting**, moved from `/admin/pairings`:
-   - Each request reads "*Name* · *Dept* wants to visit / host *Name* · *Dept*", with "Asked *date* · *Cycle*",
-     then Approve and Reject (the existing `approvePairing` / `rejectPairing` actions and their messages).
-   - The first name is the requester (`requested_by`); "wants to visit" when they are the visitor, "wants to host"
-     when they are the host.
-   - "Asked *date*" follows M9's rule for the demo school (a date after `DEMO_TODAY` shows as `DEMO_TODAY`), as PD
+1. Heading "Approvals", and "Everything waiting on you. Pairing suggestions come in before a cycle; PD hours after
+   one ends."
+2. **Pairing suggestions · *n* waiting**, moved from `/admin/pairings` (pending pairings of any cycle, one list):
+   - Each reads "*Name* · *Dept* suggests visiting / hosting *Name* · *Dept*", with "Suggested *date* · *Cycle*",
+     then "Pair them" and "Dismiss" (the existing `approvePairing` / `rejectPairing` actions and their messages).
+   - The first name is the requester (`requested_by`); "suggests visiting" when they are the visitor, "suggests
+     hosting" when they are the host.
+   - "Suggested *date*" follows M9's rule for the demo school (a date after `DEMO_TODAY` shows as `DEMO_TODAY`), as PD
      hours' dates do.
    - Each request gets at most two tags, worked out from data the page already has, in this order:
      - one department tag: "*A* and *B* have never paired" (teal), when the departments' grid cell is empty, or
        "Same department" (grey);
      - one "*First name*'s first cycle" tag (teal), for someone in no approved pairing of any cycle: the requester
        if both qualify.
-   - With none: "None waiting." When no cycle can take requests, it goes on "Teachers can ask to pair once the next
-     cycle is set up." with a "Set it up in Plan" tab link.
+   - With none: "None waiting." When no cycle can take requests, it goes on "Teachers can suggest a partner once the
+     next cycle is set up." with a "Set it up in Plan" tab link.
 3. **PD hours · *t* teachers waiting** ("1 teacher waiting", "none waiting"), moved from tile 3 (task 48's data
    and actions), with "Only teachers who chose to send their hours appear here." on the right:
    - Each request shows the name, department, cycle, record count, sent date and minutes (the number in Lora 24
@@ -286,8 +300,8 @@ The Approvals panel on both boards:
      heading alone. With nothing waiting in either section, the tab still shows both headings with "none waiting".
    - Without `051` the section is left out, as today.
 4. **`/admin/pairings`:**
-   - Its "Waiting for you" section is replaced by one line: "*n* pairing requests are waiting in Approvals", linking
-     to `/admin?tab=approvals` (or "No pairing requests waiting").
+   - Its "Waiting for you" section is replaced by one line: "*n* pairing suggestions are waiting in Approvals",
+     linking to `/admin?tab=approvals` (or "No pairing suggestions waiting").
    - The pairs list and "Not in any pairing yet" stay.
 
 ### Requests into the next cycle (C14)
@@ -300,16 +314,37 @@ pending, self, school and two teachers), so this is app code only.
   `pickActiveCycle` if it hasn't ended; otherwise the earliest cycle with `starts_at` after today whose status is
   `upcoming` or `active`; otherwise none. `requestPairing` uses it in place of `pickActiveCycle` +
   `requestCycleRefusal`; with none, it keeps today's messages (the ended cycle's, else "no active cycle").
-- **The teacher's dashboard:** when `requestCycle` is a cycle that hasn't started (so not the one the visit cards
-  show), the main column shows above the visit cards one block in the empty-role style the visit cards already use:
-  "*Name* starts *date*", the teacher's own requests for it ("You asked to visit *Name* · waiting for approval",
-  "approved", "not approved"), and `PairingRequestForm` for each role they don't have yet, with the cycle's
-  priority as the default tag. Nothing else on the dashboard changes; the visit cards keep showing the current
-  cycle.
-- **The lead:** nothing extra. Plan's "*r* more teachers asked to pair" and Approvals already read pending pairings
-  of any cycle; approving one in a cycle that hasn't started works as today (`approvePairing` doesn't check status).
+- **The teacher's dashboard (final design, 2026-12-15; board "C14Line"):**
+  - Shown only when `requestCycle` is a cycle that hasn't started (so not the one the visit cards show).
+  - One quiet section between the visit cards and the Culture Scan banner: a thin rule above and below, no card,
+    body text 14px.
+  - "**<Name> starts <date>.** You'd like to visit <Full name> and host <Full name>. Your school lead makes the
+    pairs." With one role, "You'd like to visit Owen Perez." / "You'd like to host Hana Sato."; with none, "Anyone
+    you'd like to work with?". The last sentence always stays.
+  - "+ Suggest a colleague" (a text button, at least 44px tall, teal `#00695c`, weight 600) opens a form under the
+    line (about 420px wide): Colleague; Who visits ("I visit their classroom" / "They visit mine"); Domain; "Send to
+    your school lead". The tag isn't asked (it is the cycle's priority) unless the cycle has no priority. The form
+    closes after a successful send and keeps the typed choices on a refusal.
+  - No status anywhere. Only the teacher's own suggestions (`requested_by` = me) for that cycle, one per role (the
+    newest), so at most two names. A dismissed one drops out.
+  - The current cycle's empty visit cards keep their task-46 lines. Nothing else on the dashboard changes.
+- **Script `053_suggest_pairing.sql`:** `public.suggest_pairing(p_cycle, p_colleague, p_direction, p_domain, p_tag
+  default null) returns uuid`, `SECURITY DEFINER`, `authenticated` only. Only for a cycle of the caller's school with
+  `starts_at` after today and status `upcoming` or `active` (the running cycle keeps today's insert); a teacher
+  caller and a teacher colleague. Under an advisory lock per caller and cycle it deletes the caller's own pending
+  suggestion for that role in that cycle, then inserts the new one (the tag is `p_tag`, else the cycle's priority);
+  a duplicate (C4's key) is `23505` and leaves the earlier suggestion in place. Asserts its end state; safe to re-run.
+  Rule 9: `reset_demo()` already rebuilds the demo's pairings from its snapshot and deletes a visitor's cycles, so it
+  is not redefined. `053_verify.sql` (rolled back).
+- **The request action:** for a cycle that hasn't started, `requestPairing` calls `suggest_pairing()`; before `053` is
+  on the site (`PGRST202`) it falls back to the plain insert. Its refusals (`22023`, `42501`, `23505`) show as the
+  function words them.
+- **The lead:** nothing extra. Plan's "*r* more teachers suggested a partner" and Approvals already read pending
+  pairings of any cycle; pairing them in a cycle that hasn't started works as today (`approvePairing` doesn't check
+  status).
 - Tests: `requestCycle` for a running active cycle, an ended active cycle with and without a next one, an upcoming
-  next cycle, two upcoming (the earliest), and none.
+  next cycle, two upcoming (the earliest), and none; the line's sentence (both roles, one, none); one suggestion per
+  role (the newest when older rows exist from before `053`).
 
 ### Look (D15)
 
@@ -397,7 +432,7 @@ Apply the polish board's scale to `/admin` and its four panels. Other pages are 
       Learning Support; Learning Support: Science; PE/Health: Math), and "17 of 18, 26 of 26, 9 of 34".
     - Culture Scan: "Wave 3 open · 59 links to send"; "0 people have answered · 36 needed for a report"; "Structural
       up since wave 1", "Wave 2 · closed Nov 20 · 46 people answered", Up 0.51, the rest within noise.
-    - Approvals: badge 2, "PD hours from 2 teachers"; no pairing requests; Grace Clark (150 min) and Liam Rivera
+    - Approvals: badge 2, "PD hours from 2 teachers"; no pairing suggestions; Grace Clark (150 min) and Liam Rivera
       (140 min) open; Priya Shah's Fall 2024 under Decided.
 - **Before `052` is on live:** "Teachers who took part" uses today's count, which is the same in the demo. The page
   uses `teachers` as `completion_totals()` returns it and doesn't read `teachers_frozen`, so it works before and
@@ -420,10 +455,11 @@ Apply the polish board's scale to `/admin` and its four panels. Other pages are 
   - switching tabs doesn't reload the page, and the URL's `?tab=` follows;
   - `?tab=approvals` opens Approvals, and `?tile=4` opens Culture Scan;
   - in Approvals, Approve and Return work, and a return with an empty note can't be sent;
-  - pairing requests (C14): as the demo lead, add an `upcoming` cycle starting in 2027 on `/admin/cycles`; Plan
-    shows it as the next cycle at 0 of 57; as the demo teacher, the dashboard offers to ask to pair for it, and the
-    request goes in; as the lead, it shows in Approvals with its tags and Plan says "1 more teacher asked to pair";
-    approve it (Plan's count and `/admin/pairings` follow);
+  - pairing suggestions (C14, once `052` and `053` are on live): as the demo lead, add an `upcoming` cycle starting
+    in 2027 on `/admin/cycles`; Plan shows it as the next cycle at 0 of 57; as the demo teacher, the dashboard shows
+    "*Name* starts *date*. Anyone you'd like to work with?", and a suggestion goes in (the line then names the
+    colleague; a second for the same role replaces it); as the lead, it shows in Approvals with its tags and Plan
+    says "1 more teacher suggested a partner"; "Pair them" (Plan's count and `/admin/pairings` follow);
   - then `reset_demo()`;
   - `/admin/pairings` shows the Approvals line;
   - at phone width, the tabs wrap to two rows, nothing overflows except the known 28px banner (O13), and every
@@ -431,4 +467,4 @@ Apply the polish board's scale to `/admin` and its four panels. Other pages are 
   - the page uses only the scale's sizes: check the computed font sizes of everything inside the page's own
     container (the site header and the demo banner are shared and out of scope).
 - As the demo teacher, `/admin` still sends them away.
-- `docs/REQUIREMENTS.md` and CLAUDE.md updated as above.
+- `docs/REQUIREMENTS.md` and CLAUDE.md updated as above, with `053` in CLAUDE.md's script list.

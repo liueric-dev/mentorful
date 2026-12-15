@@ -42,7 +42,7 @@ export default async function LearningCard({ meId, schoolId }: { meId: string; s
       ) : null}
       {credits.length ? (
         <div className="pd-card">
-          <h3>PD credit</h3>
+          <h3>PD hours</h3>
           <ul className="pd-card-list">
             {credits.map((c, i) => (
               <li key={c.cycleId}>

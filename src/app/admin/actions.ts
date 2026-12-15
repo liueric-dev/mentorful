@@ -11,7 +11,7 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 /**
  * The school lead approves a PD credit request, or returns it with a note (H7, task 48), on the SESSION client:
  * decide_pd_credit_request() (script 051) is the check (a lead of the request's school, not their own, still
- * sent, a note exactly when returned), so this adds no checks of its own. Tile 3 of /admin shows the result.
+ * sent, a note exactly when returned), so this adds no checks of its own. Approvals on /admin shows the result.
  */
 export async function decideCreditRequest(_prev: DecideState, formData: FormData): Promise<DecideState> {
   const id = String(formData.get("request_id") ?? "");

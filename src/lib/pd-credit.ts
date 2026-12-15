@@ -30,7 +30,7 @@ import type { LearningRow } from "./learning-record.ts";
 /** The line under every PD credit list and on the review step (H4, T6). */
 export const CREDIT_PROMISE = "Your school lead confirms the hours. Your district or sponsor decides the credit.";
 
-/** The four steps of "How PD credit works here" (H4, changed by task 48). */
+/** The four steps of "How PD hours work here" (H4, changed by tasks 48 and 50). */
 export const CREDIT_STEPS = [
   "Log each visit with its times.",
   "When a cycle ends, send its hours to your school lead.",
@@ -372,7 +372,7 @@ export function partnersSentence(records: readonly CreditRecord[]): string | nul
 export function creditErrorMessage(error: { code?: string; message?: string } | null | undefined): string {
   if (!error) return "Something went wrong. Try again.";
   if (error.code === "PGRST202" || error.code === "PGRST205" || error.code === "42P01" || error.code === "42883") {
-    return "PD credit requests aren’t set up on this site yet.";
+    return "Sending PD hours isn’t set up on this site yet.";
   }
   if (["42501", "22023", "23505"].includes(error.code ?? "") && error.message) return error.message;
   return `Couldn’t save that: ${error.message ?? "unknown error"}`;
@@ -397,11 +397,6 @@ export function leadCreditView(requests: readonly CreditRequest[]): LeadCreditVi
     waiting: requests.filter((q) => q.status === "sent").sort(by("sent_at", 1)),
     decided: requests.filter((q) => q.status !== "sent").sort(by("decided_at", -1)),
   };
-}
-
-/** Tile 3's "Needs you": "2 credit requests"; null with none. */
-export function creditNeeds(waiting: number): string | null {
-  return waiting > 0 ? `${waiting} credit ${plural(waiting, "request", "requests")}` : null;
 }
 
 /** "Fall 2025 · 3 records · 150 min (2.5 h)". */

@@ -259,25 +259,28 @@ requests before deleting it.
 | Task | Requirement | Lane | Session | Script | Depends on |
 |---|---|---|---|---|---|
 | [49](49-cycle-teacher-count.md) | Each ended cycle keeps its teacher count; a daily job freezes it (D13) | C | 1 | `052` | none |
-| [50](50-leadership-tabs.md) | The leadership page as four tabs: Plan, This cycle, Culture Scan, Approvals; shares; one type scale (D12, D14, D15) | C | 1 | none | 49 (same session) |
+| [50](50-leadership-tabs.md) | The leadership page as four tabs: Plan, This cycle, Culture Scan, Approvals; shares; one type scale; next-cycle pairing suggestions (D12, D14, D15, C14) | C | 1 | `053` | 49 (same session) |
 
 **Decided 2026-12-15** (by the developer, from the mockups at https://claude.ai/artifact/NsTD5HcHUBz43YMpymsaM3,
 pages "Side by side", "Pick 2" and "Plan and Approvals tabs"):
 - **Four tabs named by purpose** replace the five tiles (D9 replaced). This cycle is also the wrap-up once the cycle
   ends.
 - **The end-of-cycle numbers are four shares** the lead's choices move. Totals become one line for the district.
-- **"Approvals" holds pairing requests and PD hours.** "Credit requests" as a name was dropped.
+- **"Approvals" holds pairing suggestions and PD hours.** "Credit requests" as a name was dropped; teachers see "PD
+  hours" where they saw "PD credit".
 - **Plan** shows the next cycle, who isn't paired, the department grid, and pairs from different departments by cycle.
 - **This cycle** has no "Plan the next cycle" button, and no "quiet weeks" brackets (final review).
-- **Teachers can ask to pair for the next cycle before it starts** (C14, in task 50; app code only).
+- **Teachers can suggest a partner for the next cycle before it starts** (C14, in task 50). Its final design (one
+  quiet line on the dashboard, no status, one suggestion per role) added script `053`'s `suggest_pairing()`.
 
 **Applying on live:** `052` right after a `reset_demo()`, then call `freeze_cycle_teacher_counts()` once (expect 0).
-Task 50's page works before `052`; its browser check runs after.
+`053` adds a function only (no reset needed around it; `reset_demo()` is unchanged). Task 50's page works before
+`052` and `053` (`requestPairing` falls back to the plain insert without `053`); its browser check runs after both.
 
 **Rule 9 in Wave 9:** `052` redefines `reset_demo()` to restore the demo's frozen counts and pins the new source's
 hash, as `051` pinned `043`'s. After `052`, do not re-run `051`.
 
-**Shared files:** `vercel.json` (49); `globals.css` (50 replaces the tiles' block); `scripts/local-db.sh` (49);
+**Shared files:** `vercel.json` (49); `globals.css` (50 replaces the tiles' block); `scripts/local-db.sh` (49, 50);
 `src/app/admin/pairings/page.tsx` (50, Lane C's own).
 
 ## How a wave runs
@@ -314,7 +317,7 @@ change what the next one needs.
 **Script numbers after Wave 5:** Wave 3 uses `027` (B), `028`-`029` (C) and `036` (C); Wave 4 uses `037` (C), `038`
 (B) and `039` (D); Wave 5 uses `040` (C) and `041` (B); Wave 6 uses `042` (D), `043` (B), `044` and `045` (C).
 Still reserved and unused: `024` A. `046` is the demo's extra teachers (outside a wave); Wave 7 uses `047` (D) and
-`048`-`050` (C); Wave 8 uses `051` (B); Wave 9 uses `052` (C). New ones start at `053`.
+`048`-`050` (C); Wave 8 uses `051` (B); Wave 9 uses `052` and `053` (C). New ones start at `054`.
 
 ## Rules for every lane
 

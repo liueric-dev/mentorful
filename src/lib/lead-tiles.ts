@@ -1,60 +1,18 @@
 /**
- * The leadership page's five tiles (requirement D9, task 47): what each tile and its view show, worked out from
- * what the page loaded. Pure, so `npm test` covers every state on the "every state" board.
- *
- * One tile per moment in a principal's year, in year order, never moving:
- *   1. Before a cycle: who should work with whom?       (pairings across departments; not hidden, P1's note)
- *   2. During a cycle: are we on pace?                   (visit_pace(), 048: steps of 5, D10)
- *   3. At the end of a cycle: what do I tell staff?      (completion_totals, professional_learning_totals,
- *                                                          strategic_alignment, school_themes; three cycles)
- *   4. In the Culture Scan window: will enough answer?   (culture_scan_aggregate's count, links sent)
- *   5. Once a year: is our culture changing?             (the latest released wave against the one before)
- *
- * "Now" marks the moment the school is in (cycle-phase.ts for 1-3; an open survey for 4; 42 days after a wave's
- * close for 5). "Needs you" marks a tile only where a screen lets the lead act, and says what. The page opens on
- * `pickOpenTile`'s choice. Hidden values read as the database names them ("fewer than 5", "all but fewer than 5").
+ * The leadership page's pure pieces (tasks 47 and 50): department mixing (Plan), the pace (This cycle; visit_pace(),
+ * 048: steps of 5, D10), each cycle's figures (completion_totals, professional_learning_totals,
+ * strategic_alignment), the strengths (school_themes), the Culture Scan window and the latest wave against the one
+ * before. The tabs themselves (which opens, status lines, shares, month rows, tags) are in lead-tabs.ts. Pure, so
+ * `npm test` covers them. Hidden values read as the database names them ("fewer than 5", "all but fewer than 5").
  */
 
-import { PHASE_WINDOW_DAYS, daysBetween, type CyclePhase, type PhaseCycle } from "./cycle-phase.ts";
+import { PHASE_WINDOW_DAYS, daysBetween } from "./cycle-phase.ts";
 import { showCycleDate } from "./cycles.ts";
-import { HIDDEN_LABEL, wholePercent, type HiddenReason } from "./admin-metrics.ts";
+import type { HiddenReason } from "./admin-metrics.ts";
 import { compareWaves, type DimensionChange, type WaveComparison } from "./report/compare.ts";
 import { DIMENSION_LABEL, type Dimension, type ReportStats } from "./report/stats.ts";
 import type { ReportSurvey } from "./report/load.ts";
 import type { SchoolThemes } from "./school-themes.ts";
-import { creditNeeds } from "./pd-credit.ts";
-
-export type TileId = 1 | 2 | 3 | 4 | 5;
-export const TILE_IDS: readonly TileId[] = [1, 2, 3, 4, 5];
-
-export const TILE_MOMENT: Record<TileId, string> = {
-  1: "Before a cycle",
-  2: "During a cycle",
-  3: "End of a cycle",
-  4: "Culture Scan window",
-  5: "Once a year",
-};
-
-export const TILE_QUESTION: Record<TileId, string> = {
-  1: "Who should work with whom?",
-  2: "Are we on pace?",
-  3: "What do I tell staff and the district?",
-  4: "Will enough teachers answer?",
-  5: "Is our culture changing?",
-};
-
-/** What a tile shows in the strip: one headline, a label under it, a line, and its tags. */
-export type TileModel = {
-  id: TileId;
-  headline: string;
-  /** Under the headline (e.g. "department pairs never paired"), or null. */
-  label: string | null;
-  /** The tile's line. */
-  line: string | null;
-  now: boolean;
-  /** "Needs you" with what, or null. */
-  needs: string | null;
-};
 
 /** "not set up on this site yet" (a function not on live yet) or "isn't available right now" (any other error). */
 export const NOT_SET_UP = "not set up on this site yet";
@@ -76,15 +34,13 @@ export function numberWord(n: number): string {
   return Number.isInteger(n) && n >= 0 && n < WORDS.length ? WORDS[n] : String(n);
 }
 
-const plural = (n: number, one: string, many: string) => (n === 1 ? one : many);
-
 /** "Dec 20" for a `YYYY-MM-DD`. */
 export function shortDate(value: string | null): string | null {
   const full = showCycleDate(value);
   return full ? full.replace(/, \d{4}$/, "") : null;
 }
 
-// ------------------------------------------------------------------------------------------------ tile 1
+// ------------------------------------------------------------------------------------------------ department mixing
 
 export type MixTeacher = { id: string; first_name: string | null; last_name: string | null; department: string | null };
 export type MixPairing = { id: string; cycle_id: string | null; host_id: string; visitor_id: string };
@@ -199,76 +155,7 @@ export function departmentMixing(
   };
 }
 
-/** One department, for the chips: its teachers, pairs inside, the departments it has never worked with, and its
- * most frequent partners (up to three, most pairs first, then name). */
-export function departmentFocus(mix: Mixing, name: string) {
-  const d = mix.departments.find((x) => x.name === name);
-  if (!d) return null;
-  const never = mix.never.filter(([a, b]) => a === name || b === name).map(([a, b]) => (a === name ? b : a));
-  const often = mix.edges
-    .filter((e) => e.a === name || e.b === name)
-    .map((e) => ({ name: e.a === name ? e.b : e.a, pairs: e.pairs }))
-    .sort((x, y) => y.pairs - x.pairs || byName(x.name, y.name))
-    .slice(0, 3);
-  return { name, teachers: d.teachers, inside: mix.inside[name] ?? 0, never, often };
-}
-
-/** The department a `?dept=` names, if it is one of the school's. */
-export function parseDept(param: string | string[] | undefined, mix: Mixing): string | null {
-  if (typeof param !== "string") return null;
-  return mix.departments.some((d) => d.name === param) ? param : null;
-}
-
-export function tile1(input: {
-  mix: Mixing;
-  phase: CyclePhase<PhaseCycle>;
-  cycleCount: number;
-  /** Approved pairs of the next cycle, when there is one. */
-  nextPairs: number;
-  /** Pending pairing requests (all cycles). */
-  pending: number;
-}): TileModel {
-  const { mix, phase, pending } = input;
-  const now = phase.nowTile === 1;
-  // Pairing requests mark the running cycle's tile (2), else this one.
-  const needs = pending > 0 && !phase.running ? `${pending} pairing ${plural(pending, "request", "requests")}` : null;
-  const base = { id: 1 as const, now, needs };
-
-  if (input.cycleCount === 0) {
-    return {
-      ...base,
-      headline: `${mix.teachers} ${plural(mix.teachers, "teacher", "teachers")}`,
-      label: `in ${mix.departments.length} ${plural(mix.departments.length, "department", "departments")} · no one paired yet`,
-      line: "Create your first cycle",
-    };
-  }
-  if (!mix.ready) {
-    return {
-      ...base,
-      headline: "—",
-      label: `${mix.unassigned} of ${mix.teachers} teachers have no department`,
-      line: "Mixing shows once departments are set",
-    };
-  }
-  if (now && phase.next) {
-    const starts = showCycleDate(phase.next.starts_at);
-    return {
-      ...base,
-      headline: `${input.nextPairs} ${plural(input.nextPairs, "pair", "pairs")}`,
-      label: `approved for ${phase.next.name}${starts ? `, starting ${starts}` : ""}`,
-      line: `${mix.never.length} department ${plural(mix.never.length, "pair", "pairs")} never paired`,
-    };
-  }
-  const latest = mix.perCycle[mix.perCycle.length - 1] ?? null;
-  return {
-    ...base,
-    headline: String(mix.never.length),
-    label: `department ${plural(mix.never.length, "pair", "pairs")} never paired`,
-    line: latest ? `${latest.across} of ${latest.total} pairs crossed departments in ${latest.name}` : null,
-  };
-}
-
-// ------------------------------------------------------------------------------------------------ tile 2
+// ------------------------------------------------------------------------------------------------ the pace
 
 export type PaceStep = { week: string; visits: number };
 export type Pace = { pairs: number; visits: number; steps: PaceStep[] };
@@ -374,166 +261,18 @@ export function flatSentence(stretches: readonly FlatStretch[]): string | null {
   return `The line was flat ${joined}.`;
 }
 
-export type PaceView =
-  | { kind: "no-cycle" }
-  | {
-      kind: "cycle";
-      cycle: PhaseCycle;
-      ended: boolean;
-      pairs: number;
-      visits: number;
-      /** visit_pace() unavailable: the counts come from completion_totals() and the pairings read. */
-      line: Unavailable | { weeks: PaceWeek[]; flats: FlatStretch[]; flatText: string | null };
-      even: number | null;
-      behind: number | null;
-    };
-
-export function paceView(input: {
-  phase: CyclePhase<PhaseCycle>;
-  today: string;
-  pace: Pace | Unavailable | null;
-  /** Fallbacks when visit_pace() is unavailable: approved pairs read, completion_totals().visits. */
-  fallbackPairs: number;
-  fallbackVisits: number | null;
-}): PaceView {
-  const c = input.phase.paceCycle;
-  if (!c) return { kind: "no-cycle" };
-  const ended = c !== input.phase.running;
-  const pace = input.pace && !("unavailable" in input.pace) ? input.pace : null;
-  const pairs = pace ? pace.pairs : input.fallbackPairs;
-  const visits = pace ? pace.visits : (input.fallbackVisits ?? 0);
-  const even = ended ? null : evenPace(pairs, c.starts_at, c.ends_at, input.today);
-  const behind = even === null ? null : Math.max(even - visits, 0);
-  let line: Unavailable | { weeks: PaceWeek[]; flats: FlatStretch[]; flatText: string | null };
-  if (pace && c.starts_at) {
-    const lastDay = ended ? (c.ends_at ?? input.today) : input.today;
-    const weeks = paceWeeks(pace.steps, c.starts_at, c.ends_at && lastDay > c.ends_at ? c.ends_at : lastDay);
-    const flats = flatStretches(weeks);
-    line = { weeks, flats, flatText: flatSentence(flats) };
-  } else {
-    line =
-      input.pace && "unavailable" in input.pace
-        ? input.pace
-        : { unavailable: input.pace === null ? "not-set-up" : "error" };
-  }
-  return { kind: "cycle", cycle: c, ended, pairs, visits, line, even, behind };
-}
-
-export function tile2(view: PaceView, phase: CyclePhase<PhaseCycle>, pending: number): TileModel {
-  const now = phase.nowTile === 2;
-  const needs = pending > 0 && phase.running ? `${pending} pairing ${plural(pending, "request", "requests")}` : null;
-  const base = { id: 2 as const, now, needs, label: null };
-  if (view.kind === "no-cycle") return { ...base, headline: "No cycle yet", line: "Pace shows once a cycle starts" };
-  if (!view.ended && view.pairs === 0) {
-    return {
-      ...base,
-      headline: "0 pairs",
-      line: `approved in this cycle${pending > 0 ? ` · ${pending} ${plural(pending, "request", "requests")} waiting` : ""}`,
-    };
-  }
-  const headline = `${view.visits} of ${view.pairs}`;
-  if (view.ended) {
-    const end = shortDate(view.cycle.ends_at);
-    return { ...base, headline, line: `visits · ${view.cycle.name} ${end ? `ended ${end}` : "has ended"}` };
-  }
-  // P10: never "ahead".
-  const line =
-    view.behind === null
-      ? "visits so far"
-      : view.behind > 0
-        ? `visits · ${view.behind} behind an even pace`
-        : "visits · on an even pace";
-  return { ...base, headline, line };
-}
-
-// ------------------------------------------------------------------------------------------------ tile 3
-
-/** One figure of one cycle on tile 3: a number, a hidden band, or not available. */
-export type Figure =
-  | { kind: "value"; value: number; text: string }
-  | { kind: "hidden"; text: string }
-  | { kind: "none"; text: string };
-
-export type CycleFigures = {
-  cycle: PhaseCycle & { strategic_priority?: string | null };
-  visits: Figure;
-  takingPart: Figure;
-  hours: Figure;
-  priority: Figure;
-  /** The cycle's priority, as alignment names it. */
-  priorityName: string | null;
-};
-
-const value = (n: number, text = String(n)): Figure => ({ kind: "value", value: n, text });
-const hiddenFig = (reason: unknown): Figure => ({
-  kind: "hidden",
-  text: reason === "most" ? HIDDEN_LABEL.most : reason === "secondary" ? HIDDEN_LABEL.secondary : HIDDEN_LABEL.few,
-});
-const none = (text: string): Figure => ({ kind: "none", text });
-const unavailableFig = (u: Unavailable) => none(unavailableText(u));
+// ------------------------------------------------------------------------------------------------ function results and strengths
 
 export type RpcResult = { data: unknown } | Unavailable;
 
-function obj(r: RpcResult): Record<string, unknown> | Unavailable {
-  if ("unavailable" in r) return r;
-  const d = r.data;
-  return d && typeof d === "object" && !Array.isArray(d) ? (d as Record<string, unknown>) : { unavailable: "error" };
-}
-
 const isInt = (v: unknown): v is number => typeof v === "number" && Number.isInteger(v) && v >= 0;
-
-/** Tile 3's four figures for one cycle, from the three functions' answers. */
-export function cycleFigures(
-  cycle: CycleFigures["cycle"],
-  completion: RpcResult,
-  learning: RpcResult,
-  alignment: RpcResult,
-): CycleFigures {
-  const c = obj(completion);
-  const l = obj(learning);
-  const a = obj(alignment);
-
-  let visits: Figure;
-  let takingPart: Figure;
-  if ("unavailable" in c) {
-    visits = unavailableFig(c as Unavailable);
-    takingPart = visits;
-  } else {
-    visits = isInt(c.visits) ? value(c.visits) : none(NOT_AVAILABLE);
-    const hidden = (c.hidden ?? {}) as Record<string, unknown>;
-    if (!("taking_part" in c)) takingPart = none(NOT_SET_UP);
-    else if (c.taking_part === null) takingPart = hiddenFig(hidden.taking_part);
-    else takingPart = isInt(c.taking_part) ? value(c.taking_part) : none(NOT_AVAILABLE);
-  }
-
-  let hours: Figure;
-  if ("unavailable" in l) hours = unavailableFig(l as Unavailable);
-  else if (l.hours === null) hours = hiddenFig(((l.hidden ?? {}) as Record<string, unknown>).hours);
-  else hours = typeof l.hours === "number" && Number.isFinite(l.hours) ? value(l.hours, l.hours.toFixed(1)) : none(NOT_AVAILABLE);
-
-  let priority: Figure;
-  let priorityName: string | null = cycle.strategic_priority?.trim() || null;
-  if ("unavailable" in a) priority = unavailableFig(a as Unavailable);
-  else {
-    priorityName = typeof a.priority === "string" && a.priority.trim() ? a.priority.trim() : priorityName;
-    const hidden = (a.hidden ?? {}) as Record<string, unknown>;
-    if (!priorityName) priority = none("no priority set");
-    else if (a.submitted === null) priority = hiddenFig("few");
-    else if (a.aligned === null) priority = hiddenFig(hidden.aligned);
-    else if (isInt(a.submitted) && isInt(a.aligned) && a.submitted > 0 && a.aligned <= a.submitted) {
-      priority = value(Math.round((a.aligned / a.submitted) * 100), wholePercent(a.aligned, a.submitted));
-    } else priority = none(NOT_AVAILABLE);
-  }
-
-  return { cycle, visits, takingPart, hours, priority, priorityName };
-}
 
 export type StrengthsView =
   | { kind: "none"; text: string }
   | { kind: "few" }
   | { kind: "strengths"; shown: { tag: string; count: number }[]; otherLine: string | null };
 
-/** "What teachers noticed in each other": the shown strengths, then "The other ten: fewer than 5 each". */
+/** "What teachers noticed in each other": the shown strengths, then "The other ten strengths: fewer than 5 records each". */
 export function strengthsView(themes: SchoolThemes | Unavailable | null): StrengthsView {
   if (themes === null) return { kind: "none", text: NOT_AVAILABLE };
   if ("unavailable" in themes) return { kind: "none", text: unavailableText(themes) };
@@ -543,44 +282,11 @@ export function strengthsView(themes: SchoolThemes | Unavailable | null): Streng
   return {
     kind: "strengths",
     shown,
-    otherLine: rest > 0 ? `The other ${numberWord(rest)}: fewer than 5 each.` : null,
+    otherLine: rest > 0 ? `The other ${numberWord(rest)} strengths: fewer than 5 records each.` : null,
   };
 }
 
-export type CycleEndView =
-  | { kind: "none-ended"; running: PhaseCycle | null }
-  | { kind: "cycles"; cycles: CycleFigures[]; strengths: StrengthsView };
-
-/**
- * `figures` oldest first, the latest ended cycle last (up to three). `creditWaiting` is the school's PD credit
- * requests waiting for a decision (task 48, H7; any cycle): "Needs you · 2 credit requests". Null or 0 adds no tag
- * (none waiting, or script 051 not on the site yet).
- */
-export function tile3(view: CycleEndView, phase: CyclePhase<PhaseCycle>, creditWaiting: number | null = null): TileModel {
-  const base = { id: 3 as const, now: phase.nowTile === 3, needs: creditNeeds(creditWaiting ?? 0), label: null };
-  if (view.kind === "none-ended") {
-    const end = view.running ? showCycleDate(view.running.ends_at) : null;
-    return {
-      ...base,
-      headline: "No cycle has ended",
-      line: view.running && end ? `${view.running.name} ends ${end}` : null,
-    };
-  }
-  const latest = view.cycles[view.cycles.length - 1];
-  const before = view.cycles.length > 1 ? view.cycles[view.cycles.length - 2] : null;
-  if (latest.visits.kind !== "value") return { ...base, headline: "Visits", line: latest.visits.text };
-  const v = latest.visits.value;
-  let line: string;
-  if (!before) line = "first cycle: nothing to compare yet";
-  else if (before.visits.kind !== "value") line = `${before.cycle.name}: ${before.visits.text}`;
-  else {
-    const u = before.visits.value;
-    line = v > u ? `up from ${u}` : v < u ? `down from ${u}` : `same as ${before.cycle.name}`;
-  }
-  return { ...base, headline: `${v} ${plural(v, "visit", "visits")}`, line };
-}
-
-// ------------------------------------------------------------------------------------------------ tile 4
+// ------------------------------------------------------------------------------------------------ the Culture Scan window
 
 /** A survey's counts from culture_scan_aggregate(): status, respondents, headcount and floor. */
 export type ScanCounts = { status: "open" | "below-floor" | "released"; n: number; headcount: number; floor: number };
@@ -645,46 +351,7 @@ export function scanWindowView(input: ScanWindowInput): ScanWindowView {
   return { kind: "none" };
 }
 
-export function tile4(view: ScanWindowView, demo: boolean): TileModel {
-  const base = { id: 4 as const, label: null };
-  if (view.kind === "none") {
-    return { ...base, now: false, needs: null, headline: "No Culture Scan yet", line: "Start one from Culture Scan" };
-  }
-  if (view.kind === "closed") {
-    const { survey, counts } = view.lastClosed;
-    const wave = survey.wave === null ? "the last scan" : `wave ${survey.wave}`;
-    if ("unavailable" in counts) return { ...base, now: false, needs: null, headline: "No scan open", line: unavailableText(counts) };
-    if (counts.status === "below-floor") {
-      return { ...base, now: false, needs: null, headline: "No report", line: `${wave} closed with ${counts.n} of ${counts.floor} needed` };
-    }
-    return { ...base, now: false, needs: null, headline: "No scan open", line: `last: ${wave}, ${counts.n} answered` };
-  }
-
-  const { counts, notSent, closesInDays } = view;
-  if ("unavailable" in counts) return { ...base, now: true, needs: null, headline: "Scan open", line: unavailableText(counts) };
-  const below = counts.n < counts.floor;
-  let needs: string | null = null;
-  if (notSent !== null && notSent > 0) needs = `${notSent} ${plural(notSent, "link", "links")}`;
-  else if (below && closesInDays !== null && closesInDays <= 7) needs = `closes in ${closesInDays} ${plural(closesInDays, "day", "days")}`;
-  else if (!below && closesInDays === null && !demo) needs = "close it to release";
-
-  if (!below) {
-    return {
-      ...base,
-      now: true,
-      needs,
-      headline: `${counts.n} answers`,
-      line: closesInDays === null ? "enough for a report · close it to release" : `enough for a report · closes in ${closesInDays} ${plural(closesInDays, "day", "days")}`,
-    };
-  }
-  let tail: string;
-  if (notSent !== null && notSent > 0) tail = `${notSent} ${plural(notSent, "link", "links")} not sent`;
-  else if (closesInDays !== null) tail = `closes in ${closesInDays} ${plural(closesInDays, "day", "days")}`;
-  else tail = "no close date";
-  return { ...base, now: true, needs, headline: `${counts.n} of ${counts.floor}`, line: `answers needed · ${tail}` };
-}
-
-// ------------------------------------------------------------------------------------------------ tile 5
+// ------------------------------------------------------------------------------------------------ the latest result
 
 export type Released = { survey: ReportSurvey; closesAt: string | null; stats: ReportStats };
 
@@ -719,8 +386,11 @@ export function cultureView(input: {
 
 const mean2 = (x: number) => x.toFixed(2);
 
-export function tile5(view: CultureView, now: Date): TileModel {
-  const base = { id: 5 as const, needs: null, label: null };
+/** The latest result's headline (tile 5 of task 47): what changed, and whether it was released in the last 42 days. */
+export type ScanHeadline = { headline: string; line: string | null; now: boolean };
+
+export function tile5(view: CultureView, now: Date): ScanHeadline {
+  const base = {};
   if (view.kind === "none") {
     return {
       ...base,
@@ -756,29 +426,6 @@ export function tile5(view: CultureView, now: Date): TileModel {
     headline: `${DIMENSION_LABEL[top.dimension as Dimension]} ${top.label}${more > 0 ? ` +${more} more` : ""}`,
     line: `${mean2(top.earlier)} → ${mean2(top.later)}${more === 0 ? " · the rest within noise" : ""}`,
   };
-}
-
-// ------------------------------------------------------------------------------------------------ the page
-
-/**
- * Which tile opens with no `?tile`: a Now tile that also Needs you (cycle tiles before tile 4); else the Now cycle
- * tile; else tile 4 if Now, else tile 5 if Now; else tile 1.
- */
-export function pickOpenTile(tiles: readonly TileModel[]): TileId {
-  const byId = (id: TileId) => tiles.find((t) => t.id === id);
-  for (const id of [1, 2, 3, 4, 5] as TileId[]) {
-    const t = byId(id);
-    if (t?.now && t.needs) return id;
-  }
-  for (const id of [1, 2, 3] as TileId[]) if (byId(id)?.now) return id;
-  if (byId(4)?.now) return 4;
-  if (byId(5)?.now) return 5;
-  return 1;
-}
-
-/** `?tile=` as a tile, or null. */
-export function parseTile(param: string | string[] | undefined): TileId | null {
-  return typeof param === "string" && /^[1-5]$/.test(param) ? (Number(param) as TileId) : null;
 }
 
 export type { HiddenReason };

@@ -8,6 +8,7 @@ import {
   isRlsRefusal,
   pairableColleagues,
   pickActiveCycle,
+  requestCycle,
   requestCycleRefusal,
   requestStatusLabel,
   validatePairingRequest,
@@ -159,4 +160,57 @@ test("requestCycleRefusal: an active cycle past its end date takes no requests (
   assert.equal(requestCycleRefusal({ name: "Spring", status: "active", ends_at: null }, "2099-01-01"), null);
   assert.equal(requestCycleRefusal({ name: null, status: "active", ends_at: "2020-01-01" }, "2026-01-01"),
     "This cycle has ended. Requests open when your school lead starts the next cycle.");
+});
+
+// ------------------------------------------------------------------ requestCycle (C14, task 50)
+
+const cyc = (id: string, status: string, starts_at: string | null, ends_at: string | null) => ({
+  id,
+  status,
+  starts_at,
+  ends_at,
+});
+
+test("requestCycle: a running active cycle", () => {
+  const running = cyc("run", "active", "2025-09-01", "2025-12-20");
+  const next = cyc("next", "upcoming", "2026-01-12", "2026-05-29");
+  assert.equal(requestCycle([running, next], "2025-11-01")?.id, "run");
+});
+
+test("requestCycle: an ended active cycle, with no next one", () => {
+  assert.equal(requestCycle([cyc("old", "active", "2025-09-01", "2025-12-20")], "2025-12-22"), null);
+});
+
+test("requestCycle: an ended active cycle, with a next one", () => {
+  const old = cyc("old", "active", "2025-09-01", "2025-12-20");
+  const next = cyc("next", "upcoming", "2026-01-12", "2026-05-29");
+  assert.equal(requestCycle([old, next], "2025-12-22")?.id, "next");
+});
+
+test("requestCycle: an upcoming next cycle and no active one", () => {
+  const done = cyc("done", "complete", "2025-01-21", "2025-05-30");
+  const next = cyc("next", "upcoming", "2026-01-12", "2026-05-29");
+  assert.equal(requestCycle([done, next], "2025-12-22")?.id, "next");
+});
+
+test("requestCycle: two upcoming, the earliest", () => {
+  const later = cyc("later", "upcoming", "2026-09-01", "2026-12-18");
+  const sooner = cyc("sooner", "upcoming", "2026-01-12", "2026-05-29");
+  assert.equal(requestCycle([later, sooner], "2025-12-22")?.id, "sooner");
+});
+
+test("requestCycle: none (complete, undated, already started, or no cycles)", () => {
+  assert.equal(requestCycle([], "2025-12-22"), null);
+  assert.equal(requestCycle(null, "2025-12-22"), null);
+  assert.equal(
+    requestCycle(
+      [
+        cyc("done", "complete", "2026-01-12", "2026-05-29"),
+        cyc("undated", "upcoming", null, null),
+        cyc("started", "upcoming", "2025-12-01", "2026-03-01"),
+      ],
+      "2025-12-22"
+    ),
+    null
+  );
 });

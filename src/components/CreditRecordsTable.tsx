@@ -4,7 +4,7 @@ import type { CreditRecord } from "@/lib/pd-credit";
 
 /**
  * The rows of a PD credit request (H7, task 48): role, partner, visit, debrief, minutes. What the teacher reviews
- * before sending, and what the lead sees on tile 3; never what was written, the domain or the tags.
+ * before sending, and what the lead sees in Approvals; never what was written, the domain or the tags.
  */
 
 /** "Oct 16, 9:35 AM – 10:15 AM"; "—" with no date. */

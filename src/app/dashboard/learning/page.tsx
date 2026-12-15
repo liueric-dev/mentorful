@@ -73,7 +73,7 @@ export default async function LearningPage({
           </div>
           <p className="pd-lede">
             Each visit you hosted or made, with its minutes.
-            {credits ? " Send a finished cycle’s hours to your school lead for PD credit." : null}
+            {credits ? " Send a finished cycle’s PD hours to your school lead." : null}
           </p>
         </header>
 

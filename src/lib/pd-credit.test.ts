@@ -8,7 +8,6 @@ import {
   creditByCycle,
   creditDay,
   creditErrorMessage,
-  creditNeeds,
   firstName,
   leadCreditView,
   leadsSentence,
@@ -302,9 +301,6 @@ test("the lead: waiting oldest first, decided newest first, Needs you, the summa
   assert.deepEqual(v.decided.map((q) => q.id), [PRIYA_APPROVED.id]);
   const returned = { ...liam, id: "r", status: "returned" as const, decided_at: "2025-12-22T10:00:00Z" };
   assert.deepEqual(leadCreditView([PRIYA_APPROVED, returned]).decided.map((q) => q.id), ["r", PRIYA_APPROVED.id]);
-  assert.equal(creditNeeds(2), "2 credit requests");
-  assert.equal(creditNeeds(1), "1 credit request");
-  assert.equal(creditNeeds(0), null);
   assert.equal(requestSummary(grace), "Fall 2025 · 3 records · 150 min (2.5 h)");
   assert.equal(firstName("Grace Clark"), "Grace");
 });
@@ -314,6 +310,6 @@ test("creditErrorMessage: the database's words for its refusals; not set up befo
     creditErrorMessage({ code: "22023", message: "There are no new hours to send for Fall 2024." }),
     "There are no new hours to send for Fall 2024."
   );
-  assert.equal(creditErrorMessage({ code: "PGRST202", message: "x" }), "PD credit requests aren’t set up on this site yet.");
+  assert.equal(creditErrorMessage({ code: "PGRST202", message: "x" }), "Sending PD hours isn’t set up on this site yet.");
   assert.equal(creditErrorMessage({ code: "XX000", message: "boom" }), "Couldn’t save that: boom");
 });

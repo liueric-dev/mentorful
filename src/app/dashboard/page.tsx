@@ -8,6 +8,7 @@ import ConversationJournal, { type JournalLog } from "./ConversationJournal";
 import JournalHashOpener from "./JournalHashOpener";
 import VisitCards, { firstName, fullName, type Colleague } from "./VisitCards";
 import YourSchoolCard from "./YourSchoolCard";
+import SuggestForm from "./SuggestForm";
 import {
   DOMAIN_LABEL,
   ARCHETYPE_LABEL,
@@ -18,12 +19,13 @@ import {
 import { defaultStrategicTag } from "@/lib/strategic-tag";
 import { pickOpenSurvey } from "@/lib/survey-link";
 import { pickCurrentCycle } from "@/lib/cycles";
-import { canRequestPairing, pairableColleagues, pickActiveCycle } from "@/lib/pairings";
+import { canRequestPairing, pairableColleagues, requestCycle } from "@/lib/pairings";
 import { cycleLine, visitSection, type VcPairing } from "@/lib/visit-cards";
 import { timesOf, hasTimes, type ActivityTimes } from "@/lib/activity-time";
 import { parseSchoolScan, unreleasedWaveAfter } from "@/lib/school-scan";
 import { parseSchoolThemes } from "@/lib/school-themes";
 import { DEMO_SCHOOL_ID } from "@/lib/demo";
+import { mySuggestions, nextCycleSentence, showsNextCycle } from "@/lib/next-cycle";
 
 export const dynamic = "force-dynamic";
 
@@ -194,7 +196,8 @@ export default async function DashboardPage({
   const surveys = (surveyRows ?? []) as SurveyRow[];
   const logs = (logRows ?? []) as JournalLog[];
   const currentCycle = pickCurrentCycle(cycles);
-  const activeCycle = pickActiveCycle(cycles);
+  // Where a request goes (C14, task 50): the active cycle while it runs, else the next one to start.
+  const askCycle = requestCycle(cycles, today);
   const cyclePriority = new Map(cycles.map((c) => [c.id, c.strategic_priority]));
 
   const emails = new Map<string, string>();
@@ -237,7 +240,7 @@ export default async function DashboardPage({
     ? visitSection({
         meId: me.id,
         cycle: currentCycle,
-        activeCycleId: activeCycle?.id ?? null,
+        activeCycleId: askCycle?.id ?? null,
         today,
         pairings,
         logs,
@@ -249,7 +252,25 @@ export default async function DashboardPage({
     name: fullName(p),
     department: p.department,
   }));
-  const requestTag = defaultStrategicTag(null, activeCycle?.strategic_priority ?? null);
+  const requestTag = defaultStrategicTag(null, askCycle?.strategic_priority ?? null);
+
+  // C14: while the request cycle is one that hasn't started, one line about it under the visit cards, with the
+  // teacher's own suggestions for it (one per role, no status) and "+ Suggest a colleague".
+  const nextCycle = isTeacher && askCycle && showsNextCycle(askCycle, currentCycle?.id ?? null, today) ? askCycle : null;
+  const nextLine = nextCycle
+    ? (() => {
+        const mine = mySuggestions(pairings, me.id, nextCycle.id);
+        const partner = (p: PairingRow | null, other: "host_id" | "visitor_id") =>
+          p ? fullName(people.get(p[other] ?? "")) : null;
+        return nextCycleSentence({
+          cycleName: nextCycle.name,
+          startsAt: nextCycle.starts_at,
+          today,
+          visit: partner(mine.visit, "host_id"),
+          host: partner(mine.host, "visitor_id"),
+        });
+      })()
+    : null;
 
   // For the journal: colleagues' names, cycles' names and each pairing's domain (the edit form's fallback for a
   // draft saved without one, V11).
@@ -312,6 +333,15 @@ export default async function DashboardPage({
               colleagues={colleagues}
               defaultTag={requestTag}
             />
+
+            {nextCycle && nextLine ? (
+              <section className="nc-line" aria-label={`Pairing for ${nextCycle.name}`}>
+                <p>
+                  <b>{nextLine.lead}</b> {nextLine.rest}
+                </p>
+                <SuggestForm colleagues={colleagues} askTag={!nextCycle.strategic_priority?.trim()} />
+              </section>
+            ) : null}
 
             {openSurveyId ? <CultureScanCard surveyId={openSurveyId} /> : null}
 
