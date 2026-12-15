@@ -187,6 +187,60 @@ task 44); a debrief can't be dated before its visit (task 42, a CHECK and the fo
 request whose permission check runs while the lead is promoting that person can still land; the lead demotes,
 decides the request, then promotes again.
 
+## Wave 7
+
+| Task | Requirement | Lane | Session | Script | Depends on |
+|---|---|---|---|---|---|
+| [46](46-teacher-dashboard-layout.md) | The teacher dashboard, organised around the cycle's two visits; partners' email (T7, T1, T5, C3, C13) | D | 1 | `047` | none |
+| [47](47-leadership-tiles.md) | The leadership page as five tiles, one per moment in a principal's year (D9, D10, C13, S14, P18, M8) | C | 2 | `048`, `049`, `050` | none |
+
+**Decided 2026-12-14 for this wave** (by the developer, from the mockups at
+https://claude.ai/artifact/NsTD5HcHUBz43YMpymsaM3, page "The picks, corrected", and two data passes):
+- **Task 46:** layout A with A2's visit cards. A visit is done when its pairing has a submitted record, and the
+  teacher's page drops "Debrief written". Pairing requests are made from an empty visit card. Teachers see their
+  partners' email addresses only. No date proposals or chat.
+- **Task 47:** Alt 2, five fixed tiles. The page opens on the tile that needs the lead now. The pace line moves in
+  steps of 5 by submission week. Past cycles are shown as counts, not percentages. The cycle picker and the
+  participation table go.
+- **Both:** a cycle has ended when its end date has passed (C13). Both tasks add `cycleHasEnded` to
+  `src/lib/cycles.ts`; the second to merge keeps one copy.
+
+**Shared files:**
+- `src/lib/cycles.ts` (both add the same function);
+- `src/lib/demo.ts` (task 47 adds `DEMO_TODAY`);
+- `src/app/globals.css` (each its own block);
+- `scripts/local-db.sh` (each its own entries);
+- `docs/REQUIREMENTS.md` and CLAUDE.md (each its own rows).
+
+`src/app/admin/page.tsx` and `/admin/pairings` are Lane C's; `src/app/dashboard/page.tsx` is Lane D's (rule 7).
+
+**Applying on live, in this order:**
+1. `047` and `048`: functions only, no reset needed around them.
+2. `049`: adds a column and redefines `038`'s and `039`'s functions; no reset needed.
+3. `050`: right after a `reset_demo()` (demo data, in public and the snapshot).
+
+Both pages work before their scripts (a missing function shows "not set up on this site yet" or leaves its part out),
+so the code can merge first.
+
+**Rule 9 in Wave 7:** not needed. `047`-`049` add no visitor write that outlives the reset. `050` changes the demo's
+data in both places, and the reset is unchanged.
+
+## Wave 8
+
+| Task | Requirement | Lane | Session | Script | Depends on |
+|---|---|---|---|---|---|
+| [48](48-pd-credit-requests.md) | A teacher sends an ended cycle's hours to the school lead, who approves or returns them (H7, P19; D4 loosened) | B | 1 | `051` | 46, 47 |
+
+**Decided 2026-12-14** (by the developer): the teacher asks (not automatic on submit). The request is a frozen copy,
+with no text, domain or tags. The lead sees only sent requests. The teacher can withdraw a request until it is
+decided. A return needs a note. The words promise no credit.
+
+**Applying on live:** `051` right after a `reset_demo()`, with `050` already applied (its preflight checks).
+
+**Rule 9 in Wave 8:** `051` redefines `reset_demo()` (adds `demo_baseline.pd_credit_requests`, deletes the demo
+school's requests before cycles, returns `pd_requests_deleted`) and pins the new source's hash, as `043` pinned
+`038`'s. After `051`, do not re-run `043`.
+
 ## How a wave runs
 
 One coordinator session runs a wave; the user does not manage a terminal per lane.
@@ -220,7 +274,8 @@ change what the next one needs.
 
 **Script numbers after Wave 5:** Wave 3 uses `027` (B), `028`-`029` (C) and `036` (C); Wave 4 uses `037` (C), `038`
 (B) and `039` (D); Wave 5 uses `040` (C) and `041` (B); Wave 6 uses `042` (D), `043` (B), `044` and `045` (C).
-Still reserved and unused: `024` A. New ones start at `046`.
+Still reserved and unused: `024` A. `046` is the demo's extra teachers (outside a wave); Wave 7 uses `047` (D) and
+`048`-`050` (C); Wave 8 uses `051` (B). New ones start at `052`.
 
 ## Rules for every lane
 
