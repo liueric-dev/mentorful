@@ -2,13 +2,12 @@ import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import SiteHeader from "@/components/SiteHeader";
 import CultureScanCard from "./CultureScanCard";
-import CycleStatusCard from "./CycleStatusCard";
 import LearningCard from "./LearningCard";
-import CultureScanScores from "@/components/CultureScanScores";
-import SchoolThemesCard from "./SchoolThemesCard";
-import LogConversationForm from "./LogConversationForm";
-import PairingRequests from "./PairingRequests";
+import LogConversationForm, { type PairOption } from "./LogConversationForm";
 import ConversationJournal, { type JournalLog } from "./ConversationJournal";
+import JournalHashOpener from "./JournalHashOpener";
+import VisitCards, { firstName, fullName, type Colleague } from "./VisitCards";
+import YourSchoolCard from "./YourSchoolCard";
 import {
   DOMAIN_LABEL,
   ARCHETYPE_LABEL,
@@ -19,31 +18,33 @@ import {
 import { defaultStrategicTag } from "@/lib/strategic-tag";
 import { pickOpenSurvey } from "@/lib/survey-link";
 import { pickCurrentCycle } from "@/lib/cycles";
-import { cycleStatus, type StatusLog } from "@/lib/cycle-status";
-import { parseSchoolScan, schoolScanProps, schoolScanTitle } from "@/lib/school-scan";
+import { canRequestPairing, pairableColleagues, pickActiveCycle } from "@/lib/pairings";
+import { cycleLine, visitSection, type VcPairing } from "@/lib/visit-cards";
+import { timesOf, hasTimes, type ActivityTimes } from "@/lib/activity-time";
+import { parseSchoolScan, unreleasedWaveAfter } from "@/lib/school-scan";
 import { parseSchoolThemes } from "@/lib/school-themes";
+import { DEMO_SCHOOL_ID } from "@/lib/demo";
 
 export const dynamic = "force-dynamic";
 
 export const metadata = { title: "Your dashboard" };
 
 /**
- * The teacher's own view.
+ * The teacher's own view, organised around the cycle's visits (requirement T7, task 46): a main column (the visit
+ * cards, the Culture Scan banner while a survey is open, the journal) and a sidebar (about you, professional
+ * learning, your school).
  *
- * Everything runs on the session client. A teacher sees their own profile, the
- * colleagues they are paired with, and the conversation logs they are a party
- * to — no more, because 011's policies say so rather than because this page
- * remembers to filter. The queries below are written to be correct anyway; RLS
- * is the floor, not the plan.
+ * Everything runs on the session client. A teacher sees their own profile, the colleagues in faculty_directory,
+ * their own pairings and the conversation logs they are a party to — no more, because the policies say so rather
+ * than because this page remembers to filter. Partners' email addresses come from my_partner_emails() (script
+ * 047), partners only; before 047 is on live, or on an error, the cards show no Email button.
  *
- * Nothing here reads survey_responses. The Culture Scan is anonymous, and a
- * teacher's own answers are deliberately unrecoverable — see CLAUDE.md.
+ * The reads run in two rounds, each in parallel: everything that needs only the reader's profile, then what needs
+ * the first round (the records' times, the current cycle's themes).
+ *
+ * Nothing here reads survey_responses. The Culture Scan is anonymous, and a teacher's own answers are deliberately
+ * unrecoverable — see CLAUDE.md.
  */
-
-function fullName(p: { first_name: string | null; last_name: string | null } | null) {
-  if (!p) return "A colleague";
-  return [p.first_name, p.last_name].filter(Boolean).join(" ").trim() || "A colleague";
-}
 
 type Profile = {
   id: string;
@@ -55,6 +56,27 @@ type Profile = {
   inspiration: string | null;
   strength_tags: unknown;
   school_id: string | null;
+  role: string | null;
+};
+
+type CycleRow = {
+  id: string;
+  name: string;
+  status: string | null;
+  starts_at: string | null;
+  ends_at: string | null;
+  created_at: string | null;
+  strategic_priority: string | null;
+};
+
+type PairingRow = VcPairing & { strategic_tag: string | null };
+
+type SurveyRow = {
+  id: string;
+  wave: number | null;
+  status: string | null;
+  closes_at: string | null;
+  created_at: string | null;
 };
 
 /** Messages another page can send a reader here with, as ?notice=<key>. */
@@ -69,9 +91,9 @@ const NOTICES: Record<string, string> = {
 export default async function DashboardPage({
   searchParams,
 }: {
-  searchParams: Promise<{ notice?: string | string[] }>;
+  searchParams: Promise<{ notice?: string | string[]; log?: string | string[] }>;
 }) {
-  const { notice: noticeKey } = await searchParams;
+  const { notice: noticeKey, log: logParam } = await searchParams;
   const notice = typeof noticeKey === "string" ? NOTICES[noticeKey] : undefined;
 
   const supabase = await createClient();
@@ -83,7 +105,7 @@ export default async function DashboardPage({
   const { data: meRow } = await supabase
     .from("profiles")
     .select(
-      "id, first_name, last_name, department, teaching_style, archetype_id, inspiration, strength_tags, school_id"
+      "id, first_name, last_name, department, teaching_style, archetype_id, inspiration, strength_tags, school_id, role"
     )
     .eq("auth_user_id", user.id)
     .maybeSingle();
@@ -111,282 +133,268 @@ export default async function DashboardPage({
   }
 
   const myDomains = domainsForTags(me.strength_tags);
-  const myStyle = me.teaching_style
-    ? TEACHING_STYLE[me.teaching_style as TeachingStyle]
-    : null;
+  const myStyle = me.teaching_style ? TEACHING_STYLE[me.teaching_style as TeachingStyle] : null;
   const myArchetype = me.archetype_id ? ARCHETYPE_LABEL[me.archetype_id] : null;
+  const schoolId = me.school_id;
+  const now = new Date();
+  // A UTC YYYY-MM-DD, as the rest of the app (C13: a cycle has ended when its end date is before today).
+  const today = now.toISOString().slice(0, 10);
 
-  // Pairings the caller is in. RLS restricts these to their own either way.
-  const { data: pairingRows } = await supabase
-    .from("pairings")
-    .select("id, host_id, visitor_id, domain, strategic_tag, cycle_id, status")
-    .or(`host_id.eq.${me.id},visitor_id.eq.${me.id}`)
-    .eq("status", "approved");
+  // Round 1: everything that needs only the profile.
+  const [
+    { data: pairingRows },
+    { data: peopleRows },
+    { data: cycleRows },
+    { data: surveyRows },
+    { data: logRows },
+    { data: scanData },
+    { data: emailRows },
+  ] = await Promise.all([
+    // The caller's pairings, any status and cycle. RLS (011) restricts these to their own either way.
+    supabase
+      .from("pairings")
+      .select("id, host_id, visitor_id, domain, strategic_tag, cycle_id, status, requested_by, created_at")
+      .or(`host_id.eq.${me.id},visitor_id.eq.${me.id}`),
+    // Colleagues come from faculty_directory (031, 040): only the columns a colleague may see, this school only.
+    supabase
+      .from("faculty_directory")
+      .select("id, first_name, last_name, department, archetype_id, strength_tags, role")
+      .order("last_name")
+      .order("first_name"),
+    // The school's cycles ("same school reads cycles").
+    schoolId
+      ? supabase
+          .from("cycles")
+          .select("id, name, status, starts_at, ends_at, created_at, strategic_priority")
+          .eq("school_id", schoolId)
+      : Promise.resolve({ data: [] }),
+    // The school's surveys ("school members can read surveys"): the banner's open one (S6), and a newer closed
+    // one without a result.
+    schoolId
+      ? supabase.from("surveys").select("id, wave, status, closes_at, created_at").eq("school_id", schoolId)
+      : Promise.resolve({ data: [] }),
+    // The journal. 011 scopes this to logs the caller is host or visitor on.
+    supabase
+      .from("conversation_logs")
+      .select(
+        "id, pairing_id, cycle_id, domain, strategic_tag, vision, strength_noted, more_frequently, less_frequently, resources, status, submitted_at, created_at, host_id, visitor_id, logged_by, strength_tags"
+      )
+      .order("submitted_at", { ascending: false, nullsFirst: true })
+      .order("created_at", { ascending: false }),
+    // T2: the four means of the school's latest released survey (script 039), totals only. null when none is
+    // released; an error (say, before 039 is on live) shows nothing too.
+    schoolId ? supabase.rpc("school_culture_scan") : Promise.resolve({ data: null }),
+    // T5, T7: partners' addresses (script 047). An error (before 047 is on live) leaves no Email buttons.
+    supabase.rpc("my_partner_emails"),
+  ]);
 
-  const pairs = pairingRows ?? [];
-  const partnerIds = pairs.map((p) => (p.host_id === me.id ? p.visitor_id : p.host_id));
-
-  // Colleagues come from faculty_directory (031): only the columns a colleague
-  // may see, and only this school. profiles itself shows a teacher only their
-  // own row.
-  const { data: partnerRows } = partnerIds.length
-    ? await supabase
-        .from("faculty_directory")
-        .select("id, first_name, last_name, department, teaching_style, archetype_id, strength_tags")
-        .in("id", partnerIds)
-    : { data: [] };
-
-  // The school's cycles ("same school reads cycles"). V2: a log's strategic tag
-  // defaults to the pairing's tag, else its cycle's strategic priority (never
-  // the school's). T1: the current cycle, for the status card and the co-mentor
-  // list (a pairing's cycle is always in the pairing's school, 019).
-  const { data: cycleRows } = me.school_id
-    ? await supabase
-        .from("cycles")
-        .select("id, name, status, starts_at, ends_at, strategic_priority")
-        .eq("school_id", me.school_id)
-    : { data: [] };
-  const cycles = (cycleRows ?? []) as {
-    id: string;
-    name: string;
-    status: string | null;
-    starts_at: string | null;
-    ends_at: string | null;
-    strategic_priority: string | null;
-  }[];
-  const cyclePriority = new Map(cycles.map((c) => [c.id, c.strategic_priority]));
-  const currentCycle = pickCurrentCycle(cycles);
-  const cyclePairs = currentCycle ? pairs.filter((p) => p.cycle_id === currentCycle.id) : [];
-
-  const partners = new Map(
-    (partnerRows ?? []).map((p) => [p.id, p as unknown as Profile])
-  );
-
-  // The Culture Scan card links to the school's newest open survey (S6). Surveys
-  // are readable by the school's members ("school members can read surveys").
-  const { data: surveyRows } = me.school_id
-    ? await supabase
-        .from("surveys")
-        .select("id, wave, status, closes_at, created_at")
-        .eq("school_id", me.school_id)
-    : { data: [] };
-  const openSurveyId = pickOpenSurvey(surveyRows ?? [], new Date())?.id ?? null;
-
-  // T2: the four means of the school's latest released survey (script 039),
-  // totals only. null when none is released; an error (say, before 039 is on
-  // live) shows nothing too.
-  const { data: scanData } = me.school_id
-    ? await supabase.rpc("school_culture_scan")
-    : { data: null };
-  const schoolScan = parseSchoolScan(scanData);
-
-  // T2: themes for the current cycle (script 042): preset strength tags and domains on the school's submitted
-  // records, counts under 5 hidden. Fixed labels only. An error (say, before 042 is on live) shows nothing.
-  const { data: themesData } = currentCycle
-    ? await supabase.rpc("school_themes", { p_cycle: currentCycle.id })
-    : { data: null };
-  const schoolThemes = parseSchoolThemes(themesData);
-
-  // The journal. 011 scopes this to logs the caller is host or visitor on.
-  const { data: logRows } = await supabase
-    .from("conversation_logs")
-    .select(
-      "id, pairing_id, cycle_id, domain, strategic_tag, vision, strength_noted, more_frequently, less_frequently, resources, status, submitted_at, created_at, host_id, visitor_id, logged_by, strength_tags"
-    )
-    .order("submitted_at", { ascending: false, nullsFirst: true })
-    .order("created_at", { ascending: false });
-
+  const pairings = (pairingRows ?? []) as PairingRow[];
+  const people = new Map(((peopleRows ?? []) as Colleague[]).map((p) => [p.id, p]));
+  const cycles = (cycleRows ?? []) as CycleRow[];
+  const surveys = (surveyRows ?? []) as SurveyRow[];
   const logs = (logRows ?? []) as JournalLog[];
+  const currentCycle = pickCurrentCycle(cycles);
+  const activeCycle = pickActiveCycle(cycles);
+  const cyclePriority = new Map(cycles.map((c) => [c.id, c.strategic_priority]));
 
-  // T1: hosted, visited and debrief written in the current cycle (C5's rules).
-  const myCycleStatus = currentCycle
-    ? cycleStatus({
+  const emails = new Map<string, string>();
+  if (Array.isArray(emailRows)) {
+    for (const row of emailRows as { profile_id?: unknown; email?: unknown }[]) {
+      if (typeof row.profile_id === "string" && typeof row.email === "string" && row.email) {
+        emails.set(row.profile_id, row.email);
+      }
+    }
+  }
+
+  // Round 2: the records' times (H1, script 043: the times of exactly the records the reader can read) and the
+  // current cycle's themes (T2, script 042: preset tags and domains, counts under 5 hidden). An error shows no
+  // times, or no themes.
+  const [{ data: timeRows }, { data: themesData }] = await Promise.all([
+    logs.length > 0
+      ? supabase
+          .from("activity_times")
+          .select("log_id, visit_date, visit_start, visit_end, debrief_date, debrief_start, debrief_end")
+          .in(
+            "log_id",
+            logs.map((l) => l.id)
+          )
+      : Promise.resolve({ data: [] }),
+    currentCycle ? supabase.rpc("school_themes", { p_cycle: currentCycle.id }) : Promise.resolve({ data: null }),
+  ]);
+  const timesByLog = new Map<string, ActivityTimes>();
+  for (const row of timeRows ?? []) {
+    const t = timesOf(row);
+    if (t && hasTimes(t)) timesByLog.set(String((row as { log_id: unknown }).log_id), t);
+  }
+  const schoolScan = parseSchoolScan(scanData);
+  const schoolThemes = parseSchoolThemes(themesData);
+  const openSurveyId = pickOpenSurvey(surveys, now)?.id ?? null;
+  const unreleasedWave = unreleasedWaveAfter(surveys, schoolScan?.surveyId ?? null, now);
+
+  // The visit cards (T7): the current cycle's pairings, records and times.
+  const isTeacher = canRequestPairing(me.role);
+  const section = currentCycle
+    ? visitSection({
         meId: me.id,
-        cycleId: currentCycle.id,
-        pairings: pairs,
-        logs: (logRows ?? []) as StatusLog[],
+        cycle: currentCycle,
+        activeCycleId: activeCycle?.id ?? null,
+        today,
+        pairings,
+        logs,
+        timesByLog,
       })
     : null;
-  // For the journal: co-mentors' names, and each pairing's domain (the edit
-  // form's fallback for a draft saved without one, V11).
-  const names = new Map([...partners].map(([id, p]) => [id, fullName(p)]));
-  const pairDomains = new Map(pairs.map((p) => [p.id as string, p.domain as string | null]));
-
-  // The log form offers the current cycle's pairings only (task 38): a finished
-  // cycle's records stay as they are. Drafts on older pairings stay editable.
-  const pairOptions = cyclePairs.map((p) => ({
+  const colleagues = pairableColleagues([...people.values()], me.id).map((p) => ({
     id: p.id,
-    partnerName: fullName(partners.get(p.host_id === me.id ? p.visitor_id : p.host_id) ?? null),
-    domain: p.domain,
-    defaultTag: defaultStrategicTag(p.strategic_tag, cyclePriority.get(p.cycle_id)),
+    name: fullName(p),
+    department: p.department,
   }));
+  const requestTag = defaultStrategicTag(null, activeCycle?.strategic_priority ?? null);
+
+  // For the journal: colleagues' names, cycles' names and each pairing's domain (the edit form's fallback for a
+  // draft saved without one, V11).
+  const names = new Map([...people].map(([id, p]) => [id, fullName(p)]));
+  const cycleNames = new Map(cycles.map((c) => [c.id, c.name]));
+  const pairDomains = new Map(pairings.map((p) => [p.id, p.domain]));
+
+  // The log form offers the current cycle's approved pairings only (task 38): a finished cycle's records stay as
+  // they are. Drafts on older pairings stay editable.
+  const pairOptions: PairOption[] = currentCycle
+    ? pairings
+        .filter((p) => p.status === "approved" && p.cycle_id === currentCycle.id)
+        .map((p) => {
+          const partner = people.get((p.host_id === me.id ? p.visitor_id : p.host_id) ?? "");
+          return {
+            id: p.id,
+            partnerName: fullName(partner),
+            partnerFirst: firstName(partner),
+            domain: p.domain,
+            defaultTag: defaultStrategicTag(p.strategic_tag, p.cycle_id ? cyclePriority.get(p.cycle_id) : null),
+          };
+        })
+    : [];
+  // "Log this visit" (?log=<pairing>): honoured only for one of those pairings; anything else is ignored.
+  const initialPairingId =
+    typeof logParam === "string" && pairOptions.some((p) => p.id === logParam) ? logParam : null;
+
+  const headLine = [me.department, currentCycle && section ? cycleLine(currentCycle, section.ended) : null]
+    .filter(Boolean)
+    .join(" · ");
 
   return (
     <>
       <SiteHeader />
-      <main className="wrap tch">
+      <main className="wrap tch tch-wide">
         {notice ? (
           <p className="tch-notice" role="status">
             {notice}
           </p>
         ) : null}
-        <header className="tch-head">
-          <p className="mono tch-eyebrow">Your dashboard</p>
-          <h1>{fullName(me)}</h1>
+        <header className="tch-head tch-head-row">
+          <div>
+            <p className="mono tch-eyebrow">Your dashboard</p>
+            <h1>{fullName(me)}</h1>
+          </div>
+          {headLine ? <p className="tch-head-line">{headLine}</p> : null}
         </header>
 
-        {/* T1: the teacher's own status in the current cycle (task 31). */}
-        <CycleStatusCard cycle={currentCycle} status={myCycleStatus} />
-        <LearningCard meId={me.id} schoolId={me.school_id} />
+        <div className="tch-layout">
+          <div className="tch-main">
+            <VisitCards
+              cycle={currentCycle}
+              section={section}
+              isTeacher={isTeacher}
+              people={people}
+              myDomains={myDomains}
+              myArchetype={myArchetype}
+              emails={emails}
+              demo={schoolId === DEMO_SCHOOL_ID}
+              colleagues={colleagues}
+              defaultTag={requestTag}
+            />
 
-        <div className="tch-top">
-          {/* ------------------------------------------------ profile card */}
-          <section className="tch-card tch-profile">
-            <div className="tch-ident">
-              <h2>{fullName(me)}</h2>
-              {me.department ? <p className="tch-dept">{me.department}</p> : null}
-            </div>
+            {openSurveyId ? <CultureScanCard surveyId={openSurveyId} /> : null}
 
-            {myDomains.length > 0 ? (
-              <div className="tch-block">
-                <span className="mono">Strong in</span>
+            {/* -------------------------------------------- conversation journal */}
+            <section className="tch-card jr-card">
+              <div className="tch-card-head">
+                <h2>Conversation journal</h2>
+                <span className="mono">
+                  {logs.length} {logs.length === 1 ? "entry" : "entries"}
+                </span>
+              </div>
+
+              <p className="tch-lede">
+                Private to you and the colleague in each conversation. Your school lead sees how many
+                conversations happened and in which domains, never what was said.
+              </p>
+
+              <LogConversationForm
+                key={initialPairingId ?? "none"}
+                pairs={pairOptions}
+                initialPairingId={initialPairingId}
+              />
+
+              <ConversationJournal
+                logs={logs}
+                meId={me.id}
+                names={names}
+                pairDomains={pairDomains}
+                cycleNames={cycleNames}
+                timesByLog={timesByLog}
+              />
+              <JournalHashOpener />
+            </section>
+          </div>
+
+          <aside className="tch-side" aria-label="About you and your school">
+            {/* ------------------------------------------------ about you */}
+            <section className="tch-card side-card tch-profile">
+              <h2 className="mono side-label">About you</h2>
+
+              {myDomains.length > 0 ? (
                 <ul className="tch-chips">
                   {myDomains.map((d) => (
                     <li key={d}>{DOMAIN_LABEL[d]}</li>
                   ))}
                 </ul>
-              </div>
+              ) : null}
+
+              {myStyle || myArchetype ? (
+                <div className="side-pair">
+                  {myStyle ? (
+                    <div>
+                      <span className="side-key">Teaching style</span>
+                      <p className="tch-style">{myStyle.label}</p>
+                      <p className="tch-tagline">{myStyle.tagline}</p>
+                    </div>
+                  ) : null}
+                  {myArchetype ? (
+                    <div>
+                      <span className="side-key">Archetype</span>
+                      <p className="tch-style">{myArchetype}</p>
+                    </div>
+                  ) : null}
+                </div>
+              ) : null}
+
+              {/* The inspiration sentence carries no header, by design. It reads as something the teacher said,
+                  not a field they filled in. */}
+              {me.inspiration ? <blockquote className="tch-quote">{me.inspiration}</blockquote> : null}
+            </section>
+
+            <LearningCard meId={me.id} schoolId={schoolId} />
+
+            {schoolScan || schoolThemes ? (
+              <YourSchoolCard
+                scan={schoolScan}
+                themes={schoolThemes}
+                cycleName={currentCycle?.name ?? null}
+                unreleasedWave={unreleasedWave}
+              />
             ) : null}
-
-            {myStyle ? (
-              <div className="tch-block">
-                <span className="mono">Teaching style</span>
-                <p className="tch-style">{myStyle.label}</p>
-                <p className="tch-tagline">{myStyle.tagline}</p>
-              </div>
-            ) : null}
-
-            {myArchetype ? (
-              <div className="tch-block">
-                <span className="mono">Archetype</span>
-                <p className="tch-style">{myArchetype}</p>
-              </div>
-            ) : null}
-
-            {/* The inspiration sentence carries no header, by design. It reads
-                as something the teacher said, not a field they filled in. */}
-            {me.inspiration ? <blockquote className="tch-quote">{me.inspiration}</blockquote> : null}
-          </section>
-
-          {/* ----------------------------------------------- co-mentor cards */}
-          <section className="tch-card">
-            <div className="tch-card-head">
-              <h2>Your co-mentors</h2>
-              <span className="mono">
-                {cyclePairs.length} in {currentCycle?.name ?? "this cycle"}
-              </span>
-            </div>
-
-            {cyclePairs.length === 0 ? (
-              <p className="tch-empty">No pairings this cycle yet.</p>
-            ) : (
-              <ul className="tch-mentors">
-                {cyclePairs.map((p) => {
-                  const partner = partners.get(p.host_id === me.id ? p.visitor_id : p.host_id);
-                  const theirDomains = domainsForTags(partner?.strength_tags);
-                  const shared = myDomains.filter((d) => theirDomains.includes(d));
-                  const theirArchetype = partner?.archetype_id
-                    ? ARCHETYPE_LABEL[partner.archetype_id]
-                    : null;
-                  const contrast =
-                    myArchetype && theirArchetype && myArchetype !== theirArchetype;
-                  const iHost = p.host_id === me.id;
-
-                  return (
-                    <li key={p.id} className="tch-mentor">
-                      <div className="tch-mentor-top">
-                        <b>{fullName(partner ?? null)}</b>
-                        <span className="tch-dept">{partner?.department}</span>
-                      </div>
-
-                      <p className="tch-role">
-                        {iHost
-                          ? "They visit your classroom."
-                          : "You visit their classroom."}
-                        {p.domain ? ` Focus: ${DOMAIN_LABEL[p.domain] ?? p.domain}.` : ""}
-                      </p>
-
-                      {/* Shared-focus, not complementary strengths: every pair in
-                          this data is strong in the same domains. The contrast
-                          that makes the pairing useful is the archetype. */}
-                      {shared.length > 0 ? (
-                        <p className="tch-insight">
-                          You’re both strong in{" "}
-                          <b>{shared.map((d) => DOMAIN_LABEL[d]).join(" and ")}</b>, so this is
-                          peer coaching rather than teaching.
-                          {contrast ? (
-                            <>
-                              {" "}
-                              You come at it as a <b>{myArchetype}</b>, they come at it as a{" "}
-                              <b>{theirArchetype}</b>.
-                            </>
-                          ) : null}
-                        </p>
-                      ) : contrast ? (
-                        <p className="tch-insight">
-                          You come at it as a <b>{myArchetype}</b>, they come at it as a{" "}
-                          <b>{theirArchetype}</b>.
-                        </p>
-                      ) : null}
-                    </li>
-                  );
-                })}
-              </ul>
-            )}
-          </section>
+          </aside>
         </div>
-
-        {/* C3: ask for a pairing; requests not yet approved (task 16). */}
-        <PairingRequests meId={me.id} schoolId={me.school_id} />
-
-        {/* -------------------------------------------- conversation journal */}
-        <section className="tch-card">
-          <div className="tch-card-head">
-            <h2>Conversation journal</h2>
-            <span className="mono">
-              {logs.length} {logs.length === 1 ? "entry" : "entries"}
-            </span>
-          </div>
-
-          <p className="tch-lede">
-            Private to you and the colleague in each conversation. Your school lead sees how many
-            conversations happened and in which domains, never what was said.
-          </p>
-
-          <LogConversationForm pairs={pairOptions} />
-
-          <ConversationJournal logs={logs} meId={me.id} names={names} pairDomains={pairDomains} />
-        </section>
-
-        <CultureScanCard surveyId={openSurveyId} />
-
-        {schoolScan ? (
-          <section className="tch-card tch-scan">
-            <div className="tch-card-head">
-              <h2>{schoolScanTitle(schoolScan)}</h2>
-            </div>
-            <p className="tch-lede">
-              What your colleagues said, together. Shown once a Culture Scan has closed with enough
-              answers that no one’s can be picked out.
-            </p>
-            <CultureScanScores {...schoolScanProps(schoolScan)} />
-          </section>
-        ) : null}
-
-        {/* T2: what the school is noticing in the current cycle (task 41). */}
-        {currentCycle && schoolThemes ? (
-          <SchoolThemesCard cycleName={currentCycle.name} themes={schoolThemes} />
-        ) : null}
       </main>
     </>
   );

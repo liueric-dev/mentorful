@@ -9,6 +9,7 @@
 
 import { DIMENSIONS, type Dimension } from "./report/stats.ts";
 import type { CultureScanScoresProps } from "./culture-scan-scores.ts";
+import { isSurveyClosed, type SurveyCloseFields } from "./survey-status.ts";
 
 export type SchoolScan = {
   surveyId: string;
@@ -56,4 +57,43 @@ export function schoolScanProps(scan: SchoolScan): CultureScanScoresProps {
 /** The card's heading, with the wave when the survey has one. */
 export function schoolScanTitle(scan: SchoolScan): string {
   return scan.wave === null ? "Your school's Culture Scan" : `Your school's Culture Scan, wave ${scan.wave}`;
+}
+
+export type ScanSurvey = SurveyCloseFields & {
+  id: string;
+  wave: number | null;
+  created_at: string | null;
+};
+
+/** Descending, a missing value last. */
+function desc(a: number | null, b: number | null): number {
+  if (a === b) return 0;
+  if (a === null) return 1;
+  if (b === null) return -1;
+  return b - a;
+}
+
+const time = (t: string | null) => (t === null ? null : Date.parse(t));
+
+/**
+ * The wave of a survey that closed without a result after the released one (task 46's "Your school" card): of the
+ * school's closed surveys in `school_culture_scan()`'s order (script 039: wave, closes_at, created_at, newest first,
+ * missing last), the newest one that comes before the released survey. `school_culture_scan()` returns the first
+ * closed survey that is released, so every closed survey before it closed under the floor. With no released survey
+ * (`releasedId` null), the newest closed survey. Null when there is none, or it has no wave.
+ */
+export function unreleasedWaveAfter(
+  surveys: readonly ScanSurvey[],
+  releasedId: string | null,
+  now: Date
+): number | null {
+  const closed = surveys
+    .filter((s) => isSurveyClosed(s, now))
+    .sort(
+      (a, b) =>
+        desc(a.wave, b.wave) || desc(time(a.closes_at), time(b.closes_at)) || desc(time(a.created_at), time(b.created_at))
+    );
+  const newest = closed[0];
+  if (!newest || newest.id === releasedId) return null;
+  return newest.wave;
 }

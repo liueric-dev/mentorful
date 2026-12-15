@@ -8,6 +8,7 @@ import {
   duplicateMessage,
   isRlsRefusal,
   pickActiveCycle,
+  requestCycleRefusal,
   validatePairingRequest,
 } from "@/lib/pairings";
 
@@ -41,10 +42,13 @@ export async function requestPairing(formData: FormData): Promise<RequestPairing
 
   const { data: cycles } = await supabase
     .from("cycles")
-    .select("id, school_id, status, starts_at, created_at")
+    .select("id, school_id, name, status, starts_at, ends_at, created_at")
     .eq("school_id", me.school_id);
   const cycle = pickActiveCycle(cycles);
   if (!cycle) return { ok: false, error: NO_ACTIVE_CYCLE };
+  // C13 (task 46): an active cycle whose end date has passed takes no more requests.
+  const ended = requestCycleRefusal(cycle, new Date().toISOString().slice(0, 10));
+  if (ended) return { ok: false, error: ended };
 
   const checked = validatePairingRequest(
     {

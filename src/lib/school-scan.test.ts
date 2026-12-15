@@ -1,7 +1,7 @@
 // Run with `npm test` (Node's built-in test runner; no packages needed).
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { parseSchoolScan, schoolScanProps, schoolScanTitle } from "./school-scan.ts";
+import { parseSchoolScan, schoolScanProps, schoolScanTitle, unreleasedWaveAfter } from "./school-scan.ts";
 
 // school_culture_scan() for the demo's wave 1 (script 039), as the database returns it.
 const WAVE1 = {
@@ -74,4 +74,22 @@ test("a malformed answer shows nothing rather than a wrong number", () => {
     { ...WAVE1, dimensions: [...dims.slice(0, 3), null] },
   ];
   for (const b of bad) assert.equal(parseSchoolScan(b), null, JSON.stringify(b));
+});
+
+test("unreleasedWaveAfter: a wave closed after the released one, without a result", () => {
+  const now = new Date("2026-12-14T00:00:00Z");
+  const w1 = { id: "w1", wave: 1, status: "closed", closes_at: "2025-07-20T16:40:00Z", created_at: "2025-06-01T00:00:00Z" };
+  const w2 = { id: "w2", wave: 2, status: "closed", closes_at: "2025-11-20T17:00:00Z", created_at: "2025-10-05T13:00:00Z" };
+  const w3open = { id: "w3", wave: 3, status: "active", closes_at: null, created_at: "2026-12-01T00:00:00Z" };
+  const w3closed = { ...w3open, status: "closed" };
+  // The demo: wave 2 is the released one, wave 3 is open.
+  assert.equal(unreleasedWaveAfter([w1, w2, w3open], "w2", now), null);
+  // Wave 3 closed under the floor: wave 2 is still what's shown.
+  assert.equal(unreleasedWaveAfter([w1, w2, w3closed], "w2", now), 3);
+  // A close date in the past closes it too (023's rule).
+  assert.equal(unreleasedWaveAfter([w1, w2, { ...w3open, closes_at: "2026-12-10T00:00:00Z" }], "w2", now), 3);
+  // Nothing released: the newest closed wave.
+  assert.equal(unreleasedWaveAfter([w1, w2], null, now), 2);
+  assert.equal(unreleasedWaveAfter([w3open], null, now), null);
+  assert.equal(unreleasedWaveAfter([], null, now), null);
 });

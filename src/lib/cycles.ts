@@ -204,3 +204,10 @@ export function cycleDateRange(starts: string | null, ends: string | null): stri
   if (!s && !e) return "no dates";
   return `${s ?? "no date"} – ${e ?? "no date"}`;
 }
+
+/**
+ * Whether a cycle has ended (requirement C13): its end date is before `today` (a UTC `YYYY-MM-DD`), whatever its
+ * status says, since a lead can't change status after creating a cycle and `active` goes stale. With no end date,
+ * status `complete` means ended. Tasks 46 and 47 share this one rule.
+ */
+export function cycleHasEnded(c: { ends_at: string | null; status?: string | null }, today: string): boolean { return c.ends_at ? c.ends_at < today : c.status === "complete"; }

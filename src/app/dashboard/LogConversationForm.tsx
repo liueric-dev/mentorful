@@ -3,8 +3,17 @@
 import { useState, useTransition, type FormEvent } from "react";
 import { createLog, type ActionResult } from "./actions";
 import LogFields from "./LogFields";
+import { activityTimesFromForm, hasTimes } from "@/lib/activity-time";
+import { addTimesNote } from "@/lib/visit-cards";
 
-type PairOption = { id: string; partnerName: string; domain: string | null; defaultTag: string };
+export type PairOption = {
+  id: string;
+  partnerName: string;
+  /** For the times warning ("… for you or for Jack"). */
+  partnerFirst: string;
+  domain: string | null;
+  defaultTag: string;
+};
 
 /**
  * Log a conversation. Deliberately a disclosure rather than a separate route:
@@ -18,15 +27,30 @@ type PairOption = { id: string; partnerName: string; domain: string | null; defa
  * Submitted with onSubmit rather than `action={...}` (as CycleForm is): React
  * resets a form after an action, which wiped what the teacher typed whenever
  * the server refused it (V10). Here the form is cleared only once it is saved.
+ *
+ * Task 46: a visit card's "Log this visit" links to /dashboard?log=<pairing>#log,
+ * and the page passes that pairing as `initialPairingId` (only if it is one of
+ * `pairs`): the form then starts open with it chosen. A save with no times
+ * still saves, and says the visit adds no PD hours without them (H5).
  */
-export default function LogConversationForm({ pairs }: { pairs: PairOption[] }) {
+export default function LogConversationForm({
+  pairs,
+  initialPairingId,
+}: {
+  pairs: PairOption[];
+  initialPairingId?: string | null;
+}) {
   const [state, setState] = useState<ActionResult | null>(null);
   const [pending, startTransition] = useTransition();
   // Bumped after a save to remount the form empty. (form.reset() would also
   // reset the controlled domain select behind React's back.)
   const [formKey, setFormKey] = useState(0);
 
-  const [pairingId, setPairingId] = useState(pairs[0]?.id ?? "");
+  const [pairingId, setPairingId] = useState(
+    initialPairingId && pairs.some((p) => p.id === initialPairingId) ? initialPairingId : pairs[0]?.id ?? ""
+  );
+  // Set after a save with every time field empty: the add-times warning (task 46).
+  const [noTimesFor, setNoTimesFor] = useState<string | null>(null);
   const pair = pairs.find((p) => p.id === pairingId) ?? pairs[0];
   // V12: the domain starts at the chosen pairing's and follows the partner.
   const [domain, setDomain] = useState(pair?.domain ?? "");
@@ -49,9 +73,13 @@ export default function LogConversationForm({ pairs }: { pairs: PairOption[] }) 
   function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const data = new FormData(e.currentTarget);
+    const times = activityTimesFromForm(data);
+    const savedWithoutTimes = times.ok && !hasTimes(times.times);
+    const first = pair.partnerFirst;
     startTransition(async () => {
       const result = await createLog(data);
       setState(result);
+      setNoTimesFor(result.ok && savedWithoutTimes ? first : null);
       if (result.ok) {
         setFormKey((k) => k + 1);
         setDomain(pair.domain ?? "");
@@ -61,7 +89,7 @@ export default function LogConversationForm({ pairs }: { pairs: PairOption[] }) 
   }
 
   return (
-    <details className="tch-log">
+    <details className="tch-log" id="log" open={Boolean(initialPairingId)}>
       <summary>Log a conversation</summary>
 
       <form key={formKey} onSubmit={submit} className="tch-form">
@@ -116,6 +144,11 @@ export default function LogConversationForm({ pairs }: { pairs: PairOption[] }) 
         {state && state.ok && !state.warning ? (
           <p className="tch-ok" role="status">
             Draft saved.
+          </p>
+        ) : null}
+        {state && state.ok && !state.warning && noTimesFor ? (
+          <p className="vc-note vc-note-warn" role="status">
+            {addTimesNote(noTimesFor)}
           </p>
         ) : null}
       </form>

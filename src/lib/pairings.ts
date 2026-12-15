@@ -9,9 +9,11 @@
  * The database is the check (016/019/031/040's "teacher requests own pairing" and
  * "admin updates pairings"); these helpers only give readable messages first.
  *
- * Pure data and helpers only: no imports, so `npm test` can load it directly.
+ * Pure data and helpers only (the one import is pure too), so `npm test` can load it directly.
  * The allowed domains are passed in (CONCERN_DOMAINS from domains.ts).
  */
+
+import { cycleHasEnded } from "./cycles.ts";
 
 export type CycleRow = {
   id: string;
@@ -60,6 +62,23 @@ export type PairingRequest = {
 
 export const NO_ACTIVE_CYCLE =
   "Your school has no active cycle right now, so pairings can't be requested yet. Your school lead sets one up.";
+
+/** Why a cycle that has ended takes no requests (C3, C13); the dashboard's empty visit card says the same. */
+export function cycleEndedMessage(cycleName: string): string {
+  return `${cycleName} has ended. Requests open when your school lead starts the next cycle.`;
+}
+
+/**
+ * The refusal for a request into `cycle` on `today` (a UTC `YYYY-MM-DD`), or null when it may go in. Since task 46
+ * a request can't go into the active cycle once its end date has passed (C13): status goes stale, so `active`
+ * alone doesn't mean the cycle is running.
+ */
+export function requestCycleRefusal(
+  cycle: { name?: string | null; ends_at: string | null; status?: string | null },
+  today: string
+): string | null {
+  return cycleHasEnded(cycle, today) ? cycleEndedMessage(cycle.name || "This cycle") : null;
+}
 
 const str = (v: unknown) => (typeof v === "string" ? v.trim() : "");
 

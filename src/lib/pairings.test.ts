@@ -3,10 +3,12 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   canRequestPairing,
+  cycleEndedMessage,
   duplicateMessage,
   isRlsRefusal,
   pairableColleagues,
   pickActiveCycle,
+  requestCycleRefusal,
   requestStatusLabel,
   validatePairingRequest,
 } from "./pairings.ts";
@@ -144,4 +146,17 @@ test("only a teacher may ask to be paired", () => {
   assert.equal(canRequestPairing("admin"), false);
   assert.equal(canRequestPairing(null), false);
   assert.equal(canRequestPairing(undefined), false);
+});
+
+test("requestCycleRefusal: an active cycle past its end date takes no requests (C13)", () => {
+  const fall = { name: "Fall 2025", status: "active", ends_at: "2025-12-20" };
+  assert.equal(requestCycleRefusal(fall, "2025-12-20"), null, "its last day still takes requests");
+  assert.equal(requestCycleRefusal(fall, "2025-12-21"), cycleEndedMessage("Fall 2025"));
+  assert.equal(
+    requestCycleRefusal(fall, "2026-12-14"),
+    "Fall 2025 has ended. Requests open when your school lead starts the next cycle."
+  );
+  assert.equal(requestCycleRefusal({ name: "Spring", status: "active", ends_at: null }, "2099-01-01"), null);
+  assert.equal(requestCycleRefusal({ name: null, status: "active", ends_at: "2020-01-01" }, "2026-01-01"),
+    "This cycle has ended. Requests open when your school lead starts the next cycle.");
 });

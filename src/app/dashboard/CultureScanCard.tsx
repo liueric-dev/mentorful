@@ -13,8 +13,9 @@ function subscribe() {
 }
 
 /**
- * The Culture Scan card. `surveyId` is the school's open survey (the dashboard
- * picks the newest open one), or null when there is none. Status comes from this
+ * The Culture Scan banner (task 46: a banner in the main column, shown only
+ * while the school has an open survey; the page renders it only then).
+ * `surveyId` is the school's newest open survey. Status comes from this
  * device's localStorage for that survey, so finishing one wave doesn't mark the
  * next as done (requirement S6).
  *
@@ -23,14 +24,13 @@ function subscribe() {
  * open survey (only the demo school has it) also offers a sample link, minted per
  * visitor by the same server action as the landing page's card.
  */
-export default function CultureScanCard({ surveyId }: { surveyId: string | null }) {
+export default function CultureScanCard({ surveyId }: { surveyId: string }) {
   // localStorage exists only in the browser. The server render, and the first
   // render while hydrating, use the server snapshot (null, shown as "…"), so the
   // HTML matches; React then re-renders with the real status.
   const status = useSyncExternalStore<Status | null>(
     subscribe,
     () => {
-      if (!surveyId) return null;
       if (localStorage.getItem(completedKey(surveyId))) return "completed";
       if (localStorage.getItem(progressKey(surveyId))) return "in-progress";
       return "not-started";
@@ -53,36 +53,22 @@ export default function CultureScanCard({ surveyId }: { surveyId: string | null 
       : "…";
 
   return (
-    <section
-      style={{
-        marginTop: 24,
-        padding: 16,
-        border: "1px solid #ccc",
-        borderRadius: 4,
-        display: "flex",
-        flexDirection: "column",
-        gap: 8,
-      }}
-    >
-      <h2 style={{ margin: 0 }}>School Culture Scan</h2>
-      {surveyId ? (
-        <>
-          <p style={{ margin: 0 }}>Status: {label}</p>
-          <p style={{ margin: 0 }}>
-            Your school lead emails you a link to the Culture Scan. It works once and doesn’t sign
-            you in.
-          </p>
-          {surveyId === DEMO_SURVEY_OPEN_ID ? (
-            <form action={startDemoSurvey} style={{ margin: 0 }}>
-              <button type="submit" className="btn btn-ghost">
-                Open a sample link
-              </button>
-            </form>
-          ) : null}
-        </>
-      ) : (
-        <p style={{ margin: 0 }}>Your school has no open Culture Scan right now.</p>
-      )}
+    <section className="cs-banner" aria-label="School Culture Scan">
+      <div className="cs-banner-text">
+        <h2>The School Culture Scan is open</h2>
+        <p>
+          Your school lead emails you a link to the Culture Scan. It works once and doesn’t sign you in, so your
+          answers aren’t tied to you.
+        </p>
+        <p className="mono cs-banner-status">Status on this device: {label}</p>
+      </div>
+      {surveyId === DEMO_SURVEY_OPEN_ID ? (
+        <form action={startDemoSurvey} className="cs-banner-form">
+          <button type="submit" className="cs-banner-btn">
+            Open a sample link
+          </button>
+        </form>
+      ) : null}
     </section>
   );
 }

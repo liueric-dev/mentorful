@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import {
   END_NOT_AFTER_START,
   cycleDateRange,
+  cycleHasEnded,
   cycleFromParam,
   cycleInsertMessage,
   cyclesNewestFirst,
@@ -236,4 +237,19 @@ test("cycle dates read as written, never shifted", () => {
   assert.equal(cycleDateRange(null, "2025-12-31"), "no date – Dec 31, 2025");
   assert.equal(cycleDateRange(null, null), "no dates");
   assert.equal(cycleDateRange("2025-02-30", null), "no dates");
+});
+
+test("cycleHasEnded: by the end date, whatever the status (C13)", () => {
+  const fall = { ends_at: "2025-12-20", status: "active" };
+  assert.equal(cycleHasEnded(fall, "2025-12-19"), false);
+  assert.equal(cycleHasEnded(fall, "2025-12-20"), false, "its last day hasn't ended");
+  assert.equal(cycleHasEnded(fall, "2025-12-21"), true);
+  assert.equal(cycleHasEnded(fall, "2026-12-14"), true, "the demo's Fall 2025 reads active but has ended");
+  assert.equal(cycleHasEnded({ ends_at: "2025-12-20", status: "complete" }, "2025-12-01"), false, "status doesn't end it early");
+});
+
+test("cycleHasEnded: with no end date, complete means ended", () => {
+  assert.equal(cycleHasEnded({ ends_at: null, status: "complete" }, "2025-01-01"), true);
+  assert.equal(cycleHasEnded({ ends_at: null, status: "active" }, "2099-01-01"), false);
+  assert.equal(cycleHasEnded({ ends_at: null }, "2099-01-01"), false);
 });

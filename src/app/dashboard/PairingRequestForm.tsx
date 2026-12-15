@@ -11,6 +11,10 @@ type Colleague = { id: string; name: string; department: string | null };
  * Ask for a pairing (requirement C3). A disclosure, like "Log a conversation".
  * The request waits for the school lead; the server picks the cycle.
  *
+ * Since task 46 it sits on an empty visit card: `direction` fixes who visits
+ * (the card's role) and `summary` is the card's button ("Ask to visit a
+ * colleague"). Without them it asks for the direction, as before.
+ *
  * Submitted with onSubmit rather than `action={...}` (as CycleForm is): React
  * resets a form after an action, which would wipe the choices whenever the
  * server refuses the request. Here the form is cleared only once it is sent.
@@ -18,9 +22,14 @@ type Colleague = { id: string; name: string; department: string | null };
 export default function PairingRequestForm({
   colleagues,
   defaultTag,
+  direction,
+  summary = "Ask for a pairing",
 }: {
   colleagues: Colleague[];
   defaultTag: string;
+  /** "visit": I visit theirs; "host": they visit my classroom. */
+  direction?: Direction;
+  summary?: string;
 }) {
   const [state, setState] = useState<RequestPairingState>(null);
   const [pending, startTransition] = useTransition();
@@ -41,8 +50,8 @@ export default function PairingRequestForm({
   }
 
   return (
-    <details className="tch-log">
-      <summary>Ask for a pairing</summary>
+    <details className="tch-log vc-ask">
+      <summary>{summary}</summary>
 
       <form onSubmit={submit} className="tch-form">
         <div className="tch-row">
@@ -61,16 +70,20 @@ export default function PairingRequestForm({
             </select>
           </label>
 
-          <label>
-            <span className="mono">Who visits</span>
-            <select name="direction" className="field" required defaultValue="host">
-              {(Object.keys(DIRECTIONS) as Direction[]).map((d) => (
-                <option key={d} value={d}>
-                  {DIRECTIONS[d]}
-                </option>
-              ))}
-            </select>
-          </label>
+          {direction ? (
+            <input type="hidden" name="direction" value={direction} />
+          ) : (
+            <label>
+              <span className="mono">Who visits</span>
+              <select name="direction" className="field" required defaultValue="host">
+                {(Object.keys(DIRECTIONS) as Direction[]).map((d) => (
+                  <option key={d} value={d}>
+                    {DIRECTIONS[d]}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
         </div>
 
         <div className="tch-row">
