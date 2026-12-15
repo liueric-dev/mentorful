@@ -95,6 +95,11 @@ Also:
 - `privacy_verify.sql` must pass (P12: `anon` gains nothing).
 - Re-run every verify that pins `completion_totals()`'s keys (`029`, `037`, `048`) and allow the new key where one
   pins the exact key set, saying so in the commit.
+  (Built: none pins the exact key set. `029_verify`'s added teacher with no department now reads school-wide 57, the
+  cycle's frozen count, where the table exists, else 58; `037_verify` and `048_verify` pass unchanged.)
+- The hiding case, as built: Fall 2025 frozen at 36 hides hosted, visited, debrief and `taking_part` as `"most"`
+  (complete 14 shown), and Spring 2025 frozen at 43 hides `taking_part` (40) as `"most"`, with 60 teachers on the
+  roster. Same rule as the 30 / 27 example, on the demo's own records.
 
 ### The daily job
 
@@ -102,8 +107,12 @@ Also:
   - refuses without `CRON_SECRET` (`isAuthorizedCron`);
   - calls `freeze_cycle_teacher_counts()` with the service key (`createAdminClient`);
   - logs the count, never anything else.
-- **`vercel.json`**: a second cron, `{ "path": "/api/cron/freeze-cycle-counts", "schedule": "30 8 * * *" }`. That is
-  after the reset, so a demo night's reset doesn't race it.
+- **`vercel.json`**: a second cron, `{ "path": "/api/cron/freeze-cycle-counts", "schedule": "0 9 * * *" }`. That is
+  after the reset, so a demo night's reset doesn't race it. (Decided 2026-12-15: 09:00, not 08:30. Vercel Hobby runs a
+  cron at some point within its hour, so 08:30 could run before the 08:00 reset; a whole hour apart, they never
+  overlap.)
+- The handler is in `src/lib/cron-freeze.ts` (tested in `cron-freeze.test.ts`: refusals, the count, errors); the
+  route only wraps it, since a test can't import a route that uses `@/` and `next/server`.
 - A test for the route's refusal, like the reset route's.
 
 ### Docs

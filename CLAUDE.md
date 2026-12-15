@@ -716,7 +716,7 @@ select conname, pg_get_constraintdef(oid)
   null (`with_times`, `hours`, `teachers`). Echoes both previous body digests (037's `703b6137…`, 043's `0f77ff93…`);
   asserts privileges (`completion_totals` keeps `service_role`'s EXECUTE, which `037` never revoked), `prosecdef`,
   `stable`, the result types and no overloads; safe to re-run; ends with a schema cache reload. **Do not re-run `037`
-  or `043` after it.** `048_verify.sql` (rolled back); `037_verify.sql` allows the new key. `/admin`'s tiles 2 and 3
+  or `043` after it.** **`completion_totals()` is redefined by `052`** (the frozen teacher count); do not re-run `048` after `052`. `048_verify.sql` (rolled back); `037_verify.sql` allows the new key. `/admin`'s tiles 2 and 3
   read it and say "not set up on this site yet" without it.
 - `049_survey_headcount.sql` — **applied 2026-12-14 to this copy's project** (requirement S14; task 47). Adds `surveys.headcount
   integer` (CHECK `headcount is null or headcount >= 0`, found by definition). `launch_survey()` sets it to the
@@ -767,7 +767,34 @@ select conname, pg_get_constraintdef(oid)
   Asserts its end state; safe to re-run (a re-run writes no rows); ends with a schema cache reload. **Do not re-run
   `043` after it.** `021_verify` and `041_verify` delete a cycle's requests before deleting the cycle. `051_verify.sql`
   (rolled back). The app's PD credit parts (`/dashboard/learning`, the dashboard card's list, tile 3's requests and
-  its Needs you) need it on live; without it they are left out and the pages work as before.
+  its Needs you) need it on live; without it they are left out and the pages work as before. **`reset_demo()` is
+  redefined by `052`**; after `052`, re-running `051` fails its own hash check and changes nothing.
+- `052_cycle_teacher_counts.sql` — **WRITTEN, NOT YET APPLIED** (requirement D13; C5 and P14 changed; task 49).
+  **Redefines `reset_demo()` and `completion_totals()`.** Apply on live right after a `reset_demo()`, after `051`; then
+  call `freeze_cycle_teacher_counts()` once with the service key (it returns 0: the backfill did the work). Preflight:
+  the seed state after `051` (3 / 78 / 77, nothing pending or draft, 59 profiles, 57 teachers, the two seed admins,
+  public equal to the snapshot, 77 times, the 3 PD requests equal to the snapshot); `completion_totals()`'s source
+  hashing to `048`'s (`md5` `9c1b8d643cb018eed907b19f7677ee1b`) or this script's; `reset_demo()`'s, with this script's
+  fragment taken out, to `051`'s (`2cd0cf86…`; after `052` the whole source is `2325a0cafa1d3fdfa5ea2b342cfe91fa`); and
+  either no count of the demo's or exactly its three in public and the snapshot, equal.
+  * `public.cycle_teacher_counts` (`cycle_id` primary key, references `cycles` on delete cascade; `teachers` >= 0;
+    `frozen_at`): each ended cycle's number of teachers (`role = 'teacher'`). RLS on and FORCE, no policies; `anon`
+    and `authenticated` hold nothing; `service_role` SELECT, INSERT, DELETE. A table, not a column on `cycles`, so the
+    reset's column list and the snapshot's whole-row checks are untouched.
+  * `public.freeze_cycle_teacher_counts()` → integer (`SECURITY DEFINER`, volatile, `search_path = ''`, `service_role`
+    only): for every cycle with no row that has ended by C13 (`ends_at < current_date`, or no end date and `complete`),
+    inserts its school's teacher count; returns how many; never updates a row. A cycle added with past dates is frozen
+    at the next run with that day's count. Called daily by `/api/cron/freeze-cycle-counts` (09:00 UTC).
+  * `completion_totals()`: `048`'s body plus a headcount: the school-wide `teachers` is the frozen count when the cycle
+    has one, else today's, and every school-wide "most" band (hosted, visited, debrief, complete, `taking_part`)
+    uses it; new key `teachers_frozen`. Department figures unchanged. Same gate, grants (`service_role`'s kept),
+    `stable`, search_path; for every demo cycle its answers equal `048`'s without `teachers_frozen` (asserted).
+  * Backfill (the job's statement, once): the demo's three cycles at 57. Rule 9: `demo_baseline.cycle_teacher_counts`
+    (`service_role` SELECT only); `reset_demo()` is `051`'s exactly plus putting the snapshot's counts back right after
+    the cycles (deleting the cycles has removed them by the cascade, a visitor's ended cycle's included).
+  Asserts its end state; safe to re-run; ends with a schema cache reload. **Do not re-run `048` or `051` after it.**
+  `029_verify`'s added teacher with no department reads school-wide 57 (frozen) once the table exists.
+  `052_verify.sql` (rolled back; calls `reset_demo()` first).
 - `scripts/migrate-neon-to-supabase.ts` — **run 2026-09-07, deleted 2026-09-12** (Step 5; it imported `pg`). Step 3 data migration. Recoverable from git history at `2810363~1` if ever needed.
 - `scripts/step0_catalog.sql` is not in this repo — it was the read-only reconciliation used to establish what was actually live before 007. **Its lesson stands: this list is documentation, not truth.** 002 sat here marked applied for weeks while the database said otherwise. Verify against `pg_policies` / `pg_constraint` / `pg_trigger` before trusting any entry.
 
@@ -1161,12 +1188,16 @@ If a single "domain" or "dimension" field is ever asked to hold both, that is th
   emails survey links with it from `no-reply@mail.etotheric.com` (`fetch` to Resend's API, no package). Not needed by
   the demo school, which never emails.
 
-`SUPABASE_SERVICE_ROLE_KEY` must never be given a `NEXT_PUBLIC_` prefix and must never be imported into client code — it can read every row of `survey_responses` and would break the anonymity guarantee the whole instrument rests on. It's used by `scripts/seed-synthetic-culture-scan.ts`, demo sign-in (`src/app/demo/actions.ts`) and the nightly reset (`/api/cron/reset-demo`). The report does not use it (task 04, script `022`).
+`SUPABASE_SERVICE_ROLE_KEY` must never be given a `NEXT_PUBLIC_` prefix and must never be imported into client code — it can read every row of `survey_responses` and would break the anonymity guarantee the whole instrument rests on. It's used by `scripts/seed-synthetic-culture-scan.ts`, demo sign-in (`src/app/demo/actions.ts`) and the nightly reset (`/api/cron/reset-demo`), and the daily freeze of ended cycles' teacher counts (`/api/cron/freeze-cycle-counts`, task 49, D13). The report does not use it (task 04, script `022`).
 
 Neither send key ever gets a `NEXT_PUBLIC_` prefix. Setting them up (Vercel and `.env.local`, then the key's hash on
 live) is in task 21's spec.
 
 The survey and its school come from the link (`/survey/<id>`, task 15, S6) and the report picks the lead's own school's survey (task 12, S12); the old `NEXT_PUBLIC_CULTURE_SCAN_*` variables are gone.
+
+Two Vercel crons (`vercel.json`), both refused without `CRON_SECRET` (no other variable): `/api/cron/reset-demo` at
+08:00 UTC and `/api/cron/freeze-cycle-counts` at 09:00 UTC (task 49; it needs script `052` on live, and answers 500
+until then). Vercel Hobby runs each at some point within its hour, so they are an hour apart.
 
 `MAP_BENCHMARK=1` is **local only** (task 39): `npm run bench:map` sets it on the `next start` it runs, so `/dev/map-benchmark` renders; it is in no `.env` file and never set in Vercel, so on the live site that page is a 404.
 

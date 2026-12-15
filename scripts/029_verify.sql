@@ -14,7 +14,8 @@
 --     037_verify checks the reasons.
 --   * a draft on ...0101 changes nothing; submitted, Priya has hosted (33; Science's hosted becomes 6 of 10, now
 --     hidden) and visits is 34.
---   * a teacher with no department appears under "Unassigned", sorted last.
+--   * a teacher with no department appears under "Unassigned", sorted last (school-wide still 57 since 052:
+--     an ended cycle keeps its frozen teacher count; 58 before 052).
 --   * refusals: a teacher, another school's cycle, a missing cycle, another school's admin, and anon.
 -- Run as postgres:
 --
@@ -134,7 +135,10 @@ begin
                                       'coalesce(d ->> ''complete'', ''-'')) '
                                       'from jsonb_array_elements(public.completion_totals(%L) -> ''departments'') '
                                       'with ordinality x(d, o) order by o desc limit 1', cyc)),
-     '58 / 33 / 33 / 32 / 14 / 34 | Unassigned 1 -/-/-/-');
+     -- Since 052 the cycle's school-wide teachers is its frozen count (57), so the added teacher shows only in
+     -- the departments; before 052, today's count (58).
+     case when to_regclass('public.cycle_teacher_counts') is null then '58' else '57' end
+       || ' / 33 / 33 / 32 / 14 / 34 | Unassigned 1 -/-/-/-');
 
   -- 4. Refusals.
   insert into public.schools (id, name) values (school_x, '029_verify other school');
