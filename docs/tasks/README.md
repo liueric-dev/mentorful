@@ -248,6 +248,12 @@ decided. A return needs a note. The words promise no credit.
 school's requests before cycles, returns `pd_requests_deleted`) and pins the new source's hash, as `043` pinned
 `038`'s. After `051`, do not re-run `043`.
 
+**Done** (2026-12-15). `051` applied right after `reset_demo()`. Decided while running it (by the developer): minutes
+are rounded per record; the demo school shows a request date later than `DEMO_TODAY` as `DEMO_TODAY`, and demo dates
+that follow the real clock are a later task (M9). Fixed from the spec: the reset deletes requests before cycles and
+puts them back after the records; `service_role` may insert them; `021_verify` and `041_verify` clear a cycle's
+requests before deleting it.
+
 ## How a wave runs
 
 One coordinator session runs a wave; the user does not manage a terminal per lane.

@@ -223,6 +223,20 @@ scripts applied). Add to it when something happens outside the code. Project ref
   last time 46 of 53, tile 5 Structural up. At phone width every page scrolls 28px sideways because of the demo
   banner (O13, older than this wave).
 
+- **Wave 8 script `051` applied** 2026-12-15 with `psql` (direct connection, password from `.env.local`), right after
+  `reset_demo()`. Before: a read-only check (3 / 78 / 77 / 59, `050`'s dates in place, 0 real answers, 0
+  invitations, no `pd_credit_requests`), and live's `reset_demo()` `md5(prosrc)` was `043`'s `e1408ffd…`, as `051`
+  pins; after, `2cd0cf86…`. `051` wrote the demo's 3 requests to public and `demo_baseline`. Every verify from the
+  branch (`015`-`051` and `privacy_verify`) passed against live, rolled back. Over the API `anon` gets `42501` on
+  `send_`, `withdraw_` and `decide_pd_credit_request` and on the table. Browser checks from a local dev server
+  against live: the demo teacher's card lists Fall 2025 (75 min, Not sent), Spring 2025 (25) and Fall 2024
+  (Approved by Morgan Reyes); the review panel names both leads and Grace; send, withdraw and send again worked,
+  each dated "Dec 22, 2025" (M9's display rule); as the demo lead `/admin` opened on tile 3 ("Needs you · 3 credit
+  requests"); a return with a note and an approval moved them to Decided; the teacher then saw Returned with the
+  note and sent again. At phone width no new section overflows (the page's 28px is O13). `reset_demo()` then
+  returned `pd_requests_deleted` 3 and the 3 baseline requests were back exactly; state 3 / 78 / 77 / 59, 0 real
+  answers, 0 invitations.
+
 **Open:** "Build first" is done (M4 and O6 by the nightly reset); the pre-pilot gate above. **Setup finished 2026-12-13**.
 `SUPABASE_DB_PASSWORD` is in `.env.local` again (put back by the developer for the Wave 1 scripts, 2026-12-13).
 
@@ -723,7 +737,7 @@ select conname, pg_get_constraintdef(oid)
   steps 5, 10, 15, 20, 25, 30 (Sep 15, Oct 6, Oct 20, Nov 10, Nov 24, Dec 8). Preflight: the seed state after `046`
   (3 / 78 / 77, 59 profiles, 57 teachers, public equal to the snapshot, 77 times), then either the 32 old dates or
   the new ones already in both places (nothing written). Safe to re-run. `050_verify.sql` (rolled back).
-- `051_pd_credit_requests.sql` — **WRITTEN, NOT YET APPLIED** (requirements H7, P19, D4; task 48). **Redefines
+- `051_pd_credit_requests.sql` — **applied 2026-12-15 to this copy's project** (requirements H7, P19, D4; task 48). **Redefines
   `reset_demo()`.** Apply on live right after a `reset_demo()`, after `050`. Preflight: the seed state after `050`
   (3 / 78 / 77, nothing pending or draft, 59 profiles, 57 teachers, the two seed admins, public equal to the snapshot,
   77 times, no Fall 2025 record submitted in 2026), and `reset_demo()`'s source, with this script's fragments taken
@@ -1029,8 +1043,8 @@ phase only; surveys use the real clock), and the header says so (`DEMO_DATE_NOTE
 requests (task 48, H7, `051`): those waiting, oldest first, each opening to what the teacher sent (dates, times and
 minutes only) with Approve and Return (a note required; `CreditDecision.tsx`, the page's one client component, and
 `decideCreditRequest` in `src/app/admin/actions.ts`), then "Decided (*n*)"; "*n* credit requests" is its Needs you.
-Without `051` (the read errors) the section and the tag are left out. The demo opens on tile 3 once `051` is on the
-site (2 credit requests waiting), on tile 4 before (59 links not sent). The cycle picker, the participation table, the domain, archetype, department and strength cards and
+Without `051` (the read errors) the section and the tag are left out. The demo opens on tile 3 (2 credit requests
+waiting; `051` is on live). The cycle picker, the participation table, the domain, archetype, department and strength cards and
 the embedded map are gone; the cycle's pairs and "Not in any pairing yet" moved to `/admin/pairings`.
 `concern_domain_counts()` has no reader now (D11; left in place).
 
