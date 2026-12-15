@@ -237,6 +237,15 @@ scripts applied). Add to it when something happens outside the code. Project ref
   returned `pd_requests_deleted` 3 and the 3 baseline requests were back exactly; state 3 / 78 / 77 / 59, 0 real
   answers, 0 invitations.
 
+- **Wave 9 script `052` applied** 2026-12-15 with `psql` (direct connection, password from `.env.local`), right after
+  `reset_demo()`. Before: a read-only check (3 / 78 / 77 / 59, 57 teachers, nothing draft or pending, 0 real answers,
+  0 invitations, 3 PD requests, 1 school), live's `reset_demo()` `md5(prosrc)` `051`'s `2cd0cf86…` and
+  `completion_totals()` `048`'s `9c1b8d64…` (5925 characters), as `052` pins. The backfill froze the demo's 3 cycles
+  at 57; `reset_demo()` is now `2325a0ca…`. Every verify from the branch (`007`, `015`-`052` and `privacy_verify`)
+  passed against live, rolled back. Over the API `anon` gets `42501` on `freeze_cycle_teacher_counts` and on
+  `cycle_teacher_counts`; the service key's `freeze_cycle_teacher_counts()` returned 0. The daily
+  `/api/cron/freeze-cycle-counts` (09:00 UTC) uses the existing `CRON_SECRET`.
+
 **Open:** "Build first" is done (M4 and O6 by the nightly reset); the pre-pilot gate above. **Setup finished 2026-12-13**.
 `SUPABASE_DB_PASSWORD` is in `.env.local` again (put back by the developer for the Wave 1 scripts, 2026-12-13).
 
@@ -769,7 +778,7 @@ select conname, pg_get_constraintdef(oid)
   (rolled back). The app's PD credit parts (`/dashboard/learning`, the dashboard card's list, tile 3's requests and
   its Needs you) need it on live; without it they are left out and the pages work as before. **`reset_demo()` is
   redefined by `052`**; after `052`, re-running `051` fails its own hash check and changes nothing.
-- `052_cycle_teacher_counts.sql` — **WRITTEN, NOT YET APPLIED** (requirement D13; C5 and P14 changed; task 49).
+- `052_cycle_teacher_counts.sql` — **applied 2026-12-15 to this copy's project** (requirement D13; C5 and P14 changed; task 49).
   **Redefines `reset_demo()` and `completion_totals()`.** Apply on live right after a `reset_demo()`, after `051`; then
   call `freeze_cycle_teacher_counts()` once with the service key (it returns 0: the backfill did the work). Preflight:
   the seed state after `051` (3 / 78 / 77, nothing pending or draft, 59 profiles, 57 teachers, the two seed admins,
