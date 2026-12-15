@@ -245,6 +245,21 @@ scripts applied). Add to it when something happens outside the code. Project ref
   passed against live, rolled back. Over the API `anon` gets `42501` on `freeze_cycle_teacher_counts` and on
   `cycle_teacher_counts`; the service key's `freeze_cycle_teacher_counts()` returned 0. The daily
   `/api/cron/freeze-cycle-counts` (09:00 UTC) uses the existing `CRON_SECRET`.
+- **Wave 9 script `053` applied** 2026-12-15 with `psql` (a function only, no reset around it; before, no
+  `suggest_pairing` on live and the state 3 / 78 / 77 / 59). Every verify from the branch (`007`, `015`-`053` and
+  `privacy_verify`) passed against live, rolled back; over the API `anon` gets `42501` on `suggest_pairing`. Browser
+  checks of task 50 from a local dev server against live, as the demo accounts: `/admin` opens on This cycle with
+  the spec's figures (89 / 97 / 26 / 30%, 51 of 57, the district line, pace rows 5+ · 9 … 33 · 34, 1 short); tabs
+  switch without a reload and `?tab=` follows; `?tab=approvals`, `?tile=4` and `?tile=1` open their tabs; every
+  font size on the page is on the scale; at 390px the tabs wrap to two rows, controls are 44px and only O13's 28px
+  overflows (the department grid scrolls in its box after a fix to 40px columns). Writes: Grace's PD hours returned
+  with a note (Return disabled while empty), Liam's approved; a Spring 2027 `upcoming` cycle added on `/admin/cycles`
+  showed on Plan as 0 of 57; as the demo teacher, suggestions to visit Owen Perez, then Hana Sato (replacing Owen's),
+  and to host Jack Martin gave the line "You'd like to visit Hana Sato and host Jack Martin."; Approvals showed 2
+  suggestions with tags, Plan "1 more teacher suggested a partner"; "Pair them" moved Plan to 2 of 57 and
+  `/admin/pairings` to "1 pairing suggestion is waiting"; the teacher is kept out of `/admin` and reads "PD hours".
+  `reset_demo()` then returned `pd_requests_deleted` 2 (before 4 cycles / 80 pairings); state 3 / 78 / 77 / 59,
+  nothing pending, 0 real answers, 0 invitations, the 3 PD requests and the 3 counts of 57 back.
 
 **Open:** "Build first" is done (M4 and O6 by the nightly reset); the pre-pilot gate above. **Setup finished 2026-12-13**.
 `SUPABASE_DB_PASSWORD` is in `.env.local` again (put back by the developer for the Wave 1 scripts, 2026-12-13).
@@ -804,7 +819,7 @@ select conname, pg_get_constraintdef(oid)
   Asserts its end state; safe to re-run; ends with a schema cache reload. **Do not re-run `048` or `051` after it.**
   `029_verify`'s added teacher with no department reads school-wide 57 (frozen) once the table exists.
   `052_verify.sql` (rolled back; calls `reset_demo()` first).
-- `053_suggest_pairing.sql` — **WRITTEN, NOT YET APPLIED** (requirement C14; task 50). Function only; no reset needed
+- `053_suggest_pairing.sql` — **applied 2026-12-15 to this copy's project** (requirement C14; task 50). Function only; no reset needed
   around it. Adds `public.suggest_pairing(p_cycle, p_colleague, p_direction 'visit'|'host', p_domain, p_tag default
   null)` returning the new pairing's id (`SECURITY DEFINER`, volatile, `search_path = ''`, `authenticated` only):
   before a cycle starts (`starts_at` after today; else `22023`), a teacher suggests whom to visit or host. `040`'s

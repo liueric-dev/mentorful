@@ -283,6 +283,13 @@ hash, as `051` pinned `043`'s. After `052`, do not re-run `051`.
 **Shared files:** `vercel.json` (49); `globals.css` (50 replaces the tiles' block); `scripts/local-db.sh` (49, 50);
 `src/app/admin/pairings/page.tsx` (50, Lane C's own).
 
+**Done** (2026-12-15). `052` applied right after `reset_demo()` (the job then returned 0); `053` applied on its own.
+Decided while running it (by the developer, from the canvas page "Next-cycle requests (Dec 15)"): a next-cycle ask
+is a suggestion, shown to the teacher as one quiet line with no status and one per role (`053`); the lead's words
+became "Pairing suggestions", "Pair them" and "Dismiss"; the current cycle's empty cards keep their status lines;
+the grid's labels are the spec's rule with "/" as a word break; Plan's link reads "Cycles"; the freeze runs at 09:00
+UTC. Fixed while checking: the department grid's columns are at least 40px, so on a phone it scrolls in its box.
+
 ## How a wave runs
 
 One coordinator session runs a wave; the user does not manage a terminal per lane.
