@@ -49,6 +49,15 @@ export const DEMO_SURVEY_BASELINE_ID = "ec3b0a3a-1e4b-4f47-bc50-de5b2832e60f";
 export const DEMO_SURVEY_FOLLOW_UP_ID = "d3300000-0000-4000-8000-000000000302";
 export const DEMO_SURVEY_OPEN_ID = "d3300000-0000-4000-8000-000000000301";
 
+/**
+ * The demo's "today" for the leadership page's cycle phase (requirement M8, task 47): two days after Fall 2025
+ * ended (2025-12-20), so every demo number is true as it stands. Survey states use the real clock.
+ */
+export const DEMO_TODAY = "2025-12-22";
+
+/** The header line the demo school's leadership page shows. */
+export const DEMO_DATE_NOTE = "Demo date: Dec 22, 2025, two days after Fall 2025 ended.";
+
 export const DEMO_ACCOUNTS: Record<DemoRole, DemoAccount> = {
   lead: {
     role: "lead",

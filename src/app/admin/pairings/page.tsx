@@ -2,7 +2,9 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import SiteHeader from "@/components/SiteHeader";
-import { DOMAIN_LABEL } from "@/lib/domains";
+import { ARCHETYPE_LABEL, DOMAIN_LABEL, domainsForTags } from "@/lib/domains";
+import { cycleDateRange } from "@/lib/cycles";
+import { cyclePhase, leadToday } from "@/lib/cycle-phase";
 import ReviewButtons from "./ReviewButtons";
 
 export const dynamic = "force-dynamic";
@@ -15,9 +17,25 @@ export const metadata = { title: "Pairings" };
  * SESSION client: pairings are readable by a school admin (011), names come from
  * faculty_directory (031), and "admin updates pairings" (019/031/040) decides who
  * may approve. Creating a pairing from scratch is not on this screen.
+ *
+ * Below the requests, where the lead plans (task 47, moved from /admin): the pairs of the cycle being planned
+ * from (the running cycle, else the next one, else the latest ended; src/lib/cycle-phase.ts, the demo's date is
+ * DEMO_TODAY) and the teachers in no approved pairing of any cycle, which /admin's tile 1 counts.
  */
 
-type Person = { id: string; first_name: string | null; last_name: string | null; department: string | null };
+type Person = {
+  id: string;
+  first_name: string | null;
+  last_name: string | null;
+  department: string | null;
+  role: string | null;
+  archetype_id: string | null;
+  strength_tags: unknown;
+};
+
+type Approved = { id: string; cycle_id: string | null; host_id: string; visitor_id: string; domain: string | null };
+
+type CycleRow = { id: string; name: string; status: string | null; starts_at: string | null; ends_at: string | null };
 
 type Request = {
   id: string;
@@ -30,7 +48,9 @@ type Request = {
   created_at: string | null;
 };
 
-function fullName(p: Person | undefined) {
+const byName = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
+
+function fullName(p: Pick<Person, "first_name" | "last_name"> | undefined) {
   if (!p) return "Unknown";
   return [p.first_name, p.last_name].filter(Boolean).join(" ").trim() || "Unnamed";
 }
@@ -61,20 +81,51 @@ export default async function AdminPairingsPage() {
     );
   }
 
-  const [{ data: rows, error }, { data: peopleRows }, { data: cycleRows }] = await Promise.all([
-    supabase
-      .from("pairings")
-      .select("id, host_id, visitor_id, requested_by, domain, strategic_tag, cycle_id, created_at")
-      .eq("school_id", me.school_id)
-      .eq("status", "pending")
-      .order("created_at", { ascending: true }),
-    supabase.from("faculty_directory").select("id, first_name, last_name, department"),
-    supabase.from("cycles").select("id, name").eq("school_id", me.school_id),
-  ]);
+  const [{ data: rows, error }, { data: peopleRows }, { data: cycleRows }, { data: approvedRows, error: approvedError }] =
+    await Promise.all([
+      supabase
+        .from("pairings")
+        .select("id, host_id, visitor_id, requested_by, domain, strategic_tag, cycle_id, created_at")
+        .eq("school_id", me.school_id)
+        .eq("status", "pending")
+        .order("created_at", { ascending: true }),
+      supabase
+        .from("faculty_directory")
+        .select("id, first_name, last_name, department, role, archetype_id, strength_tags"),
+      supabase.from("cycles").select("id, name, status, starts_at, ends_at").eq("school_id", me.school_id),
+      supabase
+        .from("pairings")
+        .select("id, cycle_id, host_id, visitor_id, domain")
+        .eq("school_id", me.school_id)
+        .eq("status", "approved"),
+    ]);
 
   const requests = (rows ?? []) as Request[];
-  const people = new Map(((peopleRows ?? []) as Person[]).map((p) => [p.id, p]));
-  const cycleName = new Map((cycleRows ?? []).map((c) => [c.id as string, c.name as string]));
+  const directory = (peopleRows ?? []) as Person[];
+  const people = new Map(directory.map((p) => [p.id, p]));
+  const cycles = (cycleRows ?? []) as CycleRow[];
+  const cycleName = new Map(cycles.map((c) => [c.id, c.name]));
+
+  const approved = (approvedRows ?? []) as Approved[];
+  const planCycle = cyclePhase(cycles, leadToday(me.school_id, new Date())).pairsCycle;
+  const cyclePairs = planCycle
+    ? approved
+        .filter((p) => p.cycle_id === planCycle.id)
+        .sort(
+          (a, b) =>
+            byName(people.get(a.host_id)?.department ?? "", people.get(b.host_id)?.department ?? "") ||
+            byName(fullName(people.get(a.host_id)), fullName(people.get(b.host_id))),
+        )
+    : [];
+  const paired = new Set(approved.flatMap((p) => [p.host_id, p.visitor_id]));
+  const unpaired = directory
+    .filter((p) => p.role === "teacher" && !paired.has(p.id))
+    .sort(
+      (a, b) =>
+        byName(a.department ?? "\uffff", b.department ?? "\uffff") ||
+        byName(a.last_name ?? "", b.last_name ?? "") ||
+        byName(a.first_name ?? "", b.first_name ?? ""),
+    );
 
   return (
     <>
@@ -140,6 +191,86 @@ export default async function AdminPairingsPage() {
                 })}
               </tbody>
             </table>
+          )}
+        </section>
+
+        <section className="adm-card">
+          <div className="adm-card-head">
+            <h2>{planCycle ? `Pairs in ${planCycle.name}` : "Pairs"}</h2>
+            <span className="mono adm-count">
+              {planCycle ? `${cyclePairs.length} approved` : "no cycle"}
+            </span>
+          </div>
+          {planCycle ? <p className="adm-lede">{cycleDateRange(planCycle.starts_at, planCycle.ends_at)}</p> : null}
+          {approvedError ? (
+            <p className="tch-error">Couldn’t load the pairs: {approvedError.message}</p>
+          ) : !planCycle ? (
+            <p className="adm-lede">
+              No cycle yet. <Link href="/admin/cycles">Create one</Link>, then approve requests here.
+            </p>
+          ) : cyclePairs.length === 0 ? (
+            <p className="adm-lede">No pairs approved in this cycle yet.</p>
+          ) : (
+            <ul className="adm-pairs">
+              {cyclePairs.map((p) => {
+                const host = people.get(p.host_id);
+                const visitor = people.get(p.visitor_id);
+                const shared =
+                  host && visitor
+                    ? domainsForTags(host.strength_tags).filter((d) => domainsForTags(visitor.strength_tags).includes(d))
+                    : [];
+                const ha = host?.archetype_id ? ARCHETYPE_LABEL[host.archetype_id] : null;
+                const va = visitor?.archetype_id ? ARCHETYPE_LABEL[visitor.archetype_id] : null;
+                return (
+                  <li key={p.id} className="adm-pair">
+                    <div className="adm-pair-people">
+                      <span>
+                        <b>{fullName(host)}</b>
+                        <em>{host?.department}</em>
+                      </span>
+                      <span className="adm-pair-amp">hosts</span>
+                      <span>
+                        <b>{fullName(visitor)}</b>
+                        <em>{visitor?.department}</em>
+                      </span>
+                    </div>
+                    <div className="adm-pair-meta">
+                      {p.domain ? <span className="adm-chip">{DOMAIN_LABEL[p.domain] ?? p.domain}</span> : null}
+                      {shared.length > 0 ? (
+                        <span className="adm-why">both strong in {shared.map((d) => DOMAIN_LABEL[d]).join(" and ")}</span>
+                      ) : null}
+                      {ha && va && ha !== va ? (
+                        <span className="adm-why adm-why-dim">
+                          {ha} · {va}
+                        </span>
+                      ) : null}
+                    </div>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </section>
+
+        <section className="adm-card">
+          <div className="adm-card-head">
+            <h2>Not in any pairing yet</h2>
+            <span className="mono adm-count">{approvedError ? "—" : `${unpaired.length} teachers`}</span>
+          </div>
+          {approvedError ? null : unpaired.length === 0 ? (
+            <p className="adm-lede">Every teacher has been in at least one approved pairing.</p>
+          ) : (
+            <>
+              <p className="adm-lede">Teachers in no approved pairing of any cycle: a place to start when you plan.</p>
+              <ul className="pr-unpaired">
+                {unpaired.map((t) => (
+                  <li key={t.id}>
+                    {fullName(t)}
+                    <em className="pr-dept">{t.department ?? "No department"}</em>
+                  </li>
+                ))}
+              </ul>
+            </>
           )}
         </section>
       </main>

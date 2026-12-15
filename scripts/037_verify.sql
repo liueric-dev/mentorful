@@ -91,7 +91,8 @@ create function pg_temp.breaches(j jsonb) returns int language sql immutable as 
          or (o -> 'hidden' ? measure and o -> 'hidden' ->> measure not in ('few', 'most', 'secondary'))
          or (jsonb_typeof(o -> measure) is distinct from 'null' and jsonb_typeof(o -> measure) <> 'number'))
     + (select count(*) from objs, jsonb_object_keys(coalesce(o -> 'hidden', '{}'::jsonb)) k
-        where k not in ('hosted', 'visited', 'debrief', 'complete'))
+        where k not in ('hosted', 'visited', 'debrief', 'complete')
+          and not (school and k = 'taking_part'))   -- 048 adds taking_part, school-wide (tested in 048_verify)
     + (select count(*) from objs, m
         where jsonb_typeof(o -> 'hidden') is distinct from 'object')
     + (select count(*) from m

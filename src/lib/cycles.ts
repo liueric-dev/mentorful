@@ -175,6 +175,15 @@ export function cycleFromParam<T extends CurrentCycleCandidate>(
   return pickCurrentCycle(cycles);
 }
 
+/**
+ * Whether a cycle has ended (requirement C13): its end date is before `today` (a UTC `YYYY-MM-DD`), whatever its
+ * status says, since a lead can't edit status and `active` goes stale. With no end date, status `complete` means
+ * ended. The teacher's dashboard (task 46) and the leadership page's cycle phase (task 47) both use it.
+ */
+export function cycleHasEnded(c: { ends_at: string | null; status?: string | null }, today: string): boolean {
+  return c.ends_at ? c.ends_at < today : c.status === "complete";
+}
+
 /** The picker's order, newest first: later `ends_at` first (a missing one last), then later `starts_at`, then id. */
 export function cyclesNewestFirst<T extends CurrentCycleCandidate & { starts_at: string | null }>(
   cycles: readonly T[],
@@ -204,10 +213,3 @@ export function cycleDateRange(starts: string | null, ends: string | null): stri
   if (!s && !e) return "no dates";
   return `${s ?? "no date"} – ${e ?? "no date"}`;
 }
-
-/**
- * Whether a cycle has ended (requirement C13): its end date is before `today` (a UTC `YYYY-MM-DD`), whatever its
- * status says, since a lead can't change status after creating a cycle and `active` goes stale. With no end date,
- * status `complete` means ended. Tasks 46 and 47 share this one rule.
- */
-export function cycleHasEnded(c: { ends_at: string | null; status?: string | null }, today: string): boolean { return c.ends_at ? c.ends_at < today : c.status === "complete"; }

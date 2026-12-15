@@ -499,7 +499,7 @@ select conname, pg_get_constraintdef(oid)
   hosted, visited and debrief as `"most"`); the school-wide figures are unchanged. `/admin` reads `hidden` and works
   with `029`'s shape too (every null reads "fewer than 5"). Asserts its end state; safe to re-run; ends with a schema
   cache reload. `037_verify.sql` (rolled back; calls `reset_demo()` first); `029_verify.sql`'s department figures
-  expect it.
+  expect it. **Redefined by `048`** (adds `taking_part`); do not re-run `037` after `048`.
 - `039_school_culture_scan.sql` — **applied 2026-12-14 to this copy's project** (requirement T2; task 33). Teachers see the four
   dimension means of their school's latest released survey. Moves the body of `023`'s `culture_scan_aggregate()` after
   its gate, word for word (school passed in), into `survey_private.culture_scan_result(survey, school)` (nobody but
@@ -512,7 +512,8 @@ select conname, pg_get_constraintdef(oid)
   report stays the lead's, P8). Changes no table, policy or row; safe to re-run; ends with a schema cache reload.
   Re-running `027` after it still passes (its `survey_private` check covers every function there, by privilege, not
   name). `/dashboard` calls it on the session client and shows nothing without it. `039_verify.sql` (rolled back;
-  pins no survey, so it passes before and after task 34's follow-up wave).
+  pins no survey, so it passes before and after task 34's follow-up wave). **`culture_scan_result()` is redefined by
+  `049`** (the stored headcount); do not re-run `039` after `049`.
 - `038_launch_close_survey.sql` — **applied 2026-12-14 to this copy's project** (requirement S4, part 2; README rule 9; task 35).
   Before it `authenticated` had no write path to `surveys` (`016` dropped the seed's "admins can manage surveys";
   the only policy is "school members can read surveys"; Supabase's default INSERT/UPDATE/DELETE grants remain, so a
@@ -535,7 +536,8 @@ select conname, pg_get_constraintdef(oid)
   Changes no policy or grant on `surveys` (asserted). Apply right after `reset_demo()`, once task 34's demo data is on
   live. **Re-running it retakes the snapshot**; only right after a reset. To retake the whole demo snapshot: `035`
   (never `021`), then `027`, then `038`. Ends with a schema cache reload. `038_verify.sql` (rolled back). The app's
-  `/admin/survey` needs it ("isn't set up on this site yet" without it). **`reset_demo()` is redefined by `043`** (`038`'s body plus restoring the demo's activity times); after `043`, re-running `038` fails its own check and changes nothing.
+  `/admin/survey` needs it ("isn't set up on this site yet" without it). **`reset_demo()` is redefined by `043`** (`038`'s body plus restoring the demo's activity times); after `043`, re-running `038` fails its own check and changes nothing. **`launch_survey()` and `close_survey()` are
+  redefined by `049`** (they set `surveys.headcount`).
 - `040_faculty_teachers.sql` — **applied 2026-12-14 to this copy's project** (requirements C11, D8; task 37). Faculty = profiles with
   `role = 'teacher'`; school leads are never paired and are not on the map or in `/admin`'s faculty cards.
   Preflight: refuses, naming them, if any pairing in any school has a host or visitor who is not a teacher (changes no
@@ -643,7 +645,8 @@ select conname, pg_get_constraintdef(oid)
   Asserts its end state (the CHECKs by behaviour, policies, privileges, the function, the demo rows and their
   totals, the reset's hash); safe to re-run (a re-run writes no rows); ends with a schema cache reload. **After
   `043`, re-running `038` fails its own check and changes nothing**; re-running `041` still passes. The app's log
-  and edit forms and the journal need it on live first. `043_verify.sql` (rolled back).
+  and edit forms and the journal need it on live first. `043_verify.sql` (rolled back). **`professional_learning_totals()` is
+  redefined by `048`** (P18); do not re-run `043` after `048`.
 - `046_demo_more_teachers.sql` — **applied 2026-12-14 to this copy's project** (demo data). Six teachers, two each in
   English, Math and Science (fixed ids `d3300000-0046-…-0000000000NN`, `is_demo` true, no login, full profiles, in
   no pairing), added to `public.profiles` and `demo_baseline.roster` (so `reset_demo()`, unchanged, keeps them).
@@ -653,7 +656,8 @@ select conname, pg_get_constraintdef(oid)
   profiles, 57 teachers; Culture Scan headcount 59, floor 36. Preflight: the seed state after `043` with 53 profiles
   (rows added), or the six already in both places and identical (nothing written). **After `046`, re-running `041`,
   `042` or `043` fails its preflight** (53 profiles) and changes nothing. `023`, `029`, `035`, `037` and `041`'s
-  verifies now expect the larger roster. `046_verify.sql` (rolled back).
+  verifies now expect the larger roster. `046_verify.sql` (rolled back). **After `049`, re-running `046` fails its
+  end-state check** (waves 1 and 2 keep headcount 53) and changes nothing.
 - `047_partner_emails.sql` — **WRITTEN, NOT YET APPLIED** (requirements T5, T7; task 46). Functions only; no reset
   needed around it. Adds `public.my_partner_emails()` returning `table (profile_id uuid, email text)` (`SECURITY
   DEFINER`, `stable`, `search_path = ''`, `authenticated` only; revoked from PUBLIC and `anon`): for each **approved**
@@ -667,6 +671,40 @@ select conname, pg_get_constraintdef(oid)
   `047_verify.sql` (rolled back; calls `reset_demo()` first): the demo teacher's four partners across three cycles, a
   pending request adds nobody, a rejected pairing drops out, lower case, a null email skipped, one row per partner,
   the lead / a login with no profile / another school's teacher get none, `anon` refused.
+- `048_lead_tile_totals.sql` — **WRITTEN, NOT YET APPLIED** (requirements D10, C5, P18; task 47). Functions only;
+  no reset needed around it. Adds `public.visit_pace(p_cycle)` (`SECURITY DEFINER`, `stable`, `search_path = ''`,
+  `authenticated` only, `42501` unless `is_school_admin()` and the cycle is in `my_school_id()`): jsonb `{pairs,
+  visits, steps: [{week, visits}]}`, the cycle's approved pairings, those with a submitted record, and the weeks
+  (Monday, UTC) where the cumulative count of visits, each dated by its pairing's earliest `submitted_at` (else
+  `created_at`), floored to a multiple of 5, changes (D10: a step can't be tied to one pair). Redefines `037`'s
+  `completion_totals()` with a school-wide `taking_part` (teachers who hosted or visited, `037`'s flags), hidden by
+  `037`'s bands with its reason in `hidden.taking_part`, nothing else changed (asserted against `037`'s answers for
+  every demo cycle, impersonating the demo lead). Redefines `043`'s `professional_learning_totals()`: `teachers` is
+  also null when fewer than 5 of the school's teachers are left out (`"most"`, P18), and a `hidden` object names each
+  null (`with_times`, `hours`, `teachers`). Echoes both previous body digests (037's `703b6137…`, 043's `0f77ff93…`);
+  asserts privileges (`completion_totals` keeps `service_role`'s EXECUTE, which `037` never revoked), `prosecdef`,
+  `stable`, the result types and no overloads; safe to re-run; ends with a schema cache reload. **Do not re-run `037`
+  or `043` after it.** `048_verify.sql` (rolled back); `037_verify.sql` allows the new key. `/admin`'s tiles 2 and 3
+  read it and say "not set up on this site yet" without it.
+- `049_survey_headcount.sql` — **WRITTEN, NOT YET APPLIED** (requirement S14; task 47). Adds `surveys.headcount
+  integer` (CHECK `headcount is null or headcount >= 0`, found by definition). `launch_survey()` sets it to the
+  school's headcount, `close_survey()` again at closing; `survey_private.culture_scan_result()` uses it for a survey
+  that is not open and has one, else today's count (so `culture_scan_aggregate()` and `school_culture_scan()` keep a
+  released wave released as the roster grows). Backfill where null: the demo's waves 1 and 2 = 53 (the roster when
+  they were released), other closed surveys today's count, open ones null. Preflight pins the three bodies' md5s
+  (`038`'s two, `039`'s helper, as on live; or its own on a re-run). Rule 9: `reset_demo()` unchanged (no visitor can
+  change a demo survey's headcount). Safe to re-run; ends with a schema cache reload. **Do not re-run `038` or `039`
+  after it; re-running `046` after it fails its end-state check** (it expects headcount 59) and changes nothing.
+  `049_verify.sql` (rolled back); `023_verify` and `046_verify` read the stored headcount when the column exists.
+- `050_demo_submission_dates.sql` — **WRITTEN, NOT YET APPLIED** (requirement M8; task 47). Demo data. Apply on live
+  right after a `reset_demo()`, after `048`. The 32 Fall 2025 records submitted 2026-03-01 (the seed's migration day)
+  get `submitted_at` = their debrief date + 2 days, 16:00 UTC, in `public` and `demo_baseline` (each from its own
+  `activity_times`); Grace's (Oct 21, 2025) keeps its date; `reset_demo()` unchanged. Pins the weekly cumulative
+  totals Sep 1 … Dec 15, 2025: 1, 3, 5, 7, 7, 10, 13, 17, 17, 17, 20, 22, 26, 27, 30, 33 (the spec's list without
+  the Sep 29 week, which is also empty: the line is level from Sep 15 and from Oct 20), and `visit_pace(Fall 2025)`
+  steps 5, 10, 15, 20, 25, 30 (Sep 15, Oct 6, Oct 20, Nov 10, Nov 24, Dec 8). Preflight: the seed state after `046`
+  (3 / 78 / 77, 59 profiles, 57 teachers, public equal to the snapshot, 77 times), then either the 32 old dates or
+  the new ones already in both places (nothing written). Safe to re-run. `050_verify.sql` (rolled back).
 - `scripts/migrate-neon-to-supabase.ts` — **run 2026-09-07, deleted 2026-09-12** (Step 5; it imported `pg`). Step 3 data migration. Recoverable from git history at `2810363~1` if ever needed.
 - `scripts/step0_catalog.sql` is not in this repo — it was the read-only reconciliation used to establish what was actually live before 007. **Its lesson stands: this list is documentation, not truth.** 002 sat here marked applied for weeks while the database said otherwise. Verify against `pg_policies` / `pg_constraint` / `pg_trigger` before trusting any entry.
 
@@ -917,6 +955,25 @@ The hash is SHA-256 over every field that determines what a respondent is asked 
 - `src/app/survey/[surveyId]/page.tsx` — server page. An id that isn't a uuid shows "Survey not found"; otherwise it calls `survey_is_open(id)` (anon may) and shows "This survey is closed" when false (the function can't tell closed from missing, so both get that message), or renders `SurveyTaker`. A server page so a one-time code (P4) can be read from the link here later.
 - `src/app/survey/[surveyId]/SurveyTaker.tsx` — client component. Fetches items, groups into 4 sections by dimension in position order, "Section X of 4" header (no dimension name — biases answers), 6-point forced-choice per item, Back/Next disabled until every item on the screen is answered. Reads the code from `#code=` (in an effect: arriving by the demo's server-action redirect, the URL is only in place after render) and keeps it in the per-survey progress, so a reload resumes; with no code it shows "To take this survey, open the link from your email." and no questions. Selects no `reverse` (S10). On submit, calls `submit_survey(survey, code, {item_id: raw_value})`; the database checks the code once, makes the respondent uuid, and sets `school_id` (`026`) and `scored_value` (`025`). A used code says "This link has already been used to answer the survey"; a closed survey says closed. Progress persisted in `localStorage` (per survey) for same-device resume; cleared on successful submit and replaced with a `completed` timestamp. `/survey/complete` is unchanged.
 - The respondent uuid is made by `submit_survey()` per submission (`gen_random_uuid()`), never sent by the browser and never `auth.uid()`.
+
+### The leadership page (`/admin`, task 47)
+
+Five tiles, one per moment in a principal's year, that never move (D9): 1 who should work with whom (department
+mixing over every cycle's approved pairs, teachers only; not hidden, since the map shows pairs), 2 are we on pace
+(`visit_pace()`, `048`, against an even pace), 3 what do I tell staff (the latest ended cycle and the two before it:
+visits, `taking_part`, hours, priority alignment, `school_themes()`), 4 will enough teachers answer (the open
+survey's count against its floor, links sent), 5 is our culture changing (the latest released wave against the one
+before, `compareWaves`). Picking a tile is a link (`?tile=1`…`5`, tile 1's `?dept=`), server-rendered, no client
+JavaScript. "Now" comes from the cycles' dates (C13, `src/lib/cycle-phase.ts`; `cycleHasEnded` in
+`src/lib/cycles.ts`), an open survey (tile 4) or a wave released in the last 42 days (tile 5); "Needs you" only where a
+screen lets the lead act. For the demo school "today" is **`DEMO_TODAY` = 2025-12-22** (`src/lib/demo.ts`, M8, cycle
+phase only; surveys use the real clock), and the header says so (`DEMO_DATE_NOTE`). Models in `src/lib/lead-tiles.ts`
+(tested), views in `src/app/admin/LeadTileViews.tsx`, the Culture Scan reads in `loadLeadScans`
+(`src/lib/report/data.ts`). Every read on the session client, in two parallel rounds; a function not on the site yet
+(`PGRST202`) reads "not set up on this site yet", so the page works before `048`-`050`. The demo opens on tile 4 (59
+links not sent). The cycle picker, the participation table, the domain, archetype, department and strength cards and
+the embedded map are gone; the cycle's pairs and "Not in any pairing yet" moved to `/admin/pairings`.
+`concern_domain_counts()` has no reader now (D11; left in place).
 
 ## Report engine
 

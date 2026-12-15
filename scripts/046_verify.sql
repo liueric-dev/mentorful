@@ -10,7 +10,8 @@
 --       Fall 2025    English hosted, visited, debrief; Math visited, debrief; Science hosted, debrief
 --       Spring 2025  Math hosted, visited, debrief; Science hosted
 --       Fall 2024    none
---   * the Culture Scan: waves 1 and 2 released with headcount 59, floor 36
+--   * the Culture Scan: waves 1 and 2 released with headcount 59, floor 36 (53 and 32 since 049, which keeps the
+--     headcount they closed with)
 --   * one of the six promoted to lead (as set_member_role would) and renamed and moved is put back by
 --     reset_demo(), which keeps all six
 -- Run as postgres:
@@ -96,7 +97,11 @@ begin
                         order by s.wave)
         from public.surveys s, survey_private.culture_scan_result(s.id, demo) x
        where s.school_id = demo and s.wave in (1, 2)),
-     'wave 1 released 59 / 36; wave 2 released 59 / 36');
+     -- Since 049 (S14) both keep the headcount they were released with, 53 (floor 32).
+     case when exists (select 1 from information_schema.columns
+                        where table_schema = 'public' and table_name = 'surveys' and column_name = 'headcount')
+          then 'wave 1 released 53 / 32; wave 2 released 53 / 32'
+          else 'wave 1 released 59 / 36; wave 2 released 59 / 36' end);
 
   -- A bad night: one of the six promoted (as set_member_role would), renamed and moved.
   update public.profiles set first_name = 'Changed', department = 'Arts', role = 'admin' where id = maya;

@@ -34,6 +34,9 @@ import {
   type SurveyRow,
 } from "./load.ts";
 import type { ReportStats } from "./stats.ts";
+import { isSurveyClosed } from "../survey-status.ts";
+import { pickOpenSurvey } from "../survey-link.ts";
+import { parseScanCounts, type ScanCounts, type Unavailable } from "../lead-tiles.ts";
 
 export type { ReportLoad };
 
@@ -123,4 +126,58 @@ export async function loadReportWithComparison(
   // Open, below the floor or refused: no comparison, and the deck is as it is without one.
   if (prev.status !== "ok") return { load, previous: null };
   return { load, previous: { survey: prev.survey, stats: prev.stats, includesSynthetic: prev.includesSynthetic } };
+}
+
+/** One survey as the leadership page reads it: its counts (tile 4) and its page state (tile 5). */
+export type LeadScan = { survey: SurveyRow; counts: ScanCounts | Unavailable; load: ReportLoad | null };
+
+export type LeadScans =
+  | Unavailable
+  | {
+      /** Whether the school has any survey. */
+      any: boolean;
+      /** The newest open survey (as the dashboard picks it). */
+      open: LeadScan | null;
+      /** The latest closed survey (chooseReportSurvey among closed ones). */
+      latest: LeadScan | null;
+      /** The closed survey of the next-lower wave than `latest` (chooseComparisonSurvey). */
+      previous: LeadScan | null;
+    };
+
+async function leadScan(supabase: Supabase, survey: SurveyRow): Promise<LeadScan> {
+  const { data, error } = await supabase.rpc("culture_scan_aggregate", { p_survey: survey.id });
+  if (error) {
+    return { survey, counts: { unavailable: error.code === "PGRST202" ? "not-set-up" : "error" }, load: null };
+  }
+  const counts = parseScanCounts(data);
+  return {
+    survey,
+    counts: counts ?? { unavailable: "error" },
+    load: counts ? reportLoadFromAggregate(data, asReportSurvey(survey)) : null,
+  };
+}
+
+/**
+ * The leadership page's Culture Scan reads (task 47, tiles 4 and 5), on the session client: the school's open
+ * survey, its latest closed one and the one before that, each with culture_scan_aggregate()'s counts (all three
+ * asked at once). Totals only, as the report. Never throws: a failed read is `{unavailable}`.
+ */
+export async function loadLeadScans(schoolId: string, now: Date): Promise<LeadScans> {
+  const supabase = await createClient();
+  let surveys: SurveyRow[];
+  try {
+    surveys = await readSurveys(supabase, schoolId);
+  } catch {
+    return { unavailable: "error" };
+  }
+  const open = pickOpenSurvey(surveys, now);
+  const closed = surveys.filter((s) => isSurveyClosed(s, now));
+  const latest = closed.length ? chooseReportSurvey(closed, now) : null;
+  const previous = latest ? chooseComparisonSurvey(surveys, latest, now) : null;
+  const [o, l, p] = await Promise.all([
+    open ? leadScan(supabase, open) : null,
+    latest ? leadScan(supabase, latest) : null,
+    previous ? leadScan(supabase, previous) : null,
+  ]);
+  return { any: surveys.length > 0, open: o, latest: l, previous: p };
 }

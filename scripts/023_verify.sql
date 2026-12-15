@@ -7,7 +7,8 @@
 -- inside the rolled-back transaction it first removes wave 1's non-synthetic answers, so the numbers are the
 -- 50 synthetic respondents behind CLAUDE.md's reference output. Then:
 --
---   * wave 1 closed:                         released, reference means, headcount 59, floor 36 (53 and 32 until 046)
+--   * wave 1 closed:                         released, reference means, headcount 59, floor 36 (53 and 32 until 046;
+--                                            today's count: wave 1's stored headcount, 049, is cleared here)
 --   * wave 1 closed by closes_at alone:      released
 --   * wave 1 reopened:                       open, counts only (P5)
 --   * closed by status alone, 31 roster rows added (headcount 90, floor 54): below-floor, counts only (P2)
@@ -53,6 +54,12 @@ begin
   -- Fixtures, as postgres: only synthetic answers on wave 1; a closed survey with 4 complete respondents; three
   -- surveys for survey_is_open().
   delete from public.survey_responses where survey_id = wave1 and not synthetic;
+  -- Since 049 (S14) a closed survey keeps the headcount it closed with. These cases test 023's floor from today's
+  -- headcount, so wave 1's stored one is cleared (rolled back); 049_verify tests the stored headcount.
+  if exists (select 1 from information_schema.columns
+              where table_schema = 'public' and table_name = 'surveys' and column_name = 'headcount') then
+    execute format('update public.surveys set headcount = null where id = %L', wave1);
+  end if;
   insert into public.surveys (id, school_id, name, wave, status, closes_at) values
     (small,    demo, '023_verify four respondents', 9, 'closed', now() - interval '1 day'),
     (past_s,   demo, '023_verify past closes_at',   9, 'active', now() - interval '1 day'),
