@@ -206,6 +206,23 @@ scripts applied). Add to it when something happens outside the code. Project ref
   50%, Science hosted and debrief 50%, the rest hidden. The Culture Scan's headcount is 59, floor 36; waves 1 and 2
   stay released.
 
+- **Wave 7 scripts applied** 2026-12-14 with `psql` (direct connection, password from `.env.local`), in this order:
+  `047`, `048`, `049`, then `reset_demo()` and `050` straight away. Before: a read-only check (3 / 78 / 77 / 59, 0 real
+  answers, 0 invitations), and live's bodies of every function `048` and `049` redefine matched the scripts they
+  supersede (`037`'s `completion_totals` `703b6137…`, `043`'s `professional_learning_totals` `0f77ff93…`, `038`'s
+  `launch_survey` and `close_survey`, `039`'s `culture_scan_result`). `048` compared the demo's 6 cycle answers before
+  and after (unchanged beyond `taking_part` and `hidden`); `049` stored headcount 53 on the demo's waves 1 and 2;
+  `050` moved 32 Fall 2025 submission dates (public and snapshot). After each, every verify from the merged scripts
+  (finally `015`-`050` and `privacy_verify`) passed against live, rolled back; the state stayed 3 / 78 / 77 / 59,
+  2496 synthetic answers, 0 real, 0 invitations. Over the API `anon` gets `42501` on `my_partner_emails` and
+  `visit_pace`. Browser checks from local dev servers against live (read only): the demo teacher's `/dashboard`
+  (Fall 2025 ended Dec 20 · 1 of 2 visits done; Grace's card Oct 16 / Oct 17 / submitted Oct 21; "Read the
+  debrief" and "Log this visit" work; the Email buttons show the demo note; 1.3 hours in 2025-26); the demo lead's
+  `/admin` opens on tile 4 (0 of 36, 59 links), tile 1 12 and 9 of 34, tile 2 33 of 34 with both flat stretches
+  shaded, tile 3 33 visits up from 26, taking part 28 / 40 / 51, hours 34.8 / 49.9 / 64.8, 39 / 50 / 30%, tile 4's
+  last time 46 of 53, tile 5 Structural up. At phone width every page scrolls 28px sideways because of the demo
+  banner (O13, older than this wave).
+
 **Open:** "Build first" is done (M4 and O6 by the nightly reset); the pre-pilot gate above. **Setup finished 2026-12-13**.
 `SUPABASE_DB_PASSWORD` is in `.env.local` again (put back by the developer for the Wave 1 scripts, 2026-12-13).
 
@@ -658,7 +675,7 @@ select conname, pg_get_constraintdef(oid)
   `042` or `043` fails its preflight** (53 profiles) and changes nothing. `023`, `029`, `035`, `037` and `041`'s
   verifies now expect the larger roster. `046_verify.sql` (rolled back). **After `049`, re-running `046` fails its
   end-state check** (waves 1 and 2 keep headcount 53) and changes nothing.
-- `047_partner_emails.sql` — **WRITTEN, NOT YET APPLIED** (requirements T5, T7; task 46). Functions only; no reset
+- `047_partner_emails.sql` — **applied 2026-12-14 to this copy's project** (requirements T5, T7; task 46). Functions only; no reset
   needed around it. Adds `public.my_partner_emails()` returning `table (profile_id uuid, email text)` (`SECURITY
   DEFINER`, `stable`, `search_path = ''`, `authenticated` only; revoked from PUBLIC and `anon`): for each **approved**
   pairing in `my_school_id()` where `my_profile_id()` is host or visitor (any cycle), the other person's id and
@@ -671,7 +688,7 @@ select conname, pg_get_constraintdef(oid)
   `047_verify.sql` (rolled back; calls `reset_demo()` first): the demo teacher's four partners across three cycles, a
   pending request adds nobody, a rejected pairing drops out, lower case, a null email skipped, one row per partner,
   the lead / a login with no profile / another school's teacher get none, `anon` refused.
-- `048_lead_tile_totals.sql` — **WRITTEN, NOT YET APPLIED** (requirements D10, C5, P18; task 47). Functions only;
+- `048_lead_tile_totals.sql` — **applied 2026-12-14 to this copy's project** (requirements D10, C5, P18; task 47). Functions only;
   no reset needed around it. Adds `public.visit_pace(p_cycle)` (`SECURITY DEFINER`, `stable`, `search_path = ''`,
   `authenticated` only, `42501` unless `is_school_admin()` and the cycle is in `my_school_id()`): jsonb `{pairs,
   visits, steps: [{week, visits}]}`, the cycle's approved pairings, those with a submitted record, and the weeks
@@ -686,7 +703,7 @@ select conname, pg_get_constraintdef(oid)
   `stable`, the result types and no overloads; safe to re-run; ends with a schema cache reload. **Do not re-run `037`
   or `043` after it.** `048_verify.sql` (rolled back); `037_verify.sql` allows the new key. `/admin`'s tiles 2 and 3
   read it and say "not set up on this site yet" without it.
-- `049_survey_headcount.sql` — **WRITTEN, NOT YET APPLIED** (requirement S14; task 47). Adds `surveys.headcount
+- `049_survey_headcount.sql` — **applied 2026-12-14 to this copy's project** (requirement S14; task 47). Adds `surveys.headcount
   integer` (CHECK `headcount is null or headcount >= 0`, found by definition). `launch_survey()` sets it to the
   school's headcount, `close_survey()` again at closing; `survey_private.culture_scan_result()` uses it for a survey
   that is not open and has one, else today's count (so `culture_scan_aggregate()` and `school_culture_scan()` keep a
@@ -696,7 +713,7 @@ select conname, pg_get_constraintdef(oid)
   change a demo survey's headcount). Safe to re-run; ends with a schema cache reload. **Do not re-run `038` or `039`
   after it; re-running `046` after it fails its end-state check** (it expects headcount 59) and changes nothing.
   `049_verify.sql` (rolled back); `023_verify` and `046_verify` read the stored headcount when the column exists.
-- `050_demo_submission_dates.sql` — **WRITTEN, NOT YET APPLIED** (requirement M8; task 47). Demo data. Apply on live
+- `050_demo_submission_dates.sql` — **applied 2026-12-14 to this copy's project** (requirement M8; task 47). Demo data. Apply on live
   right after a `reset_demo()`, after `048`. The 32 Fall 2025 records submitted 2026-03-01 (the seed's migration day)
   get `submitted_at` = their debrief date + 2 days, 16:00 UTC, in `public` and `demo_baseline` (each from its own
   `activity_times`); Grace's (Oct 21, 2025) keeps its date; `reset_demo()` unchanged. Pins the weekly cumulative

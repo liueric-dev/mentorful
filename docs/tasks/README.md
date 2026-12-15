@@ -225,6 +225,13 @@ so the code can merge first.
 **Rule 9 in Wave 7:** not needed. `047`-`049` add no visitor write that outlives the reset. `050` changes the demo's
 data in both places, and the reset is unchanged.
 
+**Done** (2026-12-14). Live order was `047`, `048`, `049`, then `reset_demo()` and `050`. Decided while running it
+(by the developer): a card with your own draft gets "Open your draft"; a cycle with no approved pairing reads "no
+visits yet"; `requestPairing` refuses a request into an ended cycle (task 46); the pace chart shades every stretch
+level for three weeks, so the demo shows two (task 47). Found: the demo's weekly counts also have an empty week of
+Sep 29 (pinned in `050`); the demo banner is 28px too wide at phone width on every page (O13); `concern_domain_counts()`
+has no reader (D11).
+
 ## Wave 8
 
 | Task | Requirement | Lane | Session | Script | Depends on |
