@@ -22,6 +22,7 @@ import { compareWaves, type DimensionChange, type WaveComparison } from "./repor
 import { DIMENSION_LABEL, type Dimension, type ReportStats } from "./report/stats.ts";
 import type { ReportSurvey } from "./report/load.ts";
 import type { SchoolThemes } from "./school-themes.ts";
+import { creditNeeds } from "./pd-credit.ts";
 
 export type TileId = 1 | 2 | 3 | 4 | 5;
 export const TILE_IDS: readonly TileId[] = [1, 2, 3, 4, 5];
@@ -550,9 +551,13 @@ export type CycleEndView =
   | { kind: "none-ended"; running: PhaseCycle | null }
   | { kind: "cycles"; cycles: CycleFigures[]; strengths: StrengthsView };
 
-/** `figures` oldest first, the latest ended cycle last (up to three). */
-export function tile3(view: CycleEndView, phase: CyclePhase<PhaseCycle>): TileModel {
-  const base = { id: 3 as const, now: phase.nowTile === 3, needs: null, label: null };
+/**
+ * `figures` oldest first, the latest ended cycle last (up to three). `creditWaiting` is the school's PD credit
+ * requests waiting for a decision (task 48, H7; any cycle): "Needs you · 2 credit requests". Null or 0 adds no tag
+ * (none waiting, or script 051 not on the site yet).
+ */
+export function tile3(view: CycleEndView, phase: CyclePhase<PhaseCycle>, creditWaiting: number | null = null): TileModel {
+  const base = { id: 3 as const, now: phase.nowTile === 3, needs: creditNeeds(creditWaiting ?? 0), label: null };
   if (view.kind === "none-ended") {
     const end = view.running ? showCycleDate(view.running.ends_at) : null;
     return {

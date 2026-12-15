@@ -27,6 +27,8 @@ export type LearningLog = {
   visitor_id: string | null;
   status: string | null;
   submitted_at: string | null;
+  /** The record's pairing, when read (task 48 checks it is approved before counting it for PD credit). */
+  pairing_id?: string | null;
 };
 
 type Part = { date: string; start: string | null; end: string | null };
@@ -40,11 +42,18 @@ export type LearningRow = {
   /** The record's cycle's school year ("2025-26"), never the record's own date. */
   schoolYear: string | null;
   role: "hosted" | "visited";
+  /** The other person's profile id, or null. */
+  partnerId: string | null;
   partner: string;
   visit: Part | null;
   debrief: Part | null;
   /** Minutes credited to the reader by H5; null when the record has no times. */
   minutes: number | null;
+  /**
+   * Whether a PD credit request may include it (task 48, H7): its pairing is approved. True when the caller passed
+   * no set of approved pairings (the record page's own figures don't depend on it).
+   */
+  creditable: boolean;
 };
 
 /**
@@ -79,7 +88,8 @@ export function learningRows(
   logs: readonly LearningLog[],
   timesByLog: ReadonlyMap<string, ActivityTimes>,
   cycles: readonly LearningCycle[],
-  names: ReadonlyMap<string, string>
+  names: ReadonlyMap<string, string>,
+  approvedPairings: ReadonlySet<string> | null = null
 ): LearningRow[] {
   const cycleById = new Map(cycles.map((c) => [c.id, c]));
   const rows: LearningRow[] = [];
@@ -102,10 +112,12 @@ export function learningRows(
       cycleName: cycle?.name ?? "Unknown cycle",
       schoolYear: schoolYear(cycle),
       role,
+      partnerId: partnerId ?? null,
       partner: (partnerId && names.get(partnerId)) || "A colleague",
       visit,
       debrief,
       minutes: creditedMinutes(times, role === "visited" ? "visitor" : "host"),
+      creditable: approvedPairings === null || Boolean(l.pairing_id && approvedPairings.has(l.pairing_id)),
     });
   }
   return rows.sort((a, b) =>

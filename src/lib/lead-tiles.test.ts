@@ -339,6 +339,19 @@ test("tile 3, the demo (Now): 33 visits, up from 26; taking part, hours and prio
   assert.deepEqual(t, { id: 3, now: true, needs: null, label: null, headline: "33 visits", line: "up from 26" });
 });
 
+test("tile 3 with PD credit requests waiting (task 48): Needs you, so the demo opens on tile 3", () => {
+  const figs = demoFigures();
+  const t = tile3({ kind: "cycles", cycles: figs, strengths: { kind: "few" } }, demoPhase, 2);
+  assert.equal(t.needs, "2 credit requests");
+  assert.equal(tile3({ kind: "cycles", cycles: figs, strengths: { kind: "few" } }, demoPhase, 1).needs, "1 credit request");
+  assert.equal(tile3({ kind: "cycles", cycles: figs, strengths: { kind: "few" } }, demoPhase, 0).needs, null);
+  assert.equal(tile3({ kind: "cycles", cycles: figs, strengths: { kind: "few" } }, demoPhase, null).needs, null);
+  // The demo: tile 4 is Now with 59 links to send, but tile 3 (Now, Needs you) comes first.
+  const t4: TileModel = { id: 4, headline: "0 of 36", label: null, line: null, now: true, needs: "59 links" };
+  const others = ([1, 2, 5] as const).map((id): TileModel => ({ id, headline: "", label: null, line: null, now: id === 5, needs: null }));
+  assert.equal(pickOpenTile([...others, t, t4]), 3);
+});
+
 test("tile 3: down, the same, a first cycle, and no cycle ended", () => {
   const [a, b] = demoFigures();
   const down = [b, cycleFigures(FALL25, completion(20, 30), learning(10), alignment(20, 5, "AI Adoption"))];

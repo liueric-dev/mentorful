@@ -7,6 +7,7 @@ import { cyclePhase, leadToday } from "@/lib/cycle-phase";
 import { parseSchoolThemes, type SchoolThemes } from "@/lib/school-themes";
 import { loadLeadScans, type LeadScan } from "@/lib/report/data";
 import { DIMENSIONS } from "@/lib/report/stats";
+import { CREDIT_REQUEST_COLUMNS, leadCreditView, parseCreditRequests, type LeadCreditView } from "@/lib/pd-credit";
 import {
   NOT_AVAILABLE,
   cultureView,
@@ -51,7 +52,8 @@ export const metadata = { title: "Admin" };
  * reader's school; they are asked in two rounds of parallel calls (the second needs the cycles and the open
  * survey). Conversation records stay pair-private: only counts come back (completion_totals, visit_pace,
  * professional_learning_totals, strategic_alignment, school_themes), and the Culture Scan only as
- * culture_scan_aggregate()'s totals. A function not on the site yet (PGRST202) shows its tile's "not set up on
+ * culture_scan_aggregate()'s totals. The one named read is tile 3's PD credit requests (task 48, H7): only what a
+ * teacher chose to send (D4 loosened), never who didn't. A function not on the site yet (PGRST202) shows its tile's "not set up on
  * this site yet" line, so the page works before scripts 048-050 are applied.
  */
 
@@ -146,6 +148,7 @@ export default async function AdminDashboardPage({
     { count: pendingCount },
     roster,
     scans,
+    creditRead,
   ] = await Promise.all([
     supabase.from("schools").select("name").eq("id", schoolId).maybeSingle(),
     supabase
@@ -172,6 +175,9 @@ export default async function AdminDashboardPage({
       .eq("status", "pending"),
     supabase.rpc("school_roster"),
     loadLeadScans(schoolId, now),
+    // Tile 3: PD credit requests the school's teachers sent (H7, task 48; "lead reads school's requests", 051).
+    // Any error (051 not on the site yet) leaves the section and its tag out.
+    supabase.from("pd_credit_requests").select(CREDIT_REQUEST_COLUMNS).eq("school_id", schoolId),
   ]);
 
   const cycles = (cycleRows ?? []) as CycleRow[];
@@ -258,7 +264,8 @@ export default async function AdminDashboardPage({
         strengths: strengthsView(themes),
       }
     : { kind: "none-ended", running: phase.running };
-  const t3 = tile3(endView, phase);
+  const credit: LeadCreditView | null = creditRead.error ? null : leadCreditView(parseCreditRequests(creditRead.data));
+  const t3 = tile3(endView, phase, credit ? credit.waiting.length : null);
 
   // ---------------------------------------------------------------------------------------------- tiles 4 and 5
   let scanView: ScanWindowView | null = null;
@@ -360,7 +367,7 @@ export default async function AdminDashboardPage({
           ) : picked === 2 ? (
             <Tile2View view={pv} pending={pending} />
           ) : picked === 3 ? (
-            <Tile3View view={endView} />
+            <Tile3View view={endView} credit={credit} schoolId={schoolId} />
           ) : picked === 4 ? (
             <Tile4View view={scanView} demo={demo} unavailable={notAvailable} />
           ) : (

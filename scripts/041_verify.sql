@@ -143,6 +143,11 @@ begin
   insert into public.pairings (id, school_id, cycle_id, host_id, visitor_id, status, domain, strategic_tag)
   values (extra, demo, fall25, 'a1f4145c-6325-58d6-a5d0-fcf7aa671899', 'e80a0a92-6c69-53ff-87cc-74a75556a971',
           'approved', 'ASSESSMENT', 'AI Adoption');                         -- Hannah King hosts Avery Harris
+  -- Since 051 a PD credit request (Priya's, approved) holds Fall 2024 (ON DELETE RESTRICT): delete the requests
+  -- first; the reset puts them back.
+  if to_regclass('public.pd_credit_requests') is not null then
+    execute format('delete from public.pd_credit_requests where cycle_id = %L', fall24);
+  end if;
   delete from public.cycles where id = fall24;
   execute 'reset role';
 

@@ -18,10 +18,14 @@ import {
   type TileModel,
 } from "@/lib/lead-tiles";
 import { DIMENSION_LABEL, EFFICACY_FIRST, SCALE_MAX, SCALE_MIN, type Dimension } from "@/lib/report/stats";
+import { firstName, requestSummary, showCreditDate, type CreditRequest, type LeadCreditView } from "@/lib/pd-credit";
+import CreditRecordsTable from "@/components/CreditRecordsTable";
+import CreditDecision from "./CreditDecision";
 
 /**
  * The leadership page's tiles and views (task 47, D9). Server components only: every chart is SVG or plain
- * markup drawn here, every control a link (`?tile=`, `?dept=`), so the page needs no client JavaScript.
+ * markup drawn here, every control a link (`?tile=`, `?dept=`), so the page needs no client JavaScript, except
+ * tile 3's Approve / Return on a PD credit request (task 48, CreditDecision.tsx), which keeps a typed note.
  * The models come from src/lib/lead-tiles.ts, which `npm test` covers.
  */
 
@@ -544,12 +548,83 @@ function FigureBars({ title, rows, note }: { title: string; rows: { label: strin
   );
 }
 
-export function Tile3View({ view }: { view: CycleEndView }) {
+function CreditSummary({ q, schoolId, when }: { q: CreditRequest; schoolId: string; when: string }) {
+  return (
+    <summary>
+      <span className="pd-req-who">
+        <b>{q.teacher_name}</b>
+        {q.department ? ` · ${q.department}` : ""}
+      </span>
+      <span className="pd-req-what">{requestSummary(q)}</span>
+      <span className="pd-req-when">{when || showCreditDate(q.sent_at, schoolId)}</span>
+    </summary>
+  );
+}
+
+/**
+ * Tile 3's PD credit requests (H7, task 48): those waiting, oldest first, each opening to what the teacher sent and
+ * Approve / Return; then, closed, the decided ones, newest first (the list the lead gives the district). Nothing
+ * about teachers who haven't sent (D4). Shown only when the requests could be read (script 051 on the site).
+ */
+function CreditRequests({ credit, schoolId }: { credit: LeadCreditView; schoolId: string }) {
+  const n = credit.waiting.length;
+  return (
+    <section className="pd-lead" aria-label="PD credit requests">
+      <h3 className="lt-h3">{n ? `${n} credit ${n === 1 ? "request" : "requests"} waiting` : "No credit requests waiting"}</h3>
+      <p className="lt-focus-sub">Only teachers who chose to send their hours appear here.</p>
+      {credit.waiting.map((q) => (
+        <details key={q.id} className="pd-req">
+          <CreditSummary q={q} schoolId={schoolId} when={`sent ${showCreditDate(q.sent_at, schoolId)}`} />
+          <div className="pd-req-body">
+            <CreditRecordsTable records={q.records} you={false} />
+            <p className="pd-req-sent">
+              What {firstName(q.teacher_name)} sent: dates, times and minutes only. Never what was written.
+            </p>
+            <CreditDecision requestId={q.id} />
+          </div>
+        </details>
+      ))}
+      {credit.decided.length ? (
+        <details className="pd-decided">
+          <summary>Decided ({credit.decided.length})</summary>
+          {credit.decided.map((q) => (
+            <details key={q.id} className="pd-req">
+              <CreditSummary
+                q={q}
+                schoolId={schoolId}
+                when={`${q.status === "approved" ? "Approved" : "Returned"} by ${q.decided_by_name ?? "a lead"} on ${showCreditDate(q.decided_at, schoolId)}`}
+              />
+              <div className="pd-req-body">
+                <p>Sent {showCreditDate(q.sent_at, schoolId)}.</p>
+                {q.note ? <p className="pd-note">“{q.note}”</p> : null}
+                <CreditRecordsTable records={q.records} you={false} />
+              </div>
+            </details>
+          ))}
+        </details>
+      ) : null}
+    </section>
+  );
+}
+
+export function Tile3View({
+  view,
+  credit = null,
+  schoolId = "",
+}: {
+  view: CycleEndView;
+  credit?: LeadCreditView | null;
+  schoolId?: string;
+}) {
+  const requests = credit && (credit.waiting.length || credit.decided.length) ? (
+    <CreditRequests credit={credit} schoolId={schoolId} />
+  ) : null;
   if (view.kind === "none-ended") {
     const end = view.running ? showCycleDate(view.running.ends_at) : null;
     return (
       <>
         <ViewHead id={3} />
+        {requests}
         <p className="lt-empty">
           No cycle has ended yet.{view.running && end ? ` ${view.running.name} ends ${end}.` : ""}
         </p>
@@ -567,6 +642,7 @@ export function Tile3View({ view }: { view: CycleEndView }) {
           view.cycles.length > 1 ? `, with the ${view.cycles.length === 2 ? "cycle" : "two cycles"} before it` : ""
         }.`}
       />
+      {requests}
       <div className="lt-figs">
         <FigureBars title="Visits" rows={rows((c) => c.visits)} />
         <FigureBars

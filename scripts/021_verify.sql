@@ -23,7 +23,7 @@ declare
   visits   constant uuid := 'd3300000-0000-4000-8000-000000000102';
   the_cycle uuid;  seed_pair uuid;  other uuid;  survey uuid;  item uuid;
   links_before text;  links_after text;  synth_before int;  result jsonb;  second jsonb;
-  failures int := 0;  outcome text;  c record;
+  failures int := 0;  outcome text;  c record;  pd_diff int := 0;
 begin
   execute 'set local role service_role';
 
@@ -54,6 +54,10 @@ begin
   update public.pairings set status = 'rejected' where id = seed_pair;
   update public.cycles set name = 'Renamed by a visitor' where id = the_cycle;
   delete from public.pairings where id = hosts;
+  -- Since 051 a PD credit request holds the cycle (ON DELETE RESTRICT): a bad night deletes the requests first.
+  if to_regclass('public.pd_credit_requests') is not null then
+    execute format('delete from public.pd_credit_requests where cycle_id = %L', the_cycle);
+  end if;
   delete from public.cycles where id = the_cycle;                    -- cascades its pairings and logs
   update public.profiles set first_name = 'Visitor', inspiration = 'edited' where id = priya;
   insert into public.invites (school_id, email) values (demo, 'someone@example.com');
@@ -62,6 +66,15 @@ begin
 
   result := public.reset_demo();
   raise notice '021_verify: reset_demo() returned %', result;
+  if to_regclass('public.pd_credit_requests') is not null then
+    execute $q$select count(*)::int from (
+              (select to_jsonb(q) from public.pd_credit_requests q
+                where school_id = 'a0000000-0000-0000-0000-000000000001'
+               except select to_jsonb(b) from demo_baseline.pd_credit_requests b)
+              union all
+              (select to_jsonb(b) from demo_baseline.pd_credit_requests b
+               except select to_jsonb(q) from public.pd_credit_requests q)) x$q$ into pd_diff;
+  end if;
 
   for c in
     select * from (values
@@ -100,6 +113,7 @@ begin
       ('login links untouched',
        ((select string_agg(id || '=' || auth_user_id, ',' order by id) from public.profiles
           where auth_user_id is not null) is distinct from links_before)::int, 0),
+      ('PD credit requests back as the snapshot''s (051; 0 before it)', pd_diff, 0),
       ('summary reports what it removed',
        ((result->'invites_deleted')::int <> 1 or (result->'real_survey_answers_deleted')::int <> 1
         or (result->'profiles_restored')::int <> 2 or (result#>>'{after,logs}')::int <> 77)::int, 0),

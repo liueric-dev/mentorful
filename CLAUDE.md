@@ -663,7 +663,8 @@ select conname, pg_get_constraintdef(oid)
   totals, the reset's hash); safe to re-run (a re-run writes no rows); ends with a schema cache reload. **After
   `043`, re-running `038` fails its own check and changes nothing**; re-running `041` still passes. The app's log
   and edit forms and the journal need it on live first. `043_verify.sql` (rolled back). **`professional_learning_totals()` is
-  redefined by `048`** (P18); do not re-run `043` after `048`.
+  redefined by `048`** (P18); do not re-run `043` after `048`. **`reset_demo()` is redefined by `051`**; after `051`,
+  re-running `043` fails its own hash check and changes nothing.
 - `046_demo_more_teachers.sql` — **applied 2026-12-14 to this copy's project** (demo data). Six teachers, two each in
   English, Math and Science (fixed ids `d3300000-0046-…-0000000000NN`, `is_demo` true, no login, full profiles, in
   no pairing), added to `public.profiles` and `demo_baseline.roster` (so `reset_demo()`, unchanged, keeps them).
@@ -722,6 +723,37 @@ select conname, pg_get_constraintdef(oid)
   steps 5, 10, 15, 20, 25, 30 (Sep 15, Oct 6, Oct 20, Nov 10, Nov 24, Dec 8). Preflight: the seed state after `046`
   (3 / 78 / 77, 59 profiles, 57 teachers, public equal to the snapshot, 77 times), then either the 32 old dates or
   the new ones already in both places (nothing written). Safe to re-run. `050_verify.sql` (rolled back).
+- `051_pd_credit_requests.sql` — **WRITTEN, NOT YET APPLIED** (requirements H7, P19, D4; task 48). **Redefines
+  `reset_demo()`.** Apply on live right after a `reset_demo()`, after `050`. Preflight: the seed state after `050`
+  (3 / 78 / 77, nothing pending or draft, 59 profiles, 57 teachers, the two seed admins, public equal to the snapshot,
+  77 times, no Fall 2025 record submitted in 2026), and `reset_demo()`'s source, with this script's fragments taken
+  out, hashing to `043`'s (`md5` `e1408ffd4c07f9f112a961d5663fc3da`; after `051` the whole source is
+  `2cd0cf8689e3bce561a920b5ad3a9fb5`).
+  * `public.pd_credit_requests`: a frozen copy of what a teacher sent for one ended cycle (school, cycle, teacher,
+    status `sent`/`approved`/`returned`, `sent_at`, the cycle's name and school year, the teacher's name and
+    department, `minutes`, `records` jsonb: each record's id, role, partner name, visit and debrief date and times,
+    whole minutes; never text, domain or tags), and the decision (`decided_by`, its name, `decided_at`, a `note` on a
+    return only, 1-500 characters, trimmed). One `sent` request per teacher and cycle (partial unique index). RLS on
+    and FORCE; policies for `authenticated`: "teacher reads own requests", "lead reads school's requests" (no write
+    policy); `authenticated` SELECT only, `service_role` SELECT, INSERT (for `reset_demo()`), DELETE; `anon`
+    nothing. Deleting a cycle with requests is refused (`23503`); deleting a teacher's profile removes theirs.
+  * `pd_credit_records(teacher, cycle, new_only)` (private: nobody may execute it): the teacher's submitted records of
+    the cycle's approved pairings with times, minutes by H5 rounded per record to whole minutes (decision F), over
+    0; with `new_only`, those in no sent or approved request.
+  * Functions, `SECURITY DEFINER`, `search_path = ''`, `authenticated` only: `send_pd_credit_request(cycle)` (a
+    teacher of the cycle's school, `42501`; the cycle ended (C13), `22023`; no request already `sent`, `23505`; new
+    hours, `22023`; returns the id), `withdraw_pd_credit_request(id)` (own and still `sent`; deletes it),
+    `decide_pd_credit_request(id, 'approve'|'return', note)` (a lead of the school, never their own; still `sent`; a
+    return needs a note, an approval takes none).
+  * Demo (rule 9): Priya's Fall 2024 approved by Morgan Reyes (65 min); Grace Clark's Fall 2025 (150 min: 70 + 35 +
+    45) and Liam Rivera's Fall 2025 (140 min: 40 + 100) waiting, sent 2025-12-21; in `public` and a new
+    `demo_baseline.pd_credit_requests` (`service_role` SELECT only). `reset_demo()` is `043`'s exactly plus deleting
+    the school's requests before its cycles and putting the snapshot's back after the records, returning
+    `pd_requests_deleted`.
+  Asserts its end state; safe to re-run (a re-run writes no rows); ends with a schema cache reload. **Do not re-run
+  `043` after it.** `021_verify` and `041_verify` delete a cycle's requests before deleting the cycle. `051_verify.sql`
+  (rolled back). The app's PD credit parts (`/dashboard/learning`, the dashboard card's list, tile 3's requests and
+  its Needs you) need it on live; without it they are left out and the pages work as before.
 - `scripts/migrate-neon-to-supabase.ts` — **run 2026-09-07, deleted 2026-09-12** (Step 5; it imported `pg`). Step 3 data migration. Recoverable from git history at `2810363~1` if ever needed.
 - `scripts/step0_catalog.sql` is not in this repo — it was the read-only reconciliation used to establish what was actually live before 007. **Its lesson stands: this list is documentation, not truth.** 002 sat here marked applied for weeks while the database said otherwise. Verify against `pg_policies` / `pg_constraint` / `pg_trigger` before trusting any entry.
 
@@ -965,8 +997,14 @@ The hash is SHA-256 over every field that determines what a respondent is asked 
 
 ### Survey-taking flow (built)
 
-- `src/app/dashboard/page.tsx` — the teacher dashboard (rebuilt 2026-09-17; reorganised around the cycle's visits by task 46, T7). The name once in the header ("Science · Fall 2025 ran Sep 1 – Dec 20, 2025"), then a main column (`VisitCards.tsx`, the Culture Scan banner while a survey is open, the journal) and a sidebar (About you, `LearningCard.tsx`, `YourSchoolCard.tsx`: the released scan means and the cycle's themes). Reads run in two parallel rounds on the session client: pairings (any status), `faculty_directory`, cycles, surveys, logs, `school_culture_scan()`, `my_partner_emails()` (`047`; an error leaves no Email buttons); then the records' `activity_times` and `school_themes()`. `VisitCards.tsx` draws `visitSection` (`src/lib/visit-cards.ts`, pure, tested): one card per approved pairing of the current cycle, "You visit" then "You host", Visit and Debrief steps, the times notes, "Log this visit" (`/dashboard?log=<pairing>#log`: the page passes it to `LogConversationForm` only if it is one of its pairings), "Read the debrief" / "Open your draft" (`#log-<id>`, opened by `JournalHashOpener.tsx`) and `EmailButton.tsx` (`mailto:`; in the demo school it shows a note and opens no mail). An empty role shows the pending or rejected request and `PairingRequestForm` with the direction set (only while the cycle is the active one and hasn't ended, C13). All reads on the session client, so `011` scopes a teacher to their own profile, their own pairings and the logs they are a party to. `actions.ts` holds the journal's write paths (`createLog`, `updateDraft`, `submitLog`); the client components are `LogConversationForm.tsx` and `EditableDraft.tsx` (both built on `LogFields.tsx`, and both submit with onSubmit so a refusal keeps what was typed), `SubmitLogButton.tsx` and `CultureScanCard.tsx`. `ConversationJournal.tsx` renders the entries, each a one-line `<details id="log-<id>">` (the reader's own draft starts open): only a draft's author gets Edit and Submit. **Nothing here reads `survey_responses`** — the Culture Scan is anonymous and a teacher's own answers are deliberately unrecoverable.
+- `src/app/dashboard/page.tsx` — the teacher dashboard (rebuilt 2026-09-17; reorganised around the cycle's visits by task 46, T7). The name once in the header ("Science · Fall 2025 ran Sep 1 – Dec 20, 2025"), then a main column (`VisitCards.tsx`, the Culture Scan banner while a survey is open, the journal) and a sidebar (About you, `LearningCard.tsx` with its "PD credit" list per cycle since task 48, `YourSchoolCard.tsx`: the released scan means and the cycle's themes). Reads run in two parallel rounds on the session client: pairings (any status), `faculty_directory`, cycles, surveys, logs, `school_culture_scan()`, `my_partner_emails()` (`047`; an error leaves no Email buttons); then the records' `activity_times` and `school_themes()`. `VisitCards.tsx` draws `visitSection` (`src/lib/visit-cards.ts`, pure, tested): one card per approved pairing of the current cycle, "You visit" then "You host", Visit and Debrief steps, the times notes, "Log this visit" (`/dashboard?log=<pairing>#log`: the page passes it to `LogConversationForm` only if it is one of its pairings), "Read the debrief" / "Open your draft" (`#log-<id>`, opened by `JournalHashOpener.tsx`) and `EmailButton.tsx` (`mailto:`; in the demo school it shows a note and opens no mail). An empty role shows the pending or rejected request and `PairingRequestForm` with the direction set (only while the cycle is the active one and hasn't ended, C13). All reads on the session client, so `011` scopes a teacher to their own profile, their own pairings and the logs they are a party to. `actions.ts` holds the journal's write paths (`createLog`, `updateDraft`, `submitLog`); the client components are `LogConversationForm.tsx` and `EditableDraft.tsx` (both built on `LogFields.tsx`, and both submit with onSubmit so a refusal keeps what was typed), `SubmitLogButton.tsx` and `CultureScanCard.tsx`. `ConversationJournal.tsx` renders the entries, each a one-line `<details id="log-<id>">` (the reader's own draft starts open): only a draft's author gets Edit and Submit. **Nothing here reads `survey_responses`** — the Culture Scan is anonymous and a teacher's own answers are deliberately unrecoverable.
 - **The survey is reached by a per-school link, `/survey/<surveyId>` (requirement S6, task 15), and takes a one-time code after `#` (P4, task 20, script `027`).** No environment variable chooses the survey or the school. A teacher's emailed link is `/survey/start#t=<token>` (task 21 sends it); `src/app/survey/start/page.tsx` (client) calls `survey_link_for()` and replaces itself with `/survey/<id>#code=<code>`, or says "This link isn't working…". Neither the token nor the code is ever in a query string or a log. The dashboard page reads the school's surveys (`"school members can read surveys"`) and passes the newest open one by `wave` (`pickOpenSurvey` in `src/lib/survey-link.ts`, using `isSurveyClosed` from `src/lib/survey-status.ts`, the app's copy of `023`'s definition of closed) to the card. The landing page's Culture Scan card is a form posting to `startDemoSurvey` (`src/app/demo/actions.ts`), which mints a sample code for the demo's open survey (`DEMO_SURVEY_OPEN_ID` in `src/lib/demo.ts`; wave 3 since task 34, wave 2 before, same id) with `demo_survey_code()` and the service key and redirects to `/survey/<that id>#code=…`. Bare `/survey` says to use your school's link and has no form. Helpers (reading the hash, the answers object, the refusal messages) are in `src/lib/survey-code.ts`.
+- `src/app/dashboard/learning/` — the teacher's professional learning record (task 43), grouped by cycle since task 48
+  (H7): each cycle's chip and state from `creditByCycle` (`src/lib/pd-credit.ts`, pure, tested), `?review=<cycle>`
+  opens the review panel (what the lead will see, then Send), Withdraw while sent, a return's note and "Review and send
+  again". `actions.ts` calls `send_pd_credit_request()` / `withdraw_pd_credit_request()` (`051`) on the session
+  client. For the demo school a sent or decided date after `DEMO_TODAY` shows as `DEMO_TODAY` (`creditDay`; stored
+  times stay real; M9). Without `051` the cycles show their records and no credit parts.
 - `src/app/admin/survey/` — the school lead's Culture Scan screen (task 21, P4; same gate as `/admin/people`, linked from `/admin`): the school's surveys and, per open survey, the roster marked sent or not (`school_roster()`, `survey_invitations_sent()`). The button calls `sendSurveyLinks` (`actions.ts`), which runs `sendLinks` from `src/lib/survey-send.ts`: for each person not yet sent, `issue_survey_invitation(..., SURVEY_SEND_KEY)`, then an email through Resend with `/survey/start#t=<token>` (site from the request), withdrawn again if the email fails; paced at 2 a second, stopping after 45 s (`maxDuration` 60; press again to carry on). The demo school (`DEMO_SCHOOL_ID`) never emails: each press withdraws every demo invitation for the survey and shows fresh links for the whole roster on the page. Never logs a token or link. Since task 35 (S4, script `038`) the page also starts the next wave ("Start the next Culture Scan", an optional close date that closes at the end of that day, UTC; `launchSurvey`) and closes an open one ("Close now", `closeSurvey`); helpers and messages in `src/lib/survey-launch.ts`. In the demo school the note "Surveys can't be closed in the demo; a school lead closes them here" replaces "Close now" (the function refuses anyway); a visitor's launched wave is deleted by the nightly reset.
 - `src/app/dashboard/CultureScanCard.tsx` — client component, a banner since task 46; takes `surveyId`, and the page renders it only while the school has an open survey (none: nothing). No link (the survey needs a code): it says the school lead emails a link that works once and doesn't sign you in; for the demo's open survey (`DEMO_SURVEY_OPEN_ID`) it also offers "Open a sample link" (`startDemoSurvey`). Reads `localStorage` for that survey's status: keys `mentorful:culture-scan-v2:<surveyId>:progress` and `:completed`, so finishing one wave doesn't mark the next as done. Clears the old keys (v1, and v2 without a survey id) on load.
 - `src/app/survey/[surveyId]/page.tsx` — server page. An id that isn't a uuid shows "Survey not found"; otherwise it calls `survey_is_open(id)` (anon may) and shows "This survey is closed" when false (the function can't tell closed from missing, so both get that message), or renders `SurveyTaker`. A server page so a one-time code (P4) can be read from the link here later.
@@ -987,8 +1025,12 @@ screen lets the lead act. For the demo school "today" is **`DEMO_TODAY` = 2025-1
 phase only; surveys use the real clock), and the header says so (`DEMO_DATE_NOTE`). Models in `src/lib/lead-tiles.ts`
 (tested), views in `src/app/admin/LeadTileViews.tsx`, the Culture Scan reads in `loadLeadScans`
 (`src/lib/report/data.ts`). Every read on the session client, in two parallel rounds; a function not on the site yet
-(`PGRST202`) reads "not set up on this site yet", so the page works before `048`-`050`. The demo opens on tile 4 (59
-links not sent). The cycle picker, the participation table, the domain, archetype, department and strength cards and
+(`PGRST202`) reads "not set up on this site yet", so the page works before `048`-`050`. Tile 3 also lists PD credit
+requests (task 48, H7, `051`): those waiting, oldest first, each opening to what the teacher sent (dates, times and
+minutes only) with Approve and Return (a note required; `CreditDecision.tsx`, the page's one client component, and
+`decideCreditRequest` in `src/app/admin/actions.ts`), then "Decided (*n*)"; "*n* credit requests" is its Needs you.
+Without `051` (the read errors) the section and the tag are left out. The demo opens on tile 3 once `051` is on the
+site (2 credit requests waiting), on tile 4 before (59 links not sent). The cycle picker, the participation table, the domain, archetype, department and strength cards and
 the embedded map are gone; the cycle's pairs and "Not in any pairing yet" moved to `/admin/pairings`.
 `concern_domain_counts()` has no reader now (D11; left in place).
 
