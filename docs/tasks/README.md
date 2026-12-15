@@ -267,8 +267,9 @@ pages "Side by side", "Pick 2" and "Plan and Approvals tabs"):
   ends.
 - **The end-of-cycle numbers are four shares** the lead's choices move. Totals become one line for the district.
 - **"Approvals" holds pairing requests and PD hours.** "Credit requests" as a name was dropped.
-- **Plan** shows the next cycle, who isn't paired, the department grid, and pairs across departments by cycle.
-- **This cycle** has no "Plan the next cycle" button.
+- **Plan** shows the next cycle, who isn't paired, the department grid, and pairs from different departments by cycle.
+- **This cycle** has no "Plan the next cycle" button, and no "quiet weeks" brackets (final review).
+- **Teachers can ask to pair for the next cycle before it starts** (C14, in task 50; app code only).
 
 **Applying on live:** `052` right after a `reset_demo()`, then call `freeze_cycle_teacher_counts()` once (expect 0).
 Task 50's page works before `052`; its browser check runs after.
